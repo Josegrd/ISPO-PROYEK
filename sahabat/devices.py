@@ -19,10 +19,20 @@ def _enumerate_cameras(backend):
     return enumerate_cameras(backend)
 
 
+def camera_backends() -> tuple[int, ...]:
+    """Backend kamera OpenCV menurut platform; yang pertama dicoba lebih dulu."""
+    if sys.platform == "win32":
+        return (cv2.CAP_DSHOW, cv2.CAP_MSMF)
+    if sys.platform == "darwin":
+        return (cv2.CAP_AVFOUNDATION,)
+    return (cv2.CAP_V4L2,)
+
+
 def list_cameras() -> list[dict]:
     cameras = {}
     errors = []
-    for backend in (cv2.CAP_DSHOW, cv2.CAP_MSMF):
+    backends = camera_backends()
+    for backend in backends:
         try:
             rows = _enumerate_cameras(backend)
         except Exception as exc:
@@ -34,7 +44,7 @@ def list_cameras() -> list[dict]:
             key = "camera:" + identity
             item = cameras.setdefault(key, {"id": key, "name": camera.name, "routes": []})
             item["routes"].append((camera.index, camera.backend))
-    if len(errors) == 2:
+    if len(errors) == len(backends):
         raise OSError("Daftar kamera tidak bisa dibaca: " + str(errors[0]))
     return list(cameras.values())
 
@@ -43,7 +53,7 @@ def camera_routes(spec: int | str | None) -> list[tuple[int, int]]:
     if isinstance(spec, int):                 # pengaturan lama tetap berlaku
         if spec >= 100:
             return [(spec % 100, (spec // 100) * 100)]
-        return [(spec, cv2.CAP_DSHOW), (spec, cv2.CAP_MSMF)]
+        return [(spec, backend) for backend in camera_backends()]
     cameras = list_cameras()
     return [route for camera in cameras if spec is None or camera["id"] == spec for route in camera["routes"]]
 

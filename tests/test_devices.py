@@ -16,6 +16,7 @@ def test_camera_catalog_merges_backends_and_keeps_external_beyond_index_three(mo
                            cam(7, "External", "usb#b#{one}", cv2.CAP_DSHOW)],
             cv2.CAP_MSMF: [cam(2, "External", "USB#B#{two}", cv2.CAP_MSMF)]}
     monkeypatch.setattr(devices, "_enumerate_cameras", lambda backend: rows[backend])
+    monkeypatch.setattr(devices, "camera_backends", lambda: (cv2.CAP_DSHOW, cv2.CAP_MSMF))
     found = devices.list_cameras()
     assert [c["name"] for c in found] == ["Internal", "External"]
     assert found[1]["routes"] == [(7, cv2.CAP_DSHOW), (2, cv2.CAP_MSMF)]
@@ -23,6 +24,16 @@ def test_camera_catalog_merges_backends_and_keeps_external_beyond_index_three(mo
     rows[cv2.CAP_DSHOW][1].index = 5
     assert devices.camera_routes(found[1]["id"])[0] == (5, cv2.CAP_DSHOW)
     assert devices.camera_routes("camera:usb#missing") == []
+
+
+@pytest.mark.parametrize("platform, backends", [("win32", (cv2.CAP_DSHOW, cv2.CAP_MSMF)),
+                                                  ("darwin", (cv2.CAP_AVFOUNDATION,)),
+                                                  ("linux", (cv2.CAP_V4L2,))])
+def test_camera_backends_follow_platform(monkeypatch, platform, backends):
+    monkeypatch.setattr(devices.sys, "platform", platform)
+    assert devices.camera_backends() == backends
+    assert devices.camera_routes(3) == [(3, b) for b in backends]
+    assert devices.camera_routes(1205) == [(5, cv2.CAP_AVFOUNDATION)]
 
 
 def test_microphone_catalog_excludes_outputs_and_system_aliases():

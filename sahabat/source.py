@@ -15,7 +15,7 @@ from typing import Callable
 import cv2
 import numpy as np
 
-from .devices import camera_routes
+from .devices import camera_backends, camera_routes
 from .kamera import IPCAM_PREFIX, Stream
 from .merek import SKEMA_BOLEH, samarkan
 
@@ -42,8 +42,8 @@ MAX_BAD_READS = 15
 STALE_S = 1.5              # frame lebih tua dari ini dianggap kamera terputus (driver bisa macet tanpa melapor)
 
 
-def _open_camera(index: int, backend: int = cv2.CAP_DSHOW, size: tuple[int, int] = CAMERA_SIZE) -> cv2.VideoCapture:
-    cap = cv2.VideoCapture(index, backend)
+def _open_camera(index: int, backend: int | None = None, size: tuple[int, int] = CAMERA_SIZE) -> cv2.VideoCapture:
+    cap = cv2.VideoCapture(index, camera_backends()[0] if backend is None else backend)
     if cap.isOpened():
         cap.set(cv2.CAP_PROP_FRAME_WIDTH, size[0])
         cap.set(cv2.CAP_PROP_FRAME_HEIGHT, size[1])
@@ -83,7 +83,7 @@ def _checked(cap: cv2.VideoCapture) -> cv2.VideoCapture | None:
 
 def find_camera(max_index: int | None = None) -> int | None:
     """Indeks kamera pertama yang benar-benar memberi frame."""
-    routes = camera_routes(None) if max_index is None else [(i, cv2.CAP_DSHOW) for i in range(max_index + 1)]
+    routes = camera_routes(None) if max_index is None else [(i, camera_backends()[0]) for i in range(max_index + 1)]
     for index, backend in routes:
         cap = _open_camera(index, backend)
         try:
