@@ -135,3 +135,12 @@ def test_listener_keeps_mic_open_for_taps_without_running_speech_recognition(tmp
     assert len(got) >= 5 and set(got) == {1600}
     assert rec.calls == 0 and state.status == "mati"      # kata kasar tetap mati; hanya penyadap yang mendengar
     assert mics and mics[0].closed
+
+
+def test_status_reports_current_level_and_last_marker_for_the_screen():
+    clock = [50.0]
+    v = ValidatorSuara(clock=lambda: clock[0])
+    assert v.status()["terakhir"] is None
+    v.terima_blok(np.concatenate([floor_noise(2.0), scream(), floor_noise(0.3)]), t=48.0)
+    st = v.status()
+    assert st["terakhir"] == "teriak" and st["umur_s"] > 0 and st["level_db"] < -30

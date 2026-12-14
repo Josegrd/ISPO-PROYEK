@@ -343,3 +343,13 @@ def test_history_pattern_endpoint_reports_repeated_slot(stub, tmp_path):
     stub.riwayat.disabled = True
     with TestClient(create_app(stub)) as c:
         assert c.get("/api/riwayat/pola").json() == {"ok": False}
+
+
+def test_state_includes_validator_status_only_when_validators_are_attached(stub):
+    with TestClient(create_app(stub)) as c, c.websocket_connect("/ws") as ws:
+        assert "validator" not in ws.receive_json()
+    stub.ruview = type("R", (), {"status": lambda self: {"terhubung": True, "sinyal": 0, "node": None, "umur_s": None}})()
+    stub.suara = type("S", (), {"status": lambda self: {"level_db": -42.0, "terakhir": "teriak", "umur_s": 2.0}})()
+    with TestClient(create_app(stub)) as c, c.websocket_connect("/ws") as ws:
+        validator = ws.receive_json()["validator"]
+    assert validator["ruview"]["terhubung"] is True and validator["suara"]["terakhir"] == "teriak"

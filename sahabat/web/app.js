@@ -214,8 +214,36 @@
 
   let lastCctv = null;
 
+  // ---- validator kedua (RuView, suara): baris status kecil ----
+  function ageText(s) { return s == null ? "" : (s < 1 ? "baru saja" : Math.round(s) + " dtk lalu"); }
+  function renderValidator(v) {
+    const line = $("validator-line");
+    if (!v) { line.hidden = true; return; }
+    line.textContent = "";
+    const add = (text, fresh) => {
+      const span = document.createElement("span");
+      span.textContent = text;
+      if (fresh) span.className = "baru";
+      if (line.childNodes.length) line.append(" · ");
+      line.append(span);
+    };
+    if (v.ruview) {
+      const r = v.ruview;
+      add("RuView: " + (r.terhubung ? "tersambung" : "terputus")
+          + (r.umur_s != null ? " · jatuh terakhir " + ageText(r.umur_s) + " (node " + r.node + ")" : " · belum ada sinyal jatuh"),
+          r.umur_s != null && r.umur_s < 8);
+    }
+    if (v.suara) {
+      const s = v.suara;
+      add("Suara: " + Math.round(s.level_db) + " dB" + (s.terakhir ? " · " + s.terakhir + " " + ageText(s.umur_s) : ""),
+          s.terakhir && s.umur_s < 8);
+    }
+    line.hidden = !line.childNodes.length;
+  }
+
   // ---- tampilan ----
   function render(m) {
+    renderValidator(m.validator);
     const c = m.cctv && m.cctv.aktif ? m.cctv : null;
     const wasOn = cctvOn;
     cctvOn = !!c;

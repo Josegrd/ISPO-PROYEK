@@ -66,6 +66,7 @@ class Penganalisis:
         self._onset = False                            # lonjakan mendadak menunggu keputusan benturan
         self._after: list[float] = []
         self._last = {"teriak": float("-inf"), "benturan": float("-inf")}
+        self.level_db = FLOOR_MIN_DB                   # level bingkai terakhir, untuk layar
 
     def _floor(self) -> float:
         if len(self._levels) < 10:
@@ -86,6 +87,7 @@ class Penganalisis:
     def _step(self, frame: np.ndarray, t: float) -> list[tuple[str, float]]:
         out: list[tuple[str, float]] = []
         level = _db(float(np.sqrt(np.mean(frame ** 2))))
+        self.level_db = level
         floor = self._floor()
         warm = len(self._levels) * FRAME_S >= PEMANASAN_S
         spectrum = np.abs(np.fft.rfft(frame * self._window)) ** 2
@@ -136,6 +138,13 @@ class ValidatorSuara:
         if found:
             with self._lock:
                 self._tanda.extend((ft, kind) for kind, ft in found)
+
+    def status(self) -> dict:
+        """Untuk layar: level suara sekarang dan penanda terakhir (teriak atau benturan)."""
+        with self._lock:
+            last = self._tanda[-1] if self._tanda else None
+        return {"level_db": round(float(self._analis.level_db), 1), "terakhir": last[1] if last else None,
+                "umur_s": round(self._clock() - last[0], 1) if last else None}
 
     def padukan(self, t: float, events: list[Event]) -> list[Event]:
         """Kejadian kamera yang ditemani suara dalam `jendela_s` detik diberi akhiran "+suara" pada sumbernya."""

@@ -140,3 +140,12 @@ def test_live_websocket_feeds_the_validator_and_reconnects_after_close():
         server.shutdown()
     assert [s["node"] for s in v._sinyal] == [3]
     assert v.terhubung is False
+
+
+def test_status_reports_connection_and_last_signal_for_the_screen():
+    clock = [100.0]
+    v = RuViewValidator(clock=lambda: clock[0])
+    assert v.status() == {"terhubung": False, "sinyal": 0, "node": None, "umur_s": None}
+    v.terhubung = True
+    v.terima(msg(True, node=3), t=96.5)
+    assert v.status() == {"terhubung": True, "sinyal": 1, "node": 3, "umur_s": 3.5}

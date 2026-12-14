@@ -116,6 +116,13 @@ class RuViewValidator:
                 s["dilapor"] = True
             return [dict(s) for s in lone]
 
+    def status(self) -> dict:
+        """Untuk layar: tersambung atau tidak, dan sinyal jatuh terakhir dari RuView."""
+        with self._lock:
+            last = self._sinyal[-1] if self._sinyal else None
+            return {"terhubung": bool(self.terhubung), "sinyal": len(self._sinyal), "node": last["node"] if last else None,
+                    "umur_s": round(self._clock() - last["t"], 1) if last else None}
+
     # ---- sambungan WebSocket ------------------------------------------------------
 
     def mulai(self) -> None:

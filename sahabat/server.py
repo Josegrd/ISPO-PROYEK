@@ -80,6 +80,10 @@ def _state(engine, listener=None, inputs=None) -> dict:
     riwayat = getattr(engine, "riwayat", None)
     if riwayat is not None:
         state["riwayat"] = {"seq": riwayat.seq, "klip": bool(riwayat.keep_clips)}
+    validator = {name: getattr(engine, name).status() for name in ("ruview", "suara")
+                 if getattr(engine, name, None) is not None and hasattr(getattr(engine, name), "status")}
+    if validator:
+        state["validator"] = validator
     if hasattr(engine, "set_zone"):
         zone = getattr(engine, "zone", None)
         state["zona"] = [list(p) for p in zone] if zone else None

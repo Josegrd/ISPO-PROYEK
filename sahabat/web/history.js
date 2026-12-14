@@ -6,6 +6,15 @@
   const dialog = $("history-dialog");
   const JENIS = { jatuh: "Jatuh", kekerasan: "Indikasi kekerasan" };
   const MODE = { full: "seluruh badan", upper: "setengah badan" };
+  const SUMBER = { model: "kamera", aturan: "kamera", keluar_gambar: "kamera (keluar gambar)" };
+  const EKSTRA = { ruview: "RuView", suara: "suara" };
+  // "aturan+ruview+suara" -> "kamera + RuView + suara"; "ruview" saja = hanya sensor WiFi, kamera tidak setuju
+  function sumberLabel(s) {
+    if (!s) return "";
+    const [base, ...extra] = s.split("+");
+    if (base === "ruview") return "hanya RuView (kamera tidak setuju)";
+    return "sumber: " + [SUMBER[base] || base, ...extra.map((e) => EKSTRA[e] || e)].join(" + ");
+  }
   const TANDA = { benar: "Kejadian benar", keliru: "Alarm keliru", tindak: "Perlu tindak lanjut" };
 
   let seenSeq = null;      // jumlah kejadian saat panel terakhir dibuka (atau saat halaman dimuat)
@@ -62,7 +71,7 @@
       const meta = document.createElement("span");
       meta.className = "history-meta";
       const clip = it.klip ? "klip tersedia" : (it.menyimpan ? "menyimpan klip…" : "tanpa klip");
-      meta.textContent = [it.kamera_nama, when(it.waktu), MODE[it.mode], clip].filter(Boolean).join(" · ");
+      meta.textContent = [it.kamera_nama, when(it.waktu), MODE[it.mode], sumberLabel(it.sumber), clip].filter(Boolean).join(" · ");
       btn.append(title, meta);
       if (it.tanda) {
         const badge = document.createElement("span");
