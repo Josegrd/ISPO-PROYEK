@@ -40,6 +40,7 @@ class AlarmManager:
         self._last_seen: dict[tuple[int, int], float] = {}
         self._cooldown_until: dict[tuple[int, int], float] = {}
         self._evidence: dict[tuple[int, int], deque[tuple[float, bool]]] = {}
+        self._ditahan: list[Event] = []          # kejadian baru yang menunggu pendapat kedua AI; belum berbunyi
 
     @property
     def active(self) -> Event | None:
@@ -71,7 +72,7 @@ class AlarmManager:
         new = [Event("fall", t, (i,), modes.get(i, "none"), (fall_sources or {}).get(i, "model"))
                for i in fall_ids]
 
-        latched = {e.ids for e in self._pending if e.kind == "violence"}
+        latched = {e.ids for e in self._pending + self._ditahan if e.kind == "violence"}
 
         def add(ids, source):
             if ids not in latched and t >= self._cooldown_until.get(ids, float("-inf")):
@@ -130,6 +131,38 @@ class AlarmManager:
 
         self._pending.extend(new)
         return new
+
+    def tarik(self, event: Event) -> bool:
+        """Tahan satu kejadian baru (objek yang sama dari `tick`) sebelum berbunyi. False bila tidak ada di antrean."""
+        for i, e in enumerate(self._pending):
+            if e is event:
+                del self._pending[i]
+                self._ditahan.append(event)
+                return True
+        return False
+
+    def lepas(self, event: Event) -> bool:
+        """Bunyikan kejadian yang ditahan. False bila tidak (lagi) ditahan, jadi tidak pernah berbunyi dua kali."""
+        for i, e in enumerate(self._ditahan):
+            if e is event:
+                del self._ditahan[i]
+                self._pending.append(event)
+                return True
+        return False
+
+    def buang(self, event: Event, t: float, tenang_s: float) -> bool:
+        """Kejadian yang ditahan diredam. Pasangan yang sama tidak memicu lagi selama `tenang_s` (hindari panggilan berulang)."""
+        for i, e in enumerate(self._ditahan):
+            if e is event:
+                del self._ditahan[i]
+                if event.ids:
+                    self._cooldown_until[event.ids] = max(self._cooldown_until.get(event.ids, float("-inf")), t + tenang_s)
+                return True
+        return False
+
+    @property
+    def ditahan(self) -> list[Event]:
+        return list(self._ditahan)
 
     def atur_konfirmasi(self, window_s: float | None) -> None:
         """Profil kamera berganti: None = k-dari-n, angka = berbasis waktu. Suara konfirmasi lama dibuang."""

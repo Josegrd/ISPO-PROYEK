@@ -366,3 +366,21 @@ def test_clip_whose_writer_crashes_is_not_saving_forever(tmp_path, monkeypatch):
             rec = r.event(0.2, "jatuh", "full", [1])
     item = r.find(rec.id)
     assert not item["menyimpan"]
+
+
+def test_ai_opinion_is_stored_with_the_event_and_survives_reload(tmp_path):
+    r = make(tmp_path, keep_clips=False)
+    rec = r.event(1.0, "kekerasan", "full", [1, 2])
+    assert r.set_ai(rec.id, {"kejadian": "bukan", "keyakinan": 0.9, "alasan": "bercanda", "model": "m", "diredam": True})
+    again = make(tmp_path, keep_clips=False)
+    assert again.list()[0]["ai"]["diredam"] is True and again.list()[0]["ai"]["alasan"] == "bercanda"
+    assert r.set_ai("20990101-000000-1", {"kejadian": "bukan"}) is False         # kejadian tak ada
+    assert r.set_ai("../x", {"kejadian": "bukan"}) is False                       # id berbahaya ditolak
+    assert make(tmp_path, keep_clips=False).list()[0]["tanda"] == ""              # kolom lain tidak berubah
+
+
+def test_frames_can_be_taken_from_the_ring_for_a_time_window(tmp_path):
+    r = make(tmp_path)
+    feed(r, 0.0, 3.0)
+    got = r.ambil_frame("", 1.0, 2.0)
+    assert got and all(1.0 <= t <= 2.0 for t, _, _ in got) and r.ambil_frame("kamera-lain", 0.0, 9.0) == []

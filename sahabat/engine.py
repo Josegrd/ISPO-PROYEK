@@ -13,6 +13,7 @@ import cv2
 import numpy as np
 
 from .asisten_kamera import Asisten
+from . import ai_penilai
 from .alarm import AlarmManager
 from .config import Config
 from .fall import FallDetector
@@ -77,7 +78,7 @@ class Engine:
     def __init__(self, cfg: Config, source: VideoSource | None, pose: PoseProvider,
                  log: PredLog | None = None, slow: bool = False,
                  violence_model: Path | None = None, fall_model: Path | None = None,
-                 recorder=None, riwayat=None, *, kamera: tuple[str, str] = ("", ""), ruview=None, suara=None) -> None:
+                 recorder=None, riwayat=None, *, kamera: tuple[str, str] = ("", ""), ruview=None, suara=None, ai=None) -> None:
         self.cfg = cfg
         self.source = source           # None hanya untuk uji lewat step()
         self.pose = pose
@@ -88,6 +89,9 @@ class Engine:
         self.kamera = kamera           # Mode CCTV: (ID, nama) kamera ini; ("", "") = Mode Pameran
         self.ruview = ruview           # sahabat.ruview.RuViewValidator; None = tanpa validator WiFi
         self.suara = suara             # sahabat.suara.ValidatorSuara; None = tanpa validator suara
+        self.ai = ai                   # sahabat.ai_verifikasi.Verifikator; None = tanpa pendapat kedua AI
+        self._ai_kunci = 0
+        self._ai_kerja: dict[int, dict] = {}     # kejadian kekerasan yang sedang diperiksa AI (ditahan atau hanya dicatat)
         self.zone = zones.load(cfg.zone)   # None = seluruh gambar
         self.history = History(cfg)
         self.fall = FallDetector(cfg, fall_model)
@@ -166,6 +170,7 @@ class Engine:
         if frame is None:
             with self._lock:
                 self._last_t = t
+                self._alarm_seq += len(self._lepas_semua_ai())      # tak ada yang boleh tertahan saat kamera mati
                 snap = self._camera_lost_snapshot()
                 self._snapshot = snap
             return snap
@@ -211,6 +216,9 @@ class Engine:
                         events = validator.padukan(t, events)
                     except Exception:
                         self._report(name)
+            semua = events                           # semua deteksi baru: untuk Riwayat dan log
+            events, ditahan = self._tahan_ai(semua)
+            events = events + self._selesaikan_ai(t)  # ditambah yang boleh berbunyi sekarang (hasil AI atau tenggat)
             self._alarm_seq += len(events)
 
             red, overflow = self.alarm.red_ids, set(self.history.overflow_ids)
@@ -252,17 +260,18 @@ class Engine:
         if self.recorder is not None:
             self.recorder.write(t, frame)
         if self.riwayat is not None:
-            self._feed_riwayat(t, frame, snap.overlays, events, (fall_ids, pairs))
+            rec_ids = self._feed_riwayat(t, frame, snap.overlays, semua, (fall_ids, pairs))
             self._catat_ruview(t)
+            self._ajukan_ai(t, semua, ditahan, rec_ids)
         if self.log is not None:
             self.log.write({
                 "t": round(t, 3),
                 "people": [{"id": p.track_id, "mode": modes.get(p.track_id, "none")} for p in people],
                 "fall_ids": [int(i) for i in fall_ids],
                 "pairs": [{"ids": list(ps.ids), "prob": round(float(ps.prob), 3)} for ps in pairs],
-                "alarm": events[0].kind if events else None,
-                "sumber": [e.source for e in events],
-                "kejadian": [{"jenis": e.kind, "ids": list(e.ids), "sumber": e.source} for e in events],
+                "alarm": semua[0].kind if semua else None,
+                "sumber": [e.source for e in semua],
+                "kejadian": [{"jenis": e.kind, "ids": list(e.ids), "sumber": e.source} for e in semua],
             })
         return snap
 
@@ -297,7 +306,7 @@ class Engine:
         except Exception:
             self._report("ruview")
 
-    def _feed_riwayat(self, t, frame, overlays, events, scores=((), ())) -> None:
+    def _feed_riwayat(self, t, frame, overlays, events, scores=((), ())) -> dict:
         """Frame untuk klip bukti, lalu kejadian baru. Gagal di sini tidak menghentikan alarm.
 
         Riwayat yang menerima overlay mendapat frame asli (JPEG q85) + data kerangka dan skor penilai, supaya klip bisa
@@ -319,16 +328,104 @@ class Engine:
                         self.riwayat.frame(t, jpeg, **extra)
         except Exception:
             self._report("klip bukti")
+        record_ids: dict[int, str | None] = {}       # id(kejadian mesin) -> id catatan Riwayat
         try:
             for e in events:
                 jenis = "jatuh" if e.kind == "fall" else "kekerasan"
                 if self.kamera[0]:
-                    self.riwayat.event(t, jenis, e.mode, e.ids, e.source, kamera=self.kamera[0],
-                                       kamera_nama=self.kamera[1])
+                    rec = self.riwayat.event(t, jenis, e.mode, e.ids, e.source, kamera=self.kamera[0],
+                                             kamera_nama=self.kamera[1])
                 else:
-                    self.riwayat.event(t, jenis, e.mode, e.ids, e.source)
+                    rec = self.riwayat.event(t, jenis, e.mode, e.ids, e.source)
+                record_ids[id(e)] = getattr(rec, "id", None)
         except Exception:
             self._report("riwayat")
+        return record_ids
+
+    # ---- pendapat kedua AI (hanya kekerasan; jatuh tidak pernah ditahan) -------------------------------------
+
+    def _tahan_ai(self, baru: list) -> tuple[list, list]:
+        """(yang berbunyi sekarang, yang ditahan). Hanya mode redam menahan, dan hanya bila AI sanggup menjawab."""
+        if self.ai is None or not self.ai.menahan or not baru:
+            return baru, []
+        try:
+            siap = self.ai.siap_menerima()
+        except Exception:
+            self._report("ai")
+            siap = False
+        if not siap:
+            return baru, []
+        bunyi, tahan = [], []
+        for e in baru:
+            (tahan if e.kind == "violence" and self.alarm.tarik(e) else bunyi).append(e)
+        return bunyi, tahan
+
+    def _ajukan_ai(self, t: float, semua: list, ditahan: list, rec_ids: dict) -> None:
+        if self.ai is None:
+            return
+        for e in semua:
+            if e.kind != "violence":
+                continue
+            held = any(e is h for h in ditahan)
+            self._ai_kunci += 1
+            key = self._ai_kunci
+            try:
+                accepted = self.ai.ajukan(key, self.kamera[0], t)
+            except Exception:
+                self._report("ai")
+                accepted = False
+            if accepted:
+                self._ai_kerja[key] = {"event": e, "rec": rec_ids.get(id(e)), "held": held, "deadline": t + self.ai.batas_s}
+            elif held and self.alarm.lepas(e):
+                self._alarm_seq += 1                 # AI tidak akan menjawab: bunyikan seperti biasa
+
+    def _selesaikan_ai(self, t: float) -> list:
+        """Kejadian yang boleh berbunyi sekarang: AI tidak setuju diredam hanya bila yakin; tenggat habis = bunyi."""
+        if self.ai is None:
+            return []
+        bunyi = []
+        try:
+            for job in self._ai_kerja.values():             # tenggat darurat, tidak bergantung pada utas pekerja
+                if job["held"] and t >= job["deadline"]:
+                    job["held"], job["habis"] = False, True
+                    if self.alarm.lepas(job["event"]):
+                        bunyi.append(job["event"])
+            for hasil in self.ai.selesai():
+                job = self._ai_kerja.pop(hasil.key, None)
+                if job is None:
+                    continue
+                redam = job["held"] and ai_penilai.keputusan(hasil.jawaban, self.ai.ambang) == "redam"
+                if job["held"]:
+                    if redam:
+                        self.alarm.buang(job["event"], t, self.ai.tenang_s)
+                    elif self.alarm.lepas(job["event"]):
+                        bunyi.append(job["event"])
+                self._catat_ai(job, hasil, redam)
+        except Exception:
+            self._report("ai")
+            bunyi += self._lepas_semua_ai()                  # kalau ada yang rusak, jangan ada yang tertahan
+        return bunyi
+
+    def _lepas_semua_ai(self) -> list:
+        out = []
+        for job in self._ai_kerja.values():
+            if job["held"]:
+                job["held"] = False
+                if self.alarm.lepas(job["event"]):
+                    out.append(job["event"])
+        return out
+
+    def _catat_ai(self, job: dict, hasil, redam: bool) -> None:
+        setter = getattr(self.riwayat, "set_ai", None)
+        if setter is None or not job.get("rec"):
+            return
+        j = hasil.jawaban
+        try:
+            setter(job["rec"], {"kejadian": j.kejadian, "keyakinan": round(j.keyakinan, 2), "alasan": j.alasan,
+                                "model": hasil.model, "diredam": bool(redam), "waktu_habis": bool(job.get("habis")),
+                                "galat": j.galat})
+        except Exception:
+            self._report("ai")
 
     def _camera_lost_snapshot(self) -> Snapshot:
         """Kamera terputus. Alarm yang belum diperiksa tetap merah dan tetap bisa diperiksa."""

@@ -19,6 +19,7 @@ from .merek import MEREK
 from .onvif import OnvifError
 from .pola import analisis as analisis_pola
 from .ruview import RuViewValidator
+from .ai_verifikasi import Verifikator
 from .onvif import discover as onvif_discover
 from .onvif import stream_uri as onvif_stream_uri
 from .listener import STATUS_LABEL, Listener
@@ -80,7 +81,7 @@ def _state(engine, listener=None, inputs=None) -> dict:
     riwayat = getattr(engine, "riwayat", None)
     if riwayat is not None:
         state["riwayat"] = {"seq": riwayat.seq, "klip": bool(riwayat.keep_clips)}
-    validator = {name: getattr(engine, name).status() for name in ("ruview", "suara")
+    validator = {name: getattr(engine, name).status() for name in ("ruview", "suara", "ai")
                  if getattr(engine, name, None) is not None and hasattr(getattr(engine, name), "status")}
     if validator:
         state["validator"] = validator
@@ -1077,8 +1078,9 @@ def build_engine(cfg: Config, source=None, record: bool = False, biasa: bool = F
     riwayat = Riwayat(DATA_DIR / "riwayat", keep_clips=cfg.clips_enabled, before_s=cfg.clip_before_s,
                       after_s=cfg.clip_after_s, keep_days=cfg.clip_keep_days)
     ruview = RuViewValidator.dari_env()            # hanya hidup bila SAHABAT_RUVIEW_URL diisi
+    ai = Verifikator.dari_env(riwayat.ambil_frame, lambda: riwayat.wants_frames)    # hanya hidup bila SAHABAT_AI=1
     engine = Engine(cfg, source, pose, PredLog(DATA_DIR / "log"), cfg.slow, models.violence, models.fall, recorder,
-                    riwayat, ruview=ruview)
+                    riwayat, ruview=ruview, ai=ai)
     if ruview is not None:
         ruview.mulai()
     engine.atur_profil(models.confirm_window_s, posisi_bersih(cfg.posisi_kamera) == "dekat")

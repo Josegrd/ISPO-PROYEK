@@ -15,6 +15,12 @@
     if (base === "ruview") return "hanya RuView (kamera tidak setuju)";
     return "sumber: " + [SUMBER[base] || base, ...extra.map((e) => EKSTRA[e] || e)].join(" + ");
   }
+  const ARTI_AI = { kekerasan: "kekerasan", bukan: "bukan kekerasan", tidak_yakin: "ragu", galat: "gagal" };
+  function aiLabel(ai) {
+    if (!ai) return "";
+    const base = "AI: " + (ARTI_AI[ai.kejadian] || ai.kejadian) + (ai.keyakinan ? " (" + ai.keyakinan + ")" : "");
+    return ai.diredam ? base + " · DIREDAM, alarm tidak berbunyi" : (ai.waktu_habis ? base + " · terlambat" : base);
+  }
   const TANDA = { benar: "Kejadian benar", keliru: "Alarm keliru", tindak: "Perlu tindak lanjut" };
 
   let seenSeq = null;      // jumlah kejadian saat panel terakhir dibuka (atau saat halaman dimuat)
@@ -71,7 +77,8 @@
       const meta = document.createElement("span");
       meta.className = "history-meta";
       const clip = it.klip ? "klip tersedia" : (it.menyimpan ? "menyimpan klip…" : "tanpa klip");
-      meta.textContent = [it.kamera_nama, when(it.waktu), MODE[it.mode], sumberLabel(it.sumber), clip].filter(Boolean).join(" · ");
+      meta.textContent = [it.kamera_nama, when(it.waktu), MODE[it.mode], sumberLabel(it.sumber), aiLabel(it.ai), clip].filter(Boolean).join(" · ");
+      if (it.ai && it.ai.alasan) btn.title = it.ai.alasan;
       btn.append(title, meta);
       if (it.tanda) {
         const badge = document.createElement("span");

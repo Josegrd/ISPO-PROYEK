@@ -48,6 +48,7 @@ class Kejadian:
     kamera_nama: str = ""
     tanda: str = ""                 # tindak lanjut guru: "" | benar | keliru | tindak (lihat TANDA)
     catatan: str = ""               # catatan singkat guru (teks biasa, maks. MAX_CATATAN huruf)
+    ai: dict | None = None          # pendapat kedua AI: {kejadian, keyakinan, alasan, model, diredam, waktu_habis, galat}
 
 
 @dataclass
@@ -208,6 +209,27 @@ class Riwayat:
             self._rewrite(records, strict=True)        # gagal menyimpan = OSError, bukan diam-diam
         return self._item(target, self._busy_ids())
 
+    def set_ai(self, record_id: str, ai: dict) -> bool:
+        """Pendapat kedua AI untuk satu kejadian. Gagal menyimpan tidak boleh mengganggu alarm: False, bukan galat."""
+        if self.disabled or not _safe_id(record_id):
+            return False
+        try:
+            with self._lock:
+                records = self._read_all()
+                target = next((r for r in records if r.id == record_id), None)
+                if target is None:
+                    return False
+                target.ai = dict(ai)
+                self._rewrite(records, strict=True)
+            return True
+        except OSError:
+            return False
+
+    def ambil_frame(self, kamera: str, t0: float, t1: float) -> list[tuple[float, bytes, dict | None]]:
+        """Salinan frame penyangga satu kamera pada waktu mesin [t0, t1]: (t, JPEG, overlay). Kosong bila tidak ada."""
+        with self._lock:
+            return [f for f in self._rings.get(kamera, ()) if t0 <= f[0] <= t1]
+
     def ringkasan(self, kamera: str | None = None) -> dict:
         """Jumlah tanda tindak lanjut (dan jenis kejadian) atas semua catatan yang masih tersimpan."""
         out = {"benar": 0, "keliru": 0, "tindak": 0, "belum": 0, "jatuh": 0, "kekerasan": 0}
@@ -348,7 +370,8 @@ class Riwayat:
                                     bool(raw.get("klip", False)), str(raw.get("kamera", "")),
                                     str(raw.get("kamera_nama", "")),
                                     raw.get("tanda") if raw.get("tanda") in TANDA else "",
-                                    str(raw.get("catatan", ""))[:MAX_CATATAN]))
+                                    str(raw.get("catatan", ""))[:MAX_CATATAN],
+                                    raw.get("ai") if isinstance(raw.get("ai"), dict) else None))
             except (ValueError, KeyError, TypeError):
                 continue
         for r in out:

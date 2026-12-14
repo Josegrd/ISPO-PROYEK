@@ -353,3 +353,10 @@ def test_state_includes_validator_status_only_when_validators_are_attached(stub)
     with TestClient(create_app(stub)) as c, c.websocket_connect("/ws") as ws:
         validator = ws.receive_json()["validator"]
     assert validator["ruview"]["terhubung"] is True and validator["suara"]["terakhir"] == "teriak"
+
+
+def test_state_includes_ai_status_when_the_engine_has_a_verifier(stub):
+    stub.ai = type("A", (), {"status": lambda self: {"mode": "redam", "model": "m", "menunggu": 1, "panggilan_hari": 3,
+                                                       "mati_s": 0.0, "terakhir": None}})()
+    with TestClient(create_app(stub)) as c, c.websocket_connect("/ws") as ws:
+        assert ws.receive_json()["validator"]["ai"]["menunggu"] == 1

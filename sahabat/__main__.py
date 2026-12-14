@@ -163,6 +163,11 @@ def main() -> int:
             print("Jenis rekaman: KEGIATAN BIASA (tanpa adegan). Biarkan kamera merekam kegiatan sehari-hari.")
         print("Rekaman berisi wajah orang. Hapus folder itu setelah penyetelan selesai.")
     engine.start()
+    if getattr(engine, "ai", None) is not None:
+        mode = "REDAM: alarm kekerasan ditahan sampai AI menjawab (maks. %.0f dtk)" % engine.ai.batas_s if engine.ai.menahan \
+            else "ANOTASI: alarm tetap berbunyi seketika, AI hanya memberi pendapat"
+        print(f"AI cloud AKTIF ({engine.ai.model}), mode {mode}.")
+        print("Gambar yang dikirim: beberapa frame dengan kepala dipikselkan. Jatuh tidak pernah ditahan.")
     listener = None
     try:                                               # pendengar kata kasar boleh gagal; kamera tidak boleh ikut gagal
         recording = record and engine.recorder is not None and engine.recorder.active

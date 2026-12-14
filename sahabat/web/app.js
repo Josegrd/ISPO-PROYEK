@@ -238,6 +238,15 @@
       add("Suara: " + Math.round(s.level_db) + " dB" + (s.terakhir ? " · " + s.terakhir + " " + ageText(s.umur_s) : ""),
           s.terakhir && s.umur_s < 8);
     }
+    if (v.ai) {
+      const a = v.ai, ARTI = { kekerasan: "kekerasan", bukan: "bukan kekerasan", tidak_yakin: "ragu", galat: "gagal" };
+      let text = "AI cloud (" + a.mode + "): ";
+      if (a.mati_s > 0) text += "dimatikan sementara";
+      else if (a.menunggu) text += "memeriksa " + a.menunggu + " kejadian…";
+      else if (a.terakhir) text += ARTI[a.terakhir.kejadian] + " " + ageText(a.terakhir.umur_s);
+      else text += "siap";
+      add(text, a.menunggu > 0 || (a.terakhir && a.terakhir.umur_s < 8));
+    }
     line.hidden = !line.childNodes.length;
   }
 
