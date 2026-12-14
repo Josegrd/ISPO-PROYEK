@@ -32,7 +32,7 @@ PROMPT = (
     "mencekik) antara orang-orang di gambar? Gerakan ramah (tos, rangkul, pelukan, bercanda ringan, berlari, olahraga, "
     "menjatuhkan barang) BUKAN kekerasan. Jangan menebak identitas siapa pun. Jawab HANYA satu objek JSON: "
     '{"kejadian": "kekerasan" | "bukan" | "tidak_yakin", "keyakinan": angka 0 sampai 1, '
-    '"alasan": satu kalimat bahasa Indonesia berdasarkan gerakan yang terlihat}. '
+    '"alasan": paling banyak 20 kata bahasa Indonesia berdasarkan gerakan yang terlihat}. '
     'Bila gambar kurang jelas atau Anda ragu, jawab "tidak_yakin".'
 )
 
@@ -93,8 +93,8 @@ def panggil(model: str, content: list[dict], kunci: str, url: str = URL_BAWAAN, 
     own = client is None
     http = client or httpx.Client(timeout=timeout)
     base = {"model": model, "messages": [{"role": "user", "content": content}]}
-    attempts = ({**base, "temperature": 0, "max_tokens": 300},
-                {**base, "max_completion_tokens": 600})          # beberapa model menolak temperature atau max_tokens
+    attempts = ({**base, "temperature": 0, "max_tokens": 500},
+                {**base, "max_completion_tokens": 900})          # beberapa model menolak temperature atau max_tokens
     started = time.monotonic()
     try:
         for i, payload in enumerate(attempts):
