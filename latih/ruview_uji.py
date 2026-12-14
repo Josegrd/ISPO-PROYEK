@@ -1,7 +1,7 @@
 """Uji berjadwal sensor jatuh RuView: ukur posisi node dan ambang `fall_thresh` dengan angka.
 
     python -m latih.ruview_uji posisi [--url WS] [--token-file BERKAS] --out posisi.json
-    python -m latih.ruview_uji jatuh  [--url WS] [--token-file BERKAS] [--ulang 4] --out jatuh-15000.json
+    python -m latih.ruview_uji jatuh  [--url WS] [--token-file BERKAS] [--ulang 4] [--label jatuh,lompat] --out jatuh-15000.json
 
 Aba-aba lewat suara (perintah `say`, suara Indonesia bila ada) dan layar; Anda cukup mengikuti dan bergerak.
 
@@ -50,9 +50,12 @@ STAGES = (("diam", "diam, jauh dari jalur antara node dan router"),
           ("dekat_node", "diam, berdiri di dekat node"))
 
 
-def jadwal(ulang: int, seed: int = 1) -> list[str]:
-    """Urutan percobaan: tiap label `ulang` kali, diacak supaya jatuh tidak selalu di awal atau akhir."""
-    labels = [label for label in INSTRUKSI for _ in range(ulang)]
+def jadwal(ulang: int, seed: int = 1, pilih: list[str] | None = None) -> list[str]:
+    """Urutan percobaan: tiap label (semua, atau hanya `pilih`) `ulang` kali, diacak supaya jatuh tidak selalu di awal atau akhir."""
+    unknown = [label for label in (pilih or []) if label not in INSTRUKSI]
+    if unknown:
+        raise ValueError("Label tidak dikenal: " + ", ".join(unknown))
+    labels = [label for label in (pilih or INSTRUKSI) for _ in range(ulang)]
     random.Random(seed).shuffle(labels)
     return labels
 
@@ -205,6 +208,7 @@ def main(argv=None) -> int:
     parser.add_argument("--url", default="ws://127.0.0.1:3001/ws/sensing")
     parser.add_argument("--token-file", type=Path, help="berkas berisi token API RuView (atau isi RUVIEW_API_TOKEN)")
     parser.add_argument("--ulang", type=int, default=4, help="jumlah ulangan tiap label (mode jatuh)")
+    parser.add_argument("--label", help="pilih sebagian label, dipisah koma (mis. jatuh,duduk_cepat,lompat) untuk uji singkat")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args(argv)
     token = args.token_file.read_text().strip() if args.token_file else os.environ.get("RUVIEW_API_TOKEN", "")
@@ -226,7 +230,7 @@ def main(argv=None) -> int:
             tahap.append({"grup": grup, "mulai": start, "selesai": time.monotonic()})
         hasil = nilai_posisi(rekam, tahap)
     else:
-        labels = jadwal(args.ulang)
+        labels = jadwal(args.ulang, pilih=args.label.split(",") if args.label else None)
         percobaan = []
         suara.bilang(f"Ada {len(labels)} percobaan. Siapkan matras. Mulai dalam lima detik.", tunggu=True)
         time.sleep(5.0)

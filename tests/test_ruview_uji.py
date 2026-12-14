@@ -87,3 +87,11 @@ def test_position_with_too_few_samples_gives_no_verdict_and_invents_nothing():
     r = Rekam()
     out = nilai_posisi(r, [{"grup": "diam", "mulai": 0.0, "selesai": 6.0}, {"grup": "jalan", "mulai": 10.0, "selesai": 16.0}])
     assert "jalan_dibanding_diam" not in out and out["grup"]["diam"]["gerak_median"] is None
+
+
+def test_schedule_can_be_limited_to_chosen_labels_and_rejects_unknown_ones():
+    short = jadwal(3, pilih=["jatuh", "lompat"])
+    assert len(short) == 6 and set(short) == {"jatuh", "lompat"} and short.count("jatuh") == 3
+    import pytest
+    with pytest.raises(ValueError):
+        jadwal(2, pilih=["jatuh", "terbang"])
