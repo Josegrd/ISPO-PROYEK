@@ -5,8 +5,10 @@
 
 Aba-aba lewat suara (perintah `say`, suara Indonesia bila ada) dan layar; Anda cukup mengikuti dan bergerak.
 
-- `posisi`: tiga tahap 20 detik (diam jauh dari jalur, berjalan di antara node dan router, diam di dekat node). Yang dibaca:
-  seberapa jelas gerakan menaikkan `motion_energy` dan `presence_score` dibanding keadaan diam. Rasio kecil = posisi kurang peka.
+- `posisi`: lima tahap 30 detik, bergantian diam, jalan, diam, jalan (supaya drift tidak menempel pada satu kondisi), lalu
+  diam di dekat node. Yang dinilai: apakah berjalan di antara node dan router menaikkan `motion_energy` dibanding diam,
+  lewat uji permutasi (bukan sekadar membandingkan dua median, karena sinyalnya berisik). `presence_score` identik
+  dengan `motion_energy`, jadi tidak dinilai terpisah.
 - `jatuh`: percobaan berlabel dalam urutan acak (jatuh di atas matras dan beberapa gerakan biasa yang sering memicu alarm
   keliru). Tiap percobaan: aba-aba, hitung mundur 3 detik, jendela 6 detik, jeda 4 detik. Hasil: berapa percobaan jatuh
   yang memicu `fall_detected`, dan berapa gerakan biasa yang ikut memicunya, per ambang yang sedang terpasang di papan.
@@ -38,10 +40,14 @@ GERAKAN_BIASA = {
 INSTRUKSI = {LABEL_JATUH: "jatuh ke matras", **GERAKAN_BIASA}
 COUNTDOWN_S, WINDOW_S, REST_S = 3.0, 6.0, 4.0
 GRACE_BEFORE_S, GRACE_AFTER_S = 0.5, 1.0      # sinyal jatuh yang masih dihitung milik percobaan ini
-STAGE_S = 20.0
-STAGES = (("diam_jauh", "diam, jauh dari jalur antara node dan router"),
-          ("jalan_antara", "berjalan bolak-balik di antara node dan router"),
-          ("diam_dekat_node", "diam, berdiri di dekat node"))
+STAGE_S = 30.0
+PERMUTASI = 2000
+# Bergantian diam dan jalan (ABAB) supaya drift dan efek urutan tidak menempel pada satu kondisi.
+STAGES = (("diam", "diam, jauh dari jalur antara node dan router"),
+          ("jalan", "berjalan bolak-balik di antara node dan router"),
+          ("diam", "diam lagi, jauh dari jalur"),
+          ("jalan", "berjalan bolak-balik di antara node dan router lagi"),
+          ("dekat_node", "diam, berdiri di dekat node"))
 
 
 def jadwal(ulang: int, seed: int = 1) -> list[str]:
@@ -113,19 +119,52 @@ def nilai_jatuh(rekam: Rekam, percobaan: list[dict]) -> dict:
             "sinyal_di_luar_percobaan": len(diluar)}
 
 
+def _beda_median(a: list[float], b: list[float]) -> float:
+    return statistics.median(a) - statistics.median(b)
+
+
+def uji_permutasi(jalan: list[float], diam: list[float], seed: int = 1) -> float:
+    """p satu sisi bahwa median jalan > median diam hanya karena kebetulan (acak label, pasangan tetap)."""
+    rng = random.Random(seed)
+    asli = _beda_median(jalan, diam)
+    semua, n, lebih = jalan + diam, len(jalan), 0
+    for _ in range(PERMUTASI):
+        rng.shuffle(semua)
+        lebih += _beda_median(semua[:n], semua[n:]) >= asli
+    return (lebih + 1) / (PERMUTASI + 1)
+
+
 def nilai_posisi(rekam: Rekam, tahap: list[dict]) -> dict:
-    """Median gerak dan kehadiran per tahap, dan rasio gerak berjalan terhadap diam jauh."""
-    out = {}
+    """Gabungkan semua tahap sekelompok (diam, jalan, dekat_node) lalu uji apakah berjalan menaikkan sinyal.
+
+    `motion_energy` dan `presence_score` dari RuView ternyata identik, jadi hanya satu sinyal ("gerak") yang dinilai."""
+    kelompok: dict[str, list[dict]] = {}
+    per_tahap = []
     for s in tahap:
         rows = rekam.jendela(s["mulai"], s["selesai"])
+        kelompok.setdefault(s["grup"], []).extend(rows)
+        per_tahap.append({"grup": s["grup"], "contoh": len(rows),
+                          "gerak_median": round(statistics.median([r["gerak"] for r in rows]), 3) if rows else None})
+    out: dict = {"per_tahap": per_tahap, "grup": {}}
+    for grup, rows in kelompok.items():
+        values = [r["gerak"] for r in rows]
         rssi = [r["rssi"] for r in rows if r["rssi"] is not None]
-        out[s["nama"]] = {"contoh": len(rows),
-                          "gerak_median": round(statistics.median([r["gerak"] for r in rows]), 3) if rows else None,
-                          "hadir_median": round(statistics.median([r["hadir"] for r in rows]), 3) if rows else None,
-                          "rssi_median": statistics.median(rssi) if rssi else None}
-    base, walk = out.get("diam_jauh", {}), out.get("jalan_antara", {})
-    if base.get("gerak_median") is not None and walk.get("gerak_median") is not None:
-        out["rasio_gerak_jalan_per_diam"] = round(walk["gerak_median"] / max(base["gerak_median"], 1e-3), 2)
+        out["grup"][grup] = {"contoh": len(rows),
+                             "gerak_median": round(statistics.median(values), 3) if values else None,
+                             "gerak_simpangan": round(statistics.pstdev(values), 3) if len(values) > 1 else None,
+                             "rssi_median": statistics.median(rssi) if rssi else None}
+    jalan = [r["gerak"] for r in kelompok.get("jalan", [])]
+    diam = [r["gerak"] for r in kelompok.get("diam", [])]
+    if len(jalan) >= 10 and len(diam) >= 10:
+        p = uji_permutasi(jalan, diam)
+        beda = _beda_median(jalan, diam)
+        out["jalan_dibanding_diam"] = {
+            "selisih_median": round(beda, 3), "p_satu_sisi": round(p, 4),
+            "kesimpulan": ("jalan jelas menaikkan sinyal (posisi peka)" if p < 0.05 and beda > 0 else
+                           "jalan justru lebih rendah dari diam (curiga: tahap tidak diikuti atau drift)" if beda < 0 and p > 0.95
+                           else "tidak ada bukti jalan menaikkan sinyal (posisi kurang peka, atau uji terlalu berisik)")}
+    out["mentah"] = [{"grup": s["grup"], "t": [round(r["t"] - s["mulai"], 1) for r in rekam.jendela(s["mulai"], s["selesai"])],
+                      "gerak": [round(r["gerak"], 2) for r in rekam.jendela(s["mulai"], s["selesai"])]} for s in tahap]
     return out
 
 
@@ -178,13 +217,13 @@ def main(argv=None) -> int:
         return 1
     if args.mode == "posisi":
         tahap = []
-        for nama, teks in STAGES:
+        for grup, teks in STAGES:
             suara.bilang(f"Tahap berikutnya: {teks}. Mulai dalam tiga detik.", tunggu=True)
             time.sleep(COUNTDOWN_S)
             start = time.monotonic()
             suara.bilang("Mulai.")
             time.sleep(STAGE_S)
-            tahap.append({"nama": nama, "mulai": start, "selesai": time.monotonic()})
+            tahap.append({"grup": grup, "mulai": start, "selesai": time.monotonic()})
         hasil = nilai_posisi(rekam, tahap)
     else:
         labels = jadwal(args.ulang)

@@ -54,14 +54,36 @@ def test_signal_just_after_the_window_still_belongs_to_the_trial_but_later_does_
     assert out["jatuh_tertangkap"] == "0/1" and out["sinyal_di_luar_percobaan"] == 1
 
 
-def test_position_summary_gives_medians_and_motion_ratio():
+def _stages(r, plan):
+    """plan: [(grup, mulai, nilai)] -> 12 sampel per tahap, tiap 0,5 detik."""
+    out = []
+    for grup, mulai, nilai in plan:
+        for i in range(12):
+            r.terima(msg(False, gerak=nilai + (i % 3) * 0.1, rssi=-60), mulai + 0.2 + i * 0.5)
+        out.append({"grup": grup, "mulai": mulai, "selesai": mulai + 6.5})
+    return out
+
+
+def test_position_says_sensitive_when_walking_clearly_raises_the_signal():
     r = Rekam()
-    for i in range(10):
-        r.terima(msg(False, gerak=1.0, hadir=2.0, rssi=-70), 1.0 + i * 0.5)       # diam jauh: t 1..5.5
-        r.terima(msg(False, gerak=6.0, hadir=5.0, rssi=-60), 11.0 + i * 0.5)      # jalan: t 11..15.5
-    out = nilai_posisi(r, [{"nama": "diam_jauh", "mulai": 0.0, "selesai": 6.0},
-                           {"nama": "jalan_antara", "mulai": 10.0, "selesai": 16.0},
-                           {"nama": "diam_dekat_node", "mulai": 20.0, "selesai": 26.0}])
-    assert out["diam_jauh"]["gerak_median"] == 1.0 and out["jalan_antara"]["gerak_median"] == 6.0
-    assert out["rasio_gerak_jalan_per_diam"] == 6.0 and out["jalan_antara"]["rssi_median"] == -60
-    assert out["diam_dekat_node"]["gerak_median"] is None            # tidak ada contoh: tidak mengarang angka
+    tahap = _stages(r, [("diam", 0.0, 2.0), ("jalan", 10.0, 8.0), ("diam", 20.0, 2.2), ("jalan", 30.0, 7.5)])
+    out = nilai_posisi(r, tahap)
+    assert out["grup"]["diam"]["contoh"] == 24 and out["grup"]["jalan"]["contoh"] == 24
+    verdict = out["jalan_dibanding_diam"]
+    assert verdict["selisih_median"] > 5 and verdict["p_satu_sisi"] < 0.01 and "peka)" in verdict["kesimpulan"]
+    assert len(out["mentah"]) == 4 and out["mentah"][0]["gerak"][0] == 2.0
+
+
+def test_position_does_not_claim_sensitivity_when_walking_is_not_higher_than_still():
+    r = Rekam()
+    same = nilai_posisi(r, _stages(r, [("diam", 0.0, 5.0), ("jalan", 10.0, 5.0), ("diam", 20.0, 5.0), ("jalan", 30.0, 5.0)]))
+    assert "tidak ada bukti" in same["jalan_dibanding_diam"]["kesimpulan"]
+    r2 = Rekam()
+    lower = nilai_posisi(r2, _stages(r2, [("diam", 0.0, 9.0), ("jalan", 10.0, 5.0), ("diam", 20.0, 9.0), ("jalan", 30.0, 5.0)]))
+    assert lower["jalan_dibanding_diam"]["selisih_median"] < 0 and "curiga" in lower["jalan_dibanding_diam"]["kesimpulan"]
+
+
+def test_position_with_too_few_samples_gives_no_verdict_and_invents_nothing():
+    r = Rekam()
+    out = nilai_posisi(r, [{"grup": "diam", "mulai": 0.0, "selesai": 6.0}, {"grup": "jalan", "mulai": 10.0, "selesai": 16.0}])
+    assert "jalan_dibanding_diam" not in out and out["grup"]["diam"]["gerak_median"] is None
