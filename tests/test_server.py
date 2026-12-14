@@ -360,3 +360,34 @@ def test_state_includes_ai_status_when_the_engine_has_a_verifier(stub):
                                                        "mati_s": 0.0, "terakhir": None}})()
     with TestClient(create_app(stub)) as c, c.websocket_connect("/ws") as ws:
         assert ws.receive_json()["validator"]["ai"]["menunggu"] == 1
+
+
+def test_ai_panel_when_off_and_when_a_verifier_is_attached(stub, tmp_path):
+    stub.riwayat = _riwayat(tmp_path, keep_clips=False)
+    with TestClient(create_app(stub)) as c:
+        off = c.get("/api/ai").json()
+        assert off["ok"] and off["aktif"] is False and off["status"] is None and off["ringkas"]["total"] == 0
+        assert c.post("/api/ai/mode", json={"mode": "redam", "setuju": True}).status_code == 409      # AI belum dinyalakan
+    rec = stub.riwayat.event(1.0, "kekerasan", "full", [1, 2])
+    stub.riwayat.set_ai(rec.id, {"kejadian": "bukan", "keyakinan": 0.9, "alasan": "bercanda", "model": "m", "diredam": True})
+    modes = []
+
+    class FakeAI:
+        ambang, batas_s = 0.8, 10.0
+
+        def status(self):
+            return {"mode": "anotasi", "model": "m", "menunggu": 0, "panggilan_hari": 1, "mati_s": 0.0, "terakhir": None}
+
+        def atur_mode(self, menahan):
+            modes.append(menahan)
+
+    stub.ai = FakeAI()
+    with TestClient(create_app(stub)) as c:
+        on = c.get("/api/ai").json()
+        assert on["aktif"] is True and on["ringkas"]["diredam"] == 1 and on["ringkas"]["terbaru"][0]["ai"]["alasan"] == "bercanda"
+        assert c.post("/api/ai/mode", json={"mode": "redam"}).status_code == 400                        # tanpa persetujuan
+        assert c.post("/api/ai/mode", json={"mode": "redam", "setuju": "ya"}).status_code == 400        # harus persis true
+        assert c.post("/api/ai/mode", json={"mode": "nyala"}).status_code == 400
+        assert c.post("/api/ai/mode", json={"mode": "redam", "setuju": True}).json() == {"ok": True, "mode": "redam"}
+        assert c.post("/api/ai/mode", json={"mode": "anotasi"}).json() == {"ok": True, "mode": "anotasi"}
+    assert modes == [True, False]

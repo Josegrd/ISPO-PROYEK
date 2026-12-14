@@ -414,6 +414,13 @@ menghapusnya. Layar menampilkan tanda "AI cloud" selama aktif. Gunakan hanya den
   pemutus aktif, batas harian habis, atau kamera terputus **membunyikan alarm**. Kejadian yang diredam tetap tercatat di
   Riwayat. **Jatuh tidak pernah ditahan.** Jangan nyalakan mode ini sebelum diuji pada adegan dua orang (lihat di bawah).
 
+**Menjalankan.** Windows: simpan kunci di `%USERPROFILE%\.config\sahabat\ai.key`, lalu klik dua kali
+**`Mulai SAHABAT (AI).bat`**. macOS/Linux: simpan kunci di `~/.config/sahabat/ai.key` (izin 600), lalu
+`SAHABAT_AI=1 python -m sahabat`. Setelah menyala, tombol **AI** di layar membuka panel status, pilihan mode (mode redam
+butuh centang persetujuan dan hanya bisa diubah dari laptop SAHABAT), pemeriksaan keselamatan yang disilangperiksa dengan
+tanda guru, dan pendapat terbaru beserta alasannya. Tabel perbandingan model untuk naskah:
+`python -m latih.ai_tabel hasil.json --out tabel.md`.
+
 Uji sebelum memakai: `python -m latih.rekam_adegan KELUAR` (dua pemeran bersetuju, kepala dipikselkan sebelum disimpan), periksa
 gambarnya, lalu `python -m latih.ai_uji nilai KELUAR --model ... --out hasil.json`. Aturan lulus yang diusulkan: kejadian benar
 yang tetap berbunyi paling sedikit 95% dan alarm keliru yang teredam paling sedikit 50%. Uji awal satu orang (Desember 2026)

@@ -20,6 +20,7 @@ from .onvif import OnvifError
 from .pola import analisis as analisis_pola
 from .ruview import RuViewValidator
 from .ai_verifikasi import Verifikator
+from .ai_ringkasan import ringkas_ai
 from .onvif import discover as onvif_discover
 from .onvif import stream_uri as onvif_stream_uri
 from .listener import STATUS_LABEL, Listener
@@ -277,7 +278,7 @@ def _local_only(method: str, path: str) -> bool:
     return (method, path) in {
         ("GET", "/api/perangkat"), ("POST", "/api/perangkat"), ("POST", "/api/video"), ("POST", "/api/video/folder"),
         ("POST", "/api/zona"), ("POST", "/api/riwayat/klip"), ("POST", "/api/cermin"), ("POST", "/api/kata"),
-        ("POST", "/api/tanda")}
+        ("POST", "/api/tanda"), ("POST", "/api/ai/mode")}
 
 
 LOGIN_STYLE = (
@@ -704,6 +705,36 @@ def create_app(engine, listener=None, inputs=None, lan=None, kamera=None, mode=N
         summary = await run_in_threadpool(riwayat.ringkasan, kamera)
         return {"ok": True, "kejadian": items, "ringkasan": summary, "simpan_klip": bool(riwayat.keep_clips),
                 "hari": riwayat.keep_days, "sebelum": riwayat.before_s, "sesudah": riwayat.after_s}
+
+    @app.get("/api/ai")
+    async def ai_panel():
+        """Status verifikasi AI, ringkasan pendapatnya yang disilangperiksa dengan tanda guru, dan pendapat terbaru."""
+        ai = getattr(engine, "ai", None)
+        riwayat = getattr(engine, "riwayat", None)
+        items = []
+        if riwayat is not None and not riwayat.disabled:
+            items = await run_in_threadpool(_list_riwayat, riwayat, None)
+        return {"ok": True, "aktif": ai is not None, "status": ai.status() if ai is not None else None,
+                "batas": {"ambang": ai.ambang, "tunggu_s": ai.batas_s} if ai is not None else None,
+                "ringkas": ringkas_ai(items)}
+
+    @app.post("/api/ai/mode")
+    async def ai_mode(request: Request):
+        """{"mode": "anotasi" | "redam", "setuju": true}. Hanya dari laptop SAHABAT; redam butuh persetujuan eksplisit."""
+        ai = getattr(engine, "ai", None)
+        if ai is None:
+            return JSONResponse({"ok": False, "error": "AI belum dinyalakan (SAHABAT_AI=1 dan berkas kunci)."}, status_code=409)
+        try:
+            body = await request.json()
+        except ValueError:
+            body = {}
+        mode = body.get("mode") if isinstance(body, dict) else None
+        if mode not in ("anotasi", "redam"):
+            return JSONResponse({"ok": False, "error": "Mode harus anotasi atau redam."}, status_code=400)
+        if mode == "redam" and body.get("setuju") is not True:
+            return JSONResponse({"ok": False, "error": "Mode redam butuh persetujuan eksplisit."}, status_code=400)
+        ai.atur_mode(mode == "redam")
+        return {"ok": True, "mode": mode}
 
     @app.get("/api/riwayat/pola")
     async def history_pattern(kamera: str | None = None):

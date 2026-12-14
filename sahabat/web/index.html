@@ -20,6 +20,7 @@
     <button id="devices" type="button">Perangkat</button>
     <button id="kamera" type="button">Kamera</button>
     <button id="history" type="button" hidden>Riwayat <span id="history-count" hidden>0</span></button>
+    <button id="ai" type="button" title="Pendapat kedua AI">AI</button>
     <button id="zone" type="button" hidden>Zona</button>
     <button id="lan" type="button" hidden>HP / laptop lain</button>
     <span id="remote-chip" hidden>Layar jarak jauh</span>
@@ -314,11 +315,41 @@
     <p id="kamera-message" role="status" aria-live="polite"></p>
   </dialog>
 
+  <dialog id="ai-dialog" aria-labelledby="ai-title">
+    <div class="history-head">
+      <h2 id="ai-title">Pendapat kedua AI</h2>
+      <button id="ai-close" type="button">Tutup</button>
+    </div>
+    <div class="ai-body">
+      <p id="ai-status" data-on="0">Memuat…</p>
+      <p id="ai-detail"></p>
+      <div id="ai-help" hidden>
+        <p><b>Cara menyalakan.</b> AI mati secara bawaan. Simpan kunci API di <code>~/.config/sahabat/ai.key</code>
+          (Windows: <code>%USERPROFILE%\.config\sahabat\ai.key</code>), lalu jalankan SAHABAT dengan <code>SAHABAT_AI=1</code>
+          atau lewat <b>Mulai SAHABAT (AI).bat</b>.</p>
+        <p>Yang dikirim hanya beberapa frame dengan kepala dipikselkan. Pakai hanya dengan persetujuan sekolah dan orang tua.</p>
+      </div>
+      <div id="ai-mode-box" hidden>
+        <h3>Mode</h3>
+        <label><input type="radio" name="ai-mode" id="ai-mode-anotasi" value="anotasi"> <b>Anotasi</b>: alarm tetap berbunyi seketika; AI hanya memberi pendapat.</label>
+        <label><input type="radio" name="ai-mode" id="ai-mode-redam" value="redam"> <b>Redam</b>: alarm kekerasan ditahan sampai AI menjawab, dan diredam hanya bila AI yakin ini bukan kekerasan. Ragu atau gagal = bunyi. Jatuh tidak pernah ditahan.</label>
+        <label class="ai-confirm"><input type="checkbox" id="ai-setuju"> Saya mengerti mode redam bisa menahan alarm dan sudah memeriksa hasil ujinya.</label>
+        <div class="ai-apply-row"><button id="ai-apply" type="button">Terapkan mode</button> <span id="ai-msg" role="status"></span></div>
+      </div>
+      <h3>Pemeriksaan keselamatan</h3>
+      <div id="ai-silang"></div>
+      <h3>Pendapat terbaru</h3>
+      <ul id="ai-list"></ul>
+      <p id="ai-empty" hidden>Belum ada pendapat AI.</p>
+    </div>
+  </dialog>
+
   <script src="/static/app.js"></script>
   <script src="/static/devices.js"></script>
   <script src="/static/inspeksi-hitung.js"></script>
   <script src="/static/inspeksi.js"></script>
   <script src="/static/history.js"></script>
+  <script src="/static/ai.js"></script>
   <script src="/static/zone.js"></script>
   <script src="/static/lan.js"></script>
   <script src="/static/kamera.js"></script>

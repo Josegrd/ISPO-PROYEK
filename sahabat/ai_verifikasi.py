@@ -142,6 +142,10 @@ class Verifikator:
         self._pool.submit(self._kerja, key, kamera, t_event, t_event + self.batas_s)
         return True
 
+    def atur_mode(self, menahan: bool) -> None:
+        """Ganti antara mode anotasi (False) dan redam (True). Kejadian yang sudah ditahan tetap dibatasi tenggatnya."""
+        self.menahan = bool(menahan)
+
     def selesai(self) -> list[Hasil]:
         out = []
         while True:
