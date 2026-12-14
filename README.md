@@ -381,6 +381,12 @@ di `SAHABAT_RUVIEW_TOKEN`) sebelum menjalankan SAHABAT. Tanpa variabel itu tidak
 - RuView tidak pernah membunyikan alarm sendiri. Belum ada angka akurasi jatuh RuView yang tervalidasi, jadi keluarannya
   dianggap indikasi pendukung. Berlaku untuk Mode Pameran; Mode CCTV belum memetakan node ke kamera.
 
+**Hasil uji (Desember 2026; satu ESP32-S3, RuView 0.8.16, satu kamera): belum layak dipakai.** Papan, server, dan sambungan
+ke SAHABAT berfungsi (30-40 paket per detik), tetapi: (1) pose tubuh tidak ada karena tidak ada model yang dimuat (semua
+titik berkeyakinan 0,0); (2) jumlah orang keliru (2 untuk satu orang); (3) `motion_energy` tidak membedakan berjalan dari
+diam (dua putaran bergantian, 29 sampel per tahap, p = 0,40, arah terbalik antar putaran, simpangan baku sekitar 5);
+(4) `fall_detected` sendiri **belum diuji** terhadap jatuh terarah. Alat uji ada di `latih/ruview_uji.py`.
+
 ### Validator kedua: suara (opsional)
 
 Isi `SAHABAT_SUARA=1` sebelum menjalankan SAHABAT untuk membaca level dan jenis suara dari mikrofon sebagai penguat kamera.
