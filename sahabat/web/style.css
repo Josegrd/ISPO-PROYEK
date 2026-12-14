@@ -413,6 +413,6 @@ body.remote .insp-laptop { display: none !important; }
   .insp-stage { height: 34vh; }
 }
 
-#validator-line { position: fixed; left: 12px; bottom: 74px; z-index: 5; padding: 4px 10px; border-radius: 8px; font-size: 13px;
+#validator-line { position: fixed; left: 12px; bottom: 140px; z-index: 50; padding: 4px 10px; border-radius: 8px; font-size: 13px;
   background: rgba(11, 15, 21, 0.78); color: #b7c7da; }
 #validator-line .baru { color: #f2c46d; font-weight: 700; }
