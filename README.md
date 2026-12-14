@@ -381,6 +381,17 @@ di `SAHABAT_RUVIEW_TOKEN`) sebelum menjalankan SAHABAT. Tanpa variabel itu tidak
 - RuView tidak pernah membunyikan alarm sendiri. Belum ada angka akurasi jatuh RuView yang tervalidasi, jadi keluarannya
   dianggap indikasi pendukung. Berlaku untuk Mode Pameran; Mode CCTV belum memetakan node ke kamera.
 
+### Validator kedua: suara (opsional)
+
+Isi `SAHABAT_SUARA=1` sebelum menjalankan SAHABAT untuk membaca level dan jenis suara dari mikrofon sebagai penguat kamera.
+Hanya lonjakan **teriak** (keras, tinggi, bertahan) dan **benturan** (mendadak, cepat reda) yang dikenali, di memori;
+tidak ada suara yang direkam dan tidak ada transkrip. Kejadian kamera yang ditemani suara dalam 6 detik diberi akhiran
+`+suara` pada sumbernya di Riwayat (jatuh hanya ditemani benturan). Suara tanpa kamera tidak dicatat dan tidak pernah
+membunyikan alarm. Selama menyala, mikrofon tetap terbuka walau peringatan kata kasar dimatikan.
+
+Ambang bawaan adalah tebakan awal yang belum divalidasi pada rekaman kelas, dan level mutlaknya bergantung pada
+penguatan mikrofon. Ukur gunanya dari Riwayat: bandingkan tanda guru pada kejadian `+suara` dengan yang tanpa suara.
+
 ## Privasi
 
 - Semua pemrosesan terjadi di laptop. Tidak ada gambar atau suara yang dikirim ke internet.

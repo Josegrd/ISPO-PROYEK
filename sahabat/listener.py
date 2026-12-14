@@ -84,6 +84,7 @@ class Listener:
         self._threads: list[threading.Thread] = []
         self._clips = 0
         self._last_report = float("-inf")
+        self._taps: list[Callable[[np.ndarray], None]] = []     # pembaca blok lain (mis. validator suara)
 
     # ---- yang dibaca layar ------------------------------------------------------------
 
@@ -228,9 +229,19 @@ class Listener:
         if self.log is not None:
             self.log.close()
 
+    def tambah_penyadap(self, fn: Callable[[np.ndarray], None]) -> None:
+        """Pembaca blok mikrofon tambahan. Selama ada, mikrofon tetap terbuka walau peringatan kata kasar mati;
+        blok hanya dikirim ke pemotong ucapan bila peringatan kata kasar memang hidup."""
+        with self._lock:
+            self._taps.append(fn)
+        self._wake.set()
+
+    def _speech_wanted(self) -> bool:
+        return self._enabled and bool(self.words) and self._recognizer is not None
+
     def _wants_mic(self) -> bool:
         with self._lock:
-            return self._enabled and bool(self.words) and self._recognizer is not None
+            return self._speech_wanted() or bool(self._taps)
 
     def _mic_loop(self) -> None:
         mic: Mic | None = None
@@ -274,8 +285,15 @@ class Listener:
                     continue
                 if block is None:
                     continue
+                with self._lock:
+                    taps, speech = tuple(self._taps), self._speech_wanted()
+                for tap in taps:
+                    try:
+                        tap(block)
+                    except Exception:                      # pembaca tambahan tidak boleh mematikan pendengar
+                        self._report("penyadap mikrofon")
                 try:
-                    if version != self._input_version:
+                    if version != self._input_version or not speech:
                         continue
                     for utterance in segmenter.feed(block):
                         self._waiting.append((version, utterance))

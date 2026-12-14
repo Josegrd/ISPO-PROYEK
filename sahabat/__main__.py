@@ -169,6 +169,12 @@ def main() -> int:
         listener = build_listener(cfg, clip_dir=engine.recorder.folder / "suara" if recording else None,
                                   on_toggle=save_words_choice)
         listener.start()
+        from .suara import ValidatorSuara
+        suara = ValidatorSuara.dari_env()               # hanya hidup bila SAHABAT_SUARA=1
+        if suara is not None:
+            listener.tambah_penyadap(suara.terima_blok)
+            engine.suara = suara
+            print("Validator suara hidup: level dan jenis suara (teriak/benturan) dibaca di memori, tanpa merekam.")
         if recording:
             print("MEREKAM: potongan ucapan dari mikrofon juga disimpan di folder itu (subfolder suara).")
     except Exception as e:

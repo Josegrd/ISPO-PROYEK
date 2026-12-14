@@ -77,7 +77,7 @@ class Engine:
     def __init__(self, cfg: Config, source: VideoSource | None, pose: PoseProvider,
                  log: PredLog | None = None, slow: bool = False,
                  violence_model: Path | None = None, fall_model: Path | None = None,
-                 recorder=None, riwayat=None, *, kamera: tuple[str, str] = ("", ""), ruview=None) -> None:
+                 recorder=None, riwayat=None, *, kamera: tuple[str, str] = ("", ""), ruview=None, suara=None) -> None:
         self.cfg = cfg
         self.source = source           # None hanya untuk uji lewat step()
         self.pose = pose
@@ -87,6 +87,7 @@ class Engine:
         self.riwayat = riwayat         # sahabat.riwayat.Riwayat; None = tanpa riwayat kejadian
         self.kamera = kamera           # Mode CCTV: (ID, nama) kamera ini; ("", "") = Mode Pameran
         self.ruview = ruview           # sahabat.ruview.RuViewValidator; None = tanpa validator WiFi
+        self.suara = suara             # sahabat.suara.ValidatorSuara; None = tanpa validator suara
         self.zone = zones.load(cfg.zone)   # None = seluruh gambar
         self.history = History(cfg)
         self.fall = FallDetector(cfg, fall_model)
@@ -203,11 +204,13 @@ class Engine:
             except Exception:                      # penilai gagal: katakan "tidak dapat dinilai", jangan membeku di AMAN
                 self._report("penilai")
                 scoring_ok = False
-            if self.ruview is not None and events:
-                try:                        # validator kedua hanya menambah keterangan sumber; tidak boleh mengganggu alarm
-                    events = self.ruview.padukan(t, events)
-                except Exception:
-                    self._report("ruview")
+            for name in ("ruview", "suara"):
+                validator = getattr(self, name)
+                if validator is not None and events:
+                    try:                    # validator kedua hanya menambah keterangan sumber; tidak boleh mengganggu alarm
+                        events = validator.padukan(t, events)
+                    except Exception:
+                        self._report(name)
             self._alarm_seq += len(events)
 
             red, overflow = self.alarm.red_ids, set(self.history.overflow_ids)
