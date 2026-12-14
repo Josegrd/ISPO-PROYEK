@@ -17,6 +17,7 @@ from .jaringan import COOKIE, allow_firewall, firewall_status, is_local, qr_png
 from .kamera import IPCAM_PREFIX, default_store
 from .merek import MEREK
 from .onvif import OnvifError
+from .pola import analisis as analisis_pola
 from .onvif import discover as onvif_discover
 from .onvif import stream_uri as onvif_stream_uri
 from .listener import STATUS_LABEL, Listener
@@ -697,6 +698,15 @@ def create_app(engine, listener=None, inputs=None, lan=None, kamera=None, mode=N
         summary = await run_in_threadpool(riwayat.ringkasan, kamera)
         return {"ok": True, "kejadian": items, "ringkasan": summary, "simpan_klip": bool(riwayat.keep_clips),
                 "hari": riwayat.keep_days, "sebelum": riwayat.before_s, "sesudah": riwayat.after_s}
+
+    @app.get("/api/riwayat/pola")
+    async def history_pattern(kamera: str | None = None):
+        """Kapan dan di kamera mana kejadian sering muncul (tanpa identitas orang); alarm keliru tidak dihitung."""
+        riwayat = getattr(engine, "riwayat", None)
+        if riwayat is None or riwayat.disabled:
+            return {"ok": False}
+        items = await run_in_threadpool(_list_riwayat, riwayat, kamera)
+        return {"ok": True, **analisis_pola(items), "hari": riwayat.keep_days}
 
     def clip_target(record_id: str):
         """(riwayat, kejadian) atau JSONResponse 404/409 yang ramah."""

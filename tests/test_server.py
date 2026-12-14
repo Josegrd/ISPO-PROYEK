@@ -333,3 +333,13 @@ def test_history_can_be_filtered_by_camera(tmp_path):
         assert len(c.get("/api/riwayat").json()["kejadian"]) == 2
         only = c.get("/api/riwayat?kamera=k1").json()["kejadian"]
         assert [k["kamera_nama"] for k in only] == ["Lorong"]
+
+
+def test_history_pattern_endpoint_reports_repeated_slot(stub, tmp_path):
+    stub.riwayat = _riwayat(tmp_path, keep_clips=False)
+    with TestClient(create_app(stub)) as c:
+        body = c.get("/api/riwayat/pola").json()
+        assert body["ok"] and body["total"] == 0 and body["titik_rawan"] == []
+    stub.riwayat.disabled = True
+    with TestClient(create_app(stub)) as c:
+        assert c.get("/api/riwayat/pola").json() == {"ok": False}

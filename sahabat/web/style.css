@@ -400,6 +400,7 @@ body.remote #cctv-toggle { display: none !important; }
 .insp-mark.skor { background: #f79009; }
 .insp-mark.kejadian { background: var(--red); width: 4px; height: 26px; top: -2px; }
 #history-summary { font-size: 13px; color: #b7c7da; }
+#history-pola { font-size: 13px; color: #f2c46d; margin: 4px 0; }
 .history-badge { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 999px; font-size: 11px;
   background: #2f4158; color: #fff; }
 .history-badge[data-tanda="benar"] { background: var(--green); }

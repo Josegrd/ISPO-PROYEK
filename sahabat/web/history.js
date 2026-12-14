@@ -81,6 +81,11 @@
   function load() {
     const filter = $("history-kamera").hidden ? "" : $("history-kamera").value;
     const url = "/api/riwayat" + (filter ? "?kamera=" + encodeURIComponent(filter) : "");
+    const polaUrl = "/api/riwayat/pola" + (filter ? "?kamera=" + encodeURIComponent(filter) : "");
+    fetch(polaUrl, { cache: "no-store" })
+      .then((r) => r.json())
+      .then((p) => { $("history-pola").textContent = p.ok && p.teks ? p.teks.join(" ") : ""; })
+      .catch(() => { $("history-pola").textContent = ""; });
     return fetch(url, { cache: "no-store" })
       .then((r) => r.json())
       .then((r) => {
