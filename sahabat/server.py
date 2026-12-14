@@ -18,6 +18,7 @@ from .kamera import IPCAM_PREFIX, default_store
 from .merek import MEREK
 from .onvif import OnvifError
 from .pola import analisis as analisis_pola
+from .ruview import RuViewValidator
 from .onvif import discover as onvif_discover
 from .onvif import stream_uri as onvif_stream_uri
 from .listener import STATUS_LABEL, Listener
@@ -1071,8 +1072,11 @@ def build_engine(cfg: Config, source=None, record: bool = False, biasa: bool = F
         recorder = Recorder(DATA_DIR / "rekaman", meta=session_meta(cfg, biasa))
     riwayat = Riwayat(DATA_DIR / "riwayat", keep_clips=cfg.clips_enabled, before_s=cfg.clip_before_s,
                       after_s=cfg.clip_after_s, keep_days=cfg.clip_keep_days)
+    ruview = RuViewValidator.dari_env()            # hanya hidup bila SAHABAT_RUVIEW_URL diisi
     engine = Engine(cfg, source, pose, PredLog(DATA_DIR / "log"), cfg.slow, models.violence, models.fall, recorder,
-                    riwayat)
+                    riwayat, ruview=ruview)
+    if ruview is not None:
+        ruview.mulai()
     engine.atur_profil(models.confirm_window_s, posisi_bersih(cfg.posisi_kamera) == "dekat")
     return engine
 

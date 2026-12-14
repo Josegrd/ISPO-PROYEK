@@ -369,6 +369,18 @@ lalu `... ukur` (butuh dataset di `D:\sahabat-data`). Dataset tidak disertakan k
 runtime\python\python.exe -m latih.putar data\rekaman\<folder-rekaman> --set violence_threshold=0.85
 ```
 
+### Validator kedua jatuh: sensor WiFi RuView (opsional)
+
+Bila ada node ESP32-S3 dengan [RuView](https://github.com/ruvnet/RuView), SAHABAT bisa memakainya sebagai pembanding
+kamera untuk jatuh. Nyalakan dengan mengisi `SAHABAT_RUVIEW_URL` (mis. `ws://192.168.1.20:3001/ws/sensing`, token opsional
+di `SAHABAT_RUVIEW_TOKEN`) sebelum menjalankan SAHABAT. Tanpa variabel itu tidak ada yang berubah.
+
+- Jatuh kamera yang juga dinyatakan RuView dalam 6 detik: sumber kejadian di Riwayat menjadi `...+ruview`.
+- Jatuh yang hanya dinyatakan RuView: dicatat diam-diam di Riwayat (sumber `ruview`, tanpa alarm) supaya guru bisa menandai
+  benar atau keliru.
+- RuView tidak pernah membunyikan alarm sendiri. Belum ada angka akurasi jatuh RuView yang tervalidasi, jadi keluarannya
+  dianggap indikasi pendukung. Berlaku untuk Mode Pameran; Mode CCTV belum memetakan node ke kamera.
+
 ## Privasi
 
 - Semua pemrosesan terjadi di laptop. Tidak ada gambar atau suara yang dikirim ke internet.

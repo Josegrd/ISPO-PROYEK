@@ -77,7 +77,7 @@ class Engine:
     def __init__(self, cfg: Config, source: VideoSource | None, pose: PoseProvider,
                  log: PredLog | None = None, slow: bool = False,
                  violence_model: Path | None = None, fall_model: Path | None = None,
-                 recorder=None, riwayat=None, *, kamera: tuple[str, str] = ("", "")) -> None:
+                 recorder=None, riwayat=None, *, kamera: tuple[str, str] = ("", ""), ruview=None) -> None:
         self.cfg = cfg
         self.source = source           # None hanya untuk uji lewat step()
         self.pose = pose
@@ -86,6 +86,7 @@ class Engine:
         self.recorder = recorder       # sahabat.recorder.Recorder; None = tidak merekam
         self.riwayat = riwayat         # sahabat.riwayat.Riwayat; None = tanpa riwayat kejadian
         self.kamera = kamera           # Mode CCTV: (ID, nama) kamera ini; ("", "") = Mode Pameran
+        self.ruview = ruview           # sahabat.ruview.RuViewValidator; None = tanpa validator WiFi
         self.zone = zones.load(cfg.zone)   # None = seluruh gambar
         self.history = History(cfg)
         self.fall = FallDetector(cfg, fall_model)
@@ -202,6 +203,11 @@ class Engine:
             except Exception:                      # penilai gagal: katakan "tidak dapat dinilai", jangan membeku di AMAN
                 self._report("penilai")
                 scoring_ok = False
+            if self.ruview is not None and events:
+                try:                        # validator kedua hanya menambah keterangan sumber; tidak boleh mengganggu alarm
+                    events = self.ruview.padukan(t, events)
+                except Exception:
+                    self._report("ruview")
             self._alarm_seq += len(events)
 
             red, overflow = self.alarm.red_ids, set(self.history.overflow_ids)
@@ -244,6 +250,7 @@ class Engine:
             self.recorder.write(t, frame)
         if self.riwayat is not None:
             self._feed_riwayat(t, frame, snap.overlays, events, (fall_ids, pairs))
+            self._catat_ruview(t)
         if self.log is not None:
             self.log.write({
                 "t": round(t, 3),
@@ -272,6 +279,20 @@ class Engine:
             if x <= 0.12 * width or x >= 0.88 * width or y >= 0.84 * height or moving:
                 out.add(i)
         return out
+
+    def _catat_ruview(self, t) -> None:
+        """Jatuh yang hanya dinyatakan RuView (kamera tidak setuju): dicatat di Riwayat tanpa alarm, untuk ditandai guru."""
+        if self.ruview is None:
+            return
+        try:
+            for _ in self.ruview.sendirian(t):
+                if self.kamera[0]:
+                    self.riwayat.event(t, "jatuh", "none", (), "ruview", kamera=self.kamera[0],
+                                       kamera_nama=self.kamera[1])
+                else:
+                    self.riwayat.event(t, "jatuh", "none", (), "ruview")
+        except Exception:
+            self._report("ruview")
 
     def _feed_riwayat(self, t, frame, overlays, events, scores=((), ())) -> None:
         """Frame untuk klip bukti, lalu kejadian baru. Gagal di sini tidak menghentikan alarm.
