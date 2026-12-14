@@ -398,6 +398,28 @@ membunyikan alarm. Selama menyala, mikrofon tetap terbuka walau peringatan kata 
 Ambang bawaan adalah tebakan awal yang belum divalidasi pada rekaman kelas, dan level mutlaknya bergantung pada
 penguatan mikrofon. Ukur gunanya dari Riwayat: bandingkan tanda guru pada kejadian `+suara` dengan yang tanpa suara.
 
+### Pendapat kedua AI untuk kekerasan (opsional, eksperimental)
+
+Mati secara bawaan. Dinyalakan dengan `SAHABAT_AI=1` dan berkas kunci API di `~/.config/sahabat/ai.key` (di luar repo; jangan
+pernah dimasukkan ke kode atau pengaturan). Model dan alamat bisa diganti lewat `SAHABAT_AI_MODEL` dan `SAHABAT_AI_URL`
+(format Chat Completions, mis. SumoPod). Batas panggilan per hari: `SAHABAT_AI_BATAS_HARI` (bawaan 200).
+
+Yang dikirim hanya beberapa frame di sekitar kejadian dengan **kepala dipikselkan**; frame tanpa orang terdeteksi atau yang
+tidak bisa disamarkan tidak dikirim. Penyamaran hanya mencakup yang terdeteksi YOLO-pose, jadi ini mengurangi risiko, bukan
+menghapusnya. Layar menampilkan tanda "AI cloud" selama aktif. Gunakan hanya dengan persetujuan sekolah dan orang tua.
+
+- **Mode anotasi (bawaan saat aktif):** alarm tetap berbunyi seketika; pendapat AI dan alasannya dicatat di Riwayat.
+- **Mode redam (`SAHABAT_AI_REDAM=1`):** alarm kekerasan ditahan sampai AI menjawab (maksimal `SAHABAT_AI_TUNGGU_S`, bawaan 10
+  detik) dan hanya diredam bila AI yakin ini **bukan** kekerasan (`SAHABAT_AI_AMBANG`, bawaan 0,8). Ragu, gagal, terlambat,
+  pemutus aktif, batas harian habis, atau kamera terputus **membunyikan alarm**. Kejadian yang diredam tetap tercatat di
+  Riwayat. **Jatuh tidak pernah ditahan.** Jangan nyalakan mode ini sebelum diuji pada adegan dua orang (lihat di bawah).
+
+Uji sebelum memakai: `python -m latih.rekam_adegan KELUAR` (dua pemeran bersetuju, kepala dipikselkan sebelum disimpan), periksa
+gambarnya, lalu `python -m latih.ai_uji nilai KELUAR --model ... --out hasil.json`. Aturan lulus yang diusulkan: kejadian benar
+yang tetap berbunyi paling sedikit 95% dan alarm keliru yang teredam paling sedikit 50%. Uji awal satu orang (Desember 2026)
+hanya membuktikan sambungan dan bahwa model tidak mengarang kekerasan dari gerakan satu orang; sensitivitas pada kekerasan dua
+orang **belum teruji**.
+
 ## Privasi
 
 - Semua pemrosesan terjadi di laptop. Tidak ada gambar atau suara yang dikirim ke internet.
