@@ -10,20 +10,32 @@ Menghindari urusan `apt`, `venv`, dan paket sistem di VPS. Prasyarat: Docker Eng
 ```
 cd /root/projects/ispo-project && git pull
 make undangan          # membuat secrets/undangan dan menampilkan kodenya (catat)
-make up-caddy JARINGAN=<jaringan docker milik Caddy Anda>     # VPS yang SUDAH punya Caddy (langkah di bawah)
+make up-caddy          # VPS yang SUDAH punya Caddy (langkah di bawah)
 # make up-proxy        # HANYA untuk VPS tanpa proxy: menjalankan Caddy baru di port 80/443 (akan bentrok bila sudah ada)
 make log               # ikuti log
 make uji-beban         # ukur kapasitas dengan batas CPU yang sama dengan layanan
 make cadang            # cadangan basis data ke cadangan/
 ```
 **VPS yang sudah punya Caddy (seperti `srv1031640`).** Jangan jalankan `make up-proxy`: port 80/443 sudah dipegang.
-1. Cari jaringan Docker milik Caddy dan cara Caddyfile-nya dipasang:
+Pola di VPS itu: tiap proyek punya jaringan Docker sendiri dan kontainer `caddy` bergabung ke semuanya; Caddyfile di-mount dari
+`/root/Caddyfile` (baca-saja) ke `/etc/caddy/Caddyfile`. SAHABAT mengikuti pola yang sama dan **tidak** masuk ke jaringan proyek lain
+(layanan ini memegang data anak sekolah).
+1. `make up-caddy` menjalankan layanan di jaringan sendiri (`sahabat-network`) lalu menyambungkan kontainer `caddy` ke jaringan itu
+   (`CADDY=nama-lain make up-caddy` bila kontainernya bernama lain). Penyambungan lewat `docker network connect` bertahan saat Caddy
+   di-restart, tetapi **hilang bila kontainer Caddy dibuat ulang** oleh compose-nya sendiri. Supaya permanen, tambahkan di compose Caddy
+   Anda (yang memuat volume `root_caddy_data`):
    ```
-   docker inspect caddy --format '{{json .NetworkSettings.Networks}}'
-   docker inspect caddy --format '{{json .Mounts}}'
+   services:
+     caddy:
+       networks: [..., sahabat-network]     # tambahkan ke daftar yang sudah ada
+   networks:
+     sahabat-network:
+       external: true
    ```
-2. `make up-caddy JARINGAN=<nama jaringan dari langkah 1>` (kontainer bernama `sahabat-cloud` ikut ke jaringan itu).
-3. Tambahkan satu blok ke Caddyfile yang dipakai Caddy tersebut (blok situs lain tidak diubah), dan simpan cadangannya dulu:
+2. Pastikan layanan sehat: `docker ps --filter name=sahabat-cloud` (harus `healthy`), dan `make log` tidak menampilkan galat.
+3. Tambahkan satu blok ke `/root/Caddyfile` (blok situs lain tidak diubah), dan simpan cadangannya dulu. Gunakan `cat >>` seperti di bawah:
+   berkas itu di-mount satu per satu, jadi penyunting yang membuat berkas baru (mis. `sed -i`) membuat Caddy tetap membaca versi lama
+   sampai kontainernya di-restart.
    ```
    cp /root/Caddyfile /root/Caddyfile.bak
    cat >> /root/Caddyfile <<'EOF'
@@ -37,7 +49,7 @@ make cadang            # cadangan basis data ke cadangan/
        }
    }
    EOF
-   docker exec caddy caddy validate --config /etc/caddy/Caddyfile      # periksa dulu; sesuaikan jalur dari langkah 1
+   docker exec caddy caddy validate --config /etc/caddy/Caddyfile      # periksa dulu
    docker exec caddy caddy reload   --config /etc/caddy/Caddyfile
    ```
    Bila `validate` gagal, kembalikan dengan `cp /root/Caddyfile.bak /root/Caddyfile`. `reload` tidak memutus situs lain.

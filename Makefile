@@ -4,6 +4,7 @@
 
 PYTHON ?= $(if $(wildcard .venv/bin/python),.venv/bin/python,python3)
 COMPOSE ?= docker compose
+CADDY ?= caddy
 
 bantuan: ## daftar perintah
 	@grep -E "^[a-z-]+:.*## " $(MAKEFILE_LIST) | sed -E "s/^([a-z-]+):.*## (.*)/  make \1\t\2/"
@@ -21,9 +22,12 @@ build: ## bangun gambar (SAHABAT_TARGET=ringan atau penuh, bawaan penuh)
 up: undangan ## jalankan layanan di 127.0.0.1:8800 (tanpa proxy)
 	$(COMPOSE) up -d --build cloud
 
-up-caddy: undangan ## jalankan di jaringan Docker milik Caddy yang SUDAH ada (JARINGAN=nama)
-	@test -n "$(JARINGAN)" || (echo "Isi JARINGAN=<nama jaringan Docker milik Caddy>. Cari: docker inspect caddy --format '{{json .NetworkSettings.Networks}}'" && exit 1)
-	SAHABAT_JARINGAN_PROXY=$(JARINGAN) $(COMPOSE) -f docker-compose.yml -f deploy/caddy-ada.yml up -d --build cloud
+up-caddy: undangan ## jalankan layanan, lalu sambungkan Caddy yang SUDAH ada ke jaringannya (CADDY=nama kontainer)
+	$(COMPOSE) up -d --build cloud
+	@docker network connect sahabat-network $(CADDY) 2>/dev/null || true
+	@docker inspect $(CADDY) --format '{{range $$k,$$v := .NetworkSettings.Networks}}{{$$k}} {{end}}' | tr ' ' '\n' | grep -qx sahabat-network \
+		&& echo "Caddy '$(CADDY)' tersambung ke sahabat-network. Tambahkan blok situs ke Caddyfile (lihat cloud/DEPLOY.md)." \
+		|| (echo "GAGAL menyambungkan '$(CADDY)'. Cek nama kontainer Caddy: docker ps" && exit 1)
 
 up-proxy: undangan ## jalankan layanan + Caddy BARU (port 80/443; JANGAN bila VPS sudah punya Caddy)
 	$(COMPOSE) --profile proxy up -d --build

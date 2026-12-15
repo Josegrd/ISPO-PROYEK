@@ -2,7 +2,7 @@
 #                          make undangan && make up-proxy    (dengan Caddy: HTTPS otomatis untuk ispo.osaosi.id)
 # SAHABAT_TARGET=ringan hanya akun/pairing/kejadian; penuh (bawaan) menambah kamera lewat browser.
 # Jangan buka port 8800 ke internet. Kalau VPS SUDAH punya Caddy/nginx di port 80/443 (VPS ini punya), JANGAN pakai up-proxy:
-# pakai `make up-caddy JARINGAN=<jaringan docker milik Caddy>` supaya kontainer ini bergabung ke jaringan proxy itu.
+# pakai `make up-caddy`: layanan jalan di jaringan sendiri (sahabat-network), lalu Caddy yang ada disambungkan ke jaringan itu.
 name: sahabat
 
 services:
@@ -16,6 +16,7 @@ services:
     environment:
       SAHABAT_CLOUD_UNDANGAN_FILE: /run/secrets/undangan
     secrets: [undangan]
+    networks: [sahabat-network]            # jaringan sendiri: tidak berbagi jaringan dengan proyek lain di VPS
     volumes:
       - data:/data
     ports:
@@ -34,6 +35,7 @@ services:
     image: caddy:2
     restart: unless-stopped
     depends_on: [cloud]
+    networks: [sahabat-network]
     ports:
       - "80:80"
       - "443:443"
@@ -48,6 +50,10 @@ services:
 secrets:
   undangan:
     file: ./secrets/undangan
+
+networks:
+  sahabat-network:
+    name: sahabat-network
 
 volumes:
   data:
