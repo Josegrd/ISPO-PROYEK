@@ -1,7 +1,8 @@
 # Layanan cloud SAHABAT.   make undangan && make up          (tanpa proxy: dengar di 127.0.0.1:8800)
 #                          make undangan && make up-proxy    (dengan Caddy: HTTPS otomatis untuk ispo.osaosi.id)
 # SAHABAT_TARGET=ringan hanya akun/pairing/kejadian; penuh (bawaan) menambah kamera lewat browser.
-# Jangan buka port 8800 ke internet. Kalau VPS sudah punya proxy di port 80/443, pakai `make up` dan arahkan proxy itu ke 127.0.0.1:8800.
+# Jangan buka port 8800 ke internet. Kalau VPS SUDAH punya Caddy/nginx di port 80/443 (VPS ini punya), JANGAN pakai up-proxy:
+# pakai `make up-caddy JARINGAN=<jaringan docker milik Caddy>` supaya kontainer ini bergabung ke jaringan proxy itu.
 name: sahabat
 
 services:
@@ -10,6 +11,7 @@ services:
       context: .
       target: ${SAHABAT_TARGET:-penuh}
     image: sahabat-cloud:${SAHABAT_TARGET:-penuh}
+    container_name: sahabat-cloud          # nama tetap: proxy yang sudah ada memanggilnya dengan nama ini
     restart: unless-stopped
     environment:
       SAHABAT_CLOUD_UNDANGAN_FILE: /run/secrets/undangan
@@ -24,7 +26,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     pids_limit: 256
-    mem_limit: ${SAHABAT_MEM:-6g}
+    mem_limit: ${SAHABAT_MEM:-4g}
     cpus: ${SAHABAT_CPUS:-3.0}
 
   caddy:

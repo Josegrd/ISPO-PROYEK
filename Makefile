@@ -1,6 +1,6 @@
 # Perintah sehari-hari layanan cloud SAHABAT. Jalankan `make` untuk melihat daftarnya.
 .DEFAULT_GOAL := bantuan
-.PHONY: bantuan uji build up up-proxy down log undangan cadang uji-beban bersih
+.PHONY: bantuan uji build up up-caddy up-proxy down log undangan cadang uji-beban bersih
 
 PYTHON ?= $(if $(wildcard .venv/bin/python),.venv/bin/python,python3)
 COMPOSE ?= docker compose
@@ -21,7 +21,11 @@ build: ## bangun gambar (SAHABAT_TARGET=ringan atau penuh, bawaan penuh)
 up: undangan ## jalankan layanan di 127.0.0.1:8800 (tanpa proxy)
 	$(COMPOSE) up -d --build cloud
 
-up-proxy: undangan ## jalankan layanan + Caddy (HTTPS ispo.osaosi.id, port 80/443)
+up-caddy: undangan ## jalankan di jaringan Docker milik Caddy yang SUDAH ada (JARINGAN=nama)
+	@test -n "$(JARINGAN)" || (echo "Isi JARINGAN=<nama jaringan Docker milik Caddy>. Cari: docker inspect caddy --format '{{json .NetworkSettings.Networks}}'" && exit 1)
+	SAHABAT_JARINGAN_PROXY=$(JARINGAN) $(COMPOSE) -f docker-compose.yml -f deploy/caddy-ada.yml up -d --build cloud
+
+up-proxy: undangan ## jalankan layanan + Caddy BARU (port 80/443; JANGAN bila VPS sudah punya Caddy)
 	$(COMPOSE) --profile proxy up -d --build
 
 down: ## hentikan semuanya (data tetap ada di volume)

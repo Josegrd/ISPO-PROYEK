@@ -10,14 +10,40 @@ Menghindari urusan `apt`, `venv`, dan paket sistem di VPS. Prasyarat: Docker Eng
 ```
 cd /root/projects/ispo-project && git pull
 make undangan          # membuat secrets/undangan dan menampilkan kodenya (catat)
-make up-proxy          # layanan + Caddy: HTTPS otomatis untuk ispo.osaosi.id (DNS A harus sudah mengarah ke VPS)
+make up-caddy JARINGAN=<jaringan docker milik Caddy Anda>     # VPS yang SUDAH punya Caddy (langkah di bawah)
+# make up-proxy        # HANYA untuk VPS tanpa proxy: menjalankan Caddy baru di port 80/443 (akan bentrok bila sudah ada)
 make log               # ikuti log
 make uji-beban         # ukur kapasitas dengan batas CPU yang sama dengan layanan
 make cadang            # cadangan basis data ke cadangan/
 ```
-- Bila VPS **sudah punya proxy** di port 80/443 (mis. nginx), pakai `make up` (hanya `127.0.0.1:8800`) dan arahkan proxy itu ke sana.
+**VPS yang sudah punya Caddy (seperti `srv1031640`).** Jangan jalankan `make up-proxy`: port 80/443 sudah dipegang.
+1. Cari jaringan Docker milik Caddy dan cara Caddyfile-nya dipasang:
+   ```
+   docker inspect caddy --format '{{json .NetworkSettings.Networks}}'
+   docker inspect caddy --format '{{json .Mounts}}'
+   ```
+2. `make up-caddy JARINGAN=<nama jaringan dari langkah 1>` (kontainer bernama `sahabat-cloud` ikut ke jaringan itu).
+3. Tambahkan satu blok ke Caddyfile yang dipakai Caddy tersebut (blok situs lain tidak diubah), dan simpan cadangannya dulu:
+   ```
+   cp /root/Caddyfile /root/Caddyfile.bak
+   cat >> /root/Caddyfile <<'EOF'
+
+   ispo.osaosi.id {
+       encode gzip zstd
+       reverse_proxy sahabat-cloud:8800
+       header {
+           Strict-Transport-Security "max-age=31536000"
+           -Server
+       }
+   }
+   EOF
+   docker exec caddy caddy validate --config /etc/caddy/Caddyfile      # periksa dulu; sesuaikan jalur dari langkah 1
+   docker exec caddy caddy reload   --config /etc/caddy/Caddyfile
+   ```
+   Bila `validate` gagal, kembalikan dengan `cp /root/Caddyfile.bak /root/Caddyfile`. `reload` tidak memutus situs lain.
+4. Record DNS A `ispo.osaosi.id` harus sudah mengarah ke IP VPS; Caddy mengurus sertifikatnya sendiri.
 - `SAHABAT_TARGET=ringan make up` hanya menjalankan akun/pairing/kejadian (gambar kecil); bawaannya `penuh` (dengan kamera).
-- Kontainer berjalan sebagai pengguna biasa, sistem berkas baca-saja, dan dibatasi 3 CPU dan 6 GB RAM (ubah lewat
+- Kontainer berjalan sebagai pengguna biasa, sistem berkas baca-saja, dan dibatasi 3 CPU dan 4 GB RAM (ubah lewat
   `SAHABAT_CPUS` dan `SAHABAT_MEM`) supaya layanan lain di VPS tidak terganggu.
 - **Belum diuji:** gambar Docker belum pernah saya bangun (mesin Docker tidak berjalan saat ini); hanya sintaks compose yang
   sudah divalidasi. Bila `make up` gagal di tengah pembangunan, kirim pesan galatnya.
