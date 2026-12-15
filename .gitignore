@@ -2,12 +2,17 @@
 runtime/
 models/whisper-base/
 models/violence_model_dekat.joblib
+models/versi/
+models/aktif.json
 
 # Data lokal: pengaturan, log, dan rekaman uji tidak pernah ikut repositori
 data/
 video/
 datasets/
 dist/
+
+# Lingkungan Python lokal (macOS/Linux)
+.venv/
 
 # Berkas sementara
 __pycache__/
