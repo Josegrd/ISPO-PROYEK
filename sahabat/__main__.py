@@ -116,6 +116,8 @@ def _first_frame(source, wait_s: float = 6.0) -> np.ndarray:
 
 
 def main() -> int:
+    from .privasi import matikan_telemetri
+    matikan_telemetri()                                # sebelum OpenVINO/Ultralytics dimuat: tidak ada statistik keluar
     record = "--rekam" in sys.argv[1:]
     biasa = record and "--biasa" in sys.argv[1:]       # rekam kegiatan biasa (tanpa adegan) untuk alarm keliru
     cfg = load(SETTINGS_PATH)
