@@ -21,6 +21,7 @@
     <button id="kamera" type="button">Kamera</button>
     <button id="history" type="button" hidden>Riwayat <span id="history-count" hidden>0</span></button>
     <button id="ai" type="button" title="Pendapat kedua AI">AI</button>
+    <button id="model" type="button" title="Versi model dan usulan ambang">Model</button>
     <button id="zone" type="button" hidden>Zona</button>
     <button id="lan" type="button" hidden>HP / laptop lain</button>
     <span id="remote-chip" hidden>Layar jarak jauh</span>
@@ -344,12 +345,30 @@
     </div>
   </dialog>
 
+  <dialog id="model-dialog" aria-labelledby="model-title">
+    <div class="history-head">
+      <h2 id="model-title">Versi model</h2>
+      <button id="model-close" type="button">Tutup</button>
+    </div>
+    <div class="ai-body">
+      <p id="model-note"></p>
+      <h3>Usulan ambang kekerasan</h3>
+      <div id="model-kalibrasi"></div>
+      <h3>Versi tersimpan</h3>
+      <ul id="model-list"></ul>
+      <p id="model-empty" hidden>Belum ada versi tersimpan. Model bawaan tetap dipakai.</p>
+      <label class="ai-confirm"><input type="checkbox" id="model-setuju"> Saya mengerti mengganti model mengubah alarm, dan model lama tetap tersimpan sehingga bisa dikembalikan.</label>
+      <div class="ai-apply-row"><button id="model-kembali" type="button">Kembali ke versi sebelumnya</button> <span id="model-msg" role="status"></span></div>
+    </div>
+  </dialog>
+
   <script src="/static/app.js"></script>
   <script src="/static/devices.js"></script>
   <script src="/static/inspeksi-hitung.js"></script>
   <script src="/static/inspeksi.js"></script>
   <script src="/static/history.js"></script>
   <script src="/static/ai.js"></script>
+  <script src="/static/model.js"></script>
   <script src="/static/zone.js"></script>
   <script src="/static/lan.js"></script>
   <script src="/static/kamera.js"></script>

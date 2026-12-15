@@ -278,7 +278,7 @@ def _local_only(method: str, path: str) -> bool:
     return (method, path) in {
         ("GET", "/api/perangkat"), ("POST", "/api/perangkat"), ("POST", "/api/video"), ("POST", "/api/video/folder"),
         ("POST", "/api/zona"), ("POST", "/api/riwayat/klip"), ("POST", "/api/cermin"), ("POST", "/api/kata"),
-        ("POST", "/api/tanda"), ("POST", "/api/ai/mode")}
+        ("POST", "/api/tanda"), ("POST", "/api/ai/mode"), ("POST", "/api/model/pasang"), ("POST", "/api/model/kembali")}
 
 
 LOGIN_STYLE = (
@@ -735,6 +735,44 @@ def create_app(engine, listener=None, inputs=None, lan=None, kamera=None, mode=N
             return JSONResponse({"ok": False, "error": "Mode redam butuh persetujuan eksplisit."}, status_code=400)
         ai.atur_mode(mode == "redam")
         return {"ok": True, "mode": mode}
+
+    @app.get("/api/model")
+    async def model_panel():
+        """Versi model yang tersimpan, yang terpasang, dan usulan ambang dari tanda guru (hanya membaca)."""
+        from latih.kalibrasi_ambang import kalibrasi
+        from . import paket_model
+        sekarang = getattr(getattr(engine, "cfg", None), "violence_threshold", Config.violence_threshold)
+        usulan = await run_in_threadpool(kalibrasi, DATA_DIR / "riwayat", sekarang)
+        return {"ok": True, "versi": paket_model.daftar(MODELS_DIR), "aktif": paket_model.aktif(MODELS_DIR),
+                "ambang_sekarang": sekarang, "kalibrasi": usulan,
+                "catatan": "Model baru dipakai setelah SAHABAT dinyalakan ulang."}
+
+    async def _ubah_model(request: Request, aksi):
+        from . import paket_model
+        try:
+            body = await request.json()
+        except ValueError:
+            body = {}
+        if not isinstance(body, dict) or body.get("setuju") is not True:
+            return JSONResponse({"ok": False, "error": "Mengganti model butuh persetujuan eksplisit."}, status_code=400)
+        try:
+            meta = await run_in_threadpool(aksi, paket_model, body)
+        except (paket_model.PaketError, ValueError, TypeError) as exc:
+            return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
+        return {"ok": True, "versi": meta["versi"], "catatan": "Berlaku setelah SAHABAT dinyalakan ulang."}
+
+    @app.post("/api/model/pasang")
+    async def model_pasang(request: Request):
+        def aksi(pm, body):
+            nomor = body.get("versi")
+            if not isinstance(nomor, int) or isinstance(nomor, bool):
+                raise ValueError("Nomor versi tidak valid.")
+            return pm.pasang(MODELS_DIR, nomor, pm.cek_muat)
+        return await _ubah_model(request, aksi)
+
+    @app.post("/api/model/kembali")
+    async def model_kembali(request: Request):
+        return await _ubah_model(request, lambda pm, body: pm.kembali(MODELS_DIR, pm.cek_muat))
 
     @app.get("/api/riwayat/pola")
     async def history_pattern(kamera: str | None = None):

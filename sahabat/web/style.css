@@ -418,15 +418,18 @@ body.remote .insp-laptop { display: none !important; }
 #validator-line .baru { color: #f2c46d; font-weight: 700; }
 
 /* ---- Panel pendapat kedua AI ---- */
-#ai { font-size: 2.2vh; padding: 0.8vh 1.4vw; background: #303944; color: #fff; }
-#ai-dialog {
+#ai, #model { font-size: 2.2vh; padding: 0.8vh 1.4vw; background: #303944; color: #fff; }
+#ai-dialog, #model-dialog {
   width: min(900px, 95vw); max-height: 90vh; overflow: hidden; display: none; flex-direction: column;
   border: 1px solid #536174; border-radius: 16px; padding: 20px 24px;
   background: #17212e; color: #fff; box-shadow: 0 20px 70px #0009; font-size: 16px;
 }
-#ai-dialog[open] { display: flex; }
-#ai-dialog::backdrop { background: #000b; }
-#ai-dialog button { font-size: 15px; padding: 10px 16px; border-radius: 8px; background: #303944; color: #fff; }
+#ai-dialog[open], #model-dialog[open] { display: flex; }
+#ai-dialog::backdrop, #model-dialog::backdrop { background: #000b; }
+#model-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.model-item { background: #202c3b; border-left: 5px solid #3a4a5f; border-radius: 8px; padding: 10px 12px 10px 14px; }
+.model-item[data-aktif="1"] { border-left-color: #4ade80; }
+#ai-dialog button, #model-dialog button { font-size: 15px; padding: 10px 16px; border-radius: 8px; background: #303944; color: #fff; }
 .ai-body { overflow-y: auto; min-height: 0; margin-top: 12px; padding-right: 4px; display: flex; flex-direction: column; gap: 6px; }
 .ai-body p { margin: 4px 0; line-height: 1.45; }
 .ai-body h3 { margin: 14px 0 4px; font-size: 17px; color: #ffd43b; }
