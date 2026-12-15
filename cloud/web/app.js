@@ -63,6 +63,7 @@
     $("btn-atur").hidden = !admin;
     layar("utama");
     hubungkanPantau();
+    muatRingkasRiwayat(); clearInterval(timerRiwayat); timerRiwayat = setInterval(muatRingkasRiwayat, 20000);
     perbaruiTampilan();
   }
 
@@ -70,7 +71,7 @@
     hentikan(); matikanSuara();
     if (wsPantau) { try { wsPantau.close(); } catch (e) { /* sudah tertutup */ } wsPantau = null; }
     if (beritahu && token) api("/api/keluar", {}).catch(() => {});
-    token = null; simpan(TOKEN_KEY, null); sumber.clear(); alarmTerakhir.clear();
+    token = null; simpan(TOKEN_KEY, null); sumber.clear(); alarmTerakhir.clear(); clearInterval(timerRiwayat);
     layar("masuk");
   }
 
@@ -88,7 +89,7 @@
   }
 
   function periksaAlarm(kunci, st) {
-    if (alarmTerakhir.has(kunci) && st.alarm_seq > alarmTerakhir.get(kunci)) bunyi();
+    if (alarmTerakhir.has(kunci) && st.alarm_seq > alarmTerakhir.get(kunci)) { bunyi(); setTimeout(muatRingkasRiwayat, 3000); }
     alarmTerakhir.set(kunci, st.alarm_seq);
   }
 
@@ -409,18 +410,18 @@
     if (r.status === 200) { $("kode-pairing").value = ""; muatPerangkat(); }
   }
 
-  async function bukaRiwayat() {
-    buka("dlg-riwayat");
-    const r = await api("/api/kejadian?limit=100"); const ul = $("daftar-riwayat"); ul.textContent = "";
-    const kejadian = r.status === 200 ? r.data.kejadian : [];
-    $("riwayat-kosong").hidden = kejadian.length > 0;
-    for (const k of kejadian) {
-      const li = node("li"); li.dataset.jenis = k.jenis;
-      li.append(node("div", [JENIS[k.jenis] || k.jenis, k.kamera_nama, new Date(k.waktu * 1000).toLocaleString("id-ID")].filter(Boolean).join(" · "), "judul"));
-      const rinci = [k.sumber && "sumber: " + k.sumber, k.tanda && "guru: " + k.tanda, k.ada_klip && "ada klip"].filter(Boolean).join(" · ");
-      if (rinci) li.append(node("div", rinci, "rinci"));
-      ul.append(li);
-    }
+  // Riwayat memakai history.js dan inspeksi.js lokal. Skrip itu menunggu dua peristiwa dari halaman: jumlah kejadian (untuk lencana dan
+  // tombolnya) dan daftar kamera (untuk saringan). Keduanya dihitung dari /api/riwayat.
+  window.SahabatLokasiKlip = "di server";
+  let timerRiwayat = null;
+  async function muatRingkasRiwayat() {
+    const r = await api("/api/riwayat");
+    if (r.status !== 200 || !r.data.ok) return;
+    const k = r.data.kejadian || [];
+    document.dispatchEvent(new CustomEvent("sahabat-riwayat", { detail: { seq: k.length, klip: !!r.data.simpan_klip } }));
+    const unik = new Map();
+    k.forEach((it) => { if (it.kamera) unik.set(it.kamera, it.kamera_nama || it.kamera); });
+    document.dispatchEvent(new CustomEvent("sahabat-cctv", { detail: { cctv: { kamera: [...unik].map(([id, nama]) => ({ id, nama })) }, enlarged: null } }));
   }
 
   async function bukaAtur() {
@@ -446,7 +447,6 @@
   $("pilih-sumber").addEventListener("click", bukaKamera);
   $("btn-kamera").addEventListener("click", bukaKamera);
   $("btn-henti").addEventListener("click", hentikan);
-  $("btn-riwayat").addEventListener("click", bukaRiwayat);
   $("btn-atur").addEventListener("click", bukaAtur);
   $("atur-simpan").addEventListener("click", simpanAtur);
   $("btn-pairing").addEventListener("click", hubungkanPenghubung);

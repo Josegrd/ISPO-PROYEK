@@ -42,7 +42,7 @@
     $("clips-toggle").textContent = "Simpan klip: " + (keepClips ? "hidup" : "mati");
     $("clips-toggle").dataset.on = keepClips ? "1" : "0";
     $("history-note").textContent = keepClips
-      ? `Klip disimpan hanya di laptop ini dan terhapus otomatis setelah ${days} hari.`
+      ? `Klip disimpan ${window.SahabatLokasiKlip || "hanya di laptop ini"} dan terhapus otomatis setelah ${days} hari.`
       : "Klip tidak disimpan. Kejadian tetap dicatat tanpa video.";
   }
 

@@ -326,7 +326,7 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
                     ditolak.append({"id": cid, "alasan": "Server sedang penuh."})
                     continue
                 try:
-                    sesi_per[cid] = await buka_sesi(sekolah_id, perangkat, (f"cctv{cid}", nama))
+                    sesi_per[cid] = await buka_sesi(sekolah_id, perangkat, (f"cctv{dev_id}-{cid}", nama))   # unik per penghubung
                 except Exception as exc:
                     kapasitas.lepas(sekolah_id)
                     print(f"[penghubung] kamera {cid} sekolah {sekolah_id} gagal dibuka: {exc.__class__.__name__}: {exc}", flush=True)

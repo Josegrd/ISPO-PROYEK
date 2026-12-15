@@ -17,9 +17,10 @@ from typing import Callable
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from .store import PAIRING_S, CloudError, Toko
+from .store import PAIRING_S, SESI_S, CloudError, Toko
 
 MAKS_ISI_BYTE = 64 * 1024
+COOKIE_SESI = "sahabat_sesi"
 
 
 class Pembatas:
@@ -115,12 +116,19 @@ def create_app(toko: Toko, kode_daftar: str | None = None, percaya_proxy: bool =
         token = toko.masuk(email, body.get("sandi"))
         if token is None:
             return _err("Email atau kata sandi salah.", 401)
-        return {"ok": True, "token": token}
+        respons = JSONResponse({"ok": True, "token": token})
+        # Cookie sesi hanya untuk endpoint Riwayat (gambar klip dimuat lewat <img>, yang tidak bisa membawa header token).
+        # HttpOnly: tidak terbaca skrip; SameSite=Strict: tidak ikut terkirim dari situs lain.
+        https = request.url.scheme == "https" or (percaya_proxy and request.headers.get("x-forwarded-proto", "") == "https")
+        respons.set_cookie(COOKIE_SESI, token, max_age=SESI_S, httponly=True, secure=https, samesite="strict", path="/")
+        return respons
 
     @app.post("/api/keluar")
     async def keluar(request: Request):
-        toko.keluar(token_dari(request))
-        return {"ok": True}
+        toko.keluar(token_dari(request) or request.cookies.get(COOKIE_SESI, ""))
+        respons = JSONResponse({"ok": True})
+        respons.delete_cookie(COOKIE_SESI, path="/")
+        return respons
 
     @app.get("/api/saya")
     async def saya(request: Request):
