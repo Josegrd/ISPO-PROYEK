@@ -70,6 +70,9 @@ body:not([data-layar="masuk"]) #masuk { display: none; }
 #mulai-kartu h2 { margin: 0 0 8px; font-size: clamp(19px, 5vw, 24px); }
 #mulai-kartu .baris button { flex: 1 1 200px; }
 #utama[data-ada-cctv="1"]:not([data-kamera="hidup"]) #mulai-kartu { top: auto; bottom: calc(var(--bar-h) + 12px); transform: translate(-50%, 0); max-height: 46dvh; }
+/* ada CCTV: kartu mulai dipadatkan (judul, persetujuan, tombol) supaya gambar kamera tidak tertutup */
+#utama[data-ada-cctv="1"]:not([data-kamera="hidup"]) #mulai-kartu > p, #utama[data-ada-cctv="1"]:not([data-kamera="hidup"]) #mulai-kartu h2 { display: none; }
+#utama[data-ada-cctv="1"]:not([data-kamera="hidup"]) #mulai-kartu .setuju { font-size: 13px; }
 
 /* wadah atas: baris tombol, strip CCTV, dan info; menata diri bila tombol turun baris */
 #atas {
@@ -108,7 +111,7 @@ body[data-bar="kamera_terputus"] #dot { color: var(--gray); }
 #strip .cip[data-bar="aman"]::before { color: #34c759; }
 #strip .cip[data-bar="jatuh"]::before, #strip .cip[data-bar="kekerasan"]::before { color: #ff3b30; }
 
-/* grid CCTV (status; gambar CCTV belum ditampilkan di web) */
+/* grid CCTV (status dan cuplikan gambar terakhir) */
 #grid {
   display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); align-content: start; overflow-y: auto;
   background: #0b0f15; padding: 110px var(--pinggir) 16px;
@@ -116,6 +119,9 @@ body[data-bar="kamera_terputus"] #dot { color: var(--gray); }
 .kartu-cctv { background: var(--panel); border-left: 8px solid var(--gray); border-radius: 12px; padding: 16px 18px; }
 .kartu-cctv[data-bar="aman"] { border-left-color: var(--green); }
 .kartu-cctv[data-bar="jatuh"], .kartu-cctv[data-bar="kekerasan"] { border-left-color: var(--red); background: #3a1a1a; }
+.kartu-cctv .cuplikan { display: block; width: 100%; aspect-ratio: 16 / 9; max-height: 52vh; object-fit: cover; border-radius: 8px; margin-bottom: 10px; background: #000; cursor: zoom-in; }
+.kartu-cctv.besar { grid-column: 1 / -1; }
+.kartu-cctv.besar .cuplikan { object-fit: contain; max-height: 70vh; aspect-ratio: auto; cursor: zoom-out; }
 .kartu-cctv h3 { margin: 0 0 6px; font-size: 20px; }
 .kartu-cctv .teks { font-weight: 800; font-size: 18px; }
 .kartu-cctv .rinci { color: var(--muted); font-size: 14px; margin-top: 4px; }

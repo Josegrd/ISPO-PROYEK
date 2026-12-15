@@ -201,15 +201,50 @@
     else kabari("Belum tersambung ke server. Coba lagi sebentar.");
   }
 
+  // Kartu grid bertahan antar pembaruan status (hanya teksnya diganti), supaya gambar tidak berkedip. Gambar = satu cuplikan terakhir dari
+  // kamera, diambil sekitar sekali per detik selama grid terlihat (bukan siaran video; cukup untuk memastikan kamera mana yang mengirim).
+  const kartuGrid = new Map();                           // kunci -> {el, h3, teks, rinci, img, url, ambil}
+  const JEDA_GAMBAR_MS = 1000;
+
   function renderGrid(cctv) {
-    const g = $("grid"); g.textContent = "";
-    for (const [, s] of cctv) {
-      const k = node("div", undefined, "kartu-cctv"); k.dataset.bar = s.status ? s.status.bar : "kamera_terputus";
-      k.append(node("h3", s.nama), node("div", s.status ? s.status.text : "MENUNGGU GAMBAR", "teks"));
-      if (s.status) k.append(node("div", `${s.status.people} orang · ${s.status.fps} penilaian per detik`, "rinci"));
-      g.append(k);
+    const g = $("grid"), ada = new Set();
+    for (const [kunci, s] of cctv) {
+      ada.add(kunci);
+      let k = kartuGrid.get(kunci);
+      if (!k) {
+        const el = node("div", undefined, "kartu-cctv"), img = node("img", undefined, "cuplikan");
+        img.alt = "Cuplikan kamera"; img.hidden = true;
+        k = { el, h3: node("h3"), teks: node("div", undefined, "teks"), rinci: node("div", undefined, "rinci"), img, url: null, ambil: false };
+        el.append(img, k.h3, k.teks, k.rinci);
+        el.addEventListener("click", () => el.classList.toggle("besar"));
+        kartuGrid.set(kunci, k); g.append(el);
+      }
+      k.el.dataset.bar = s.status ? s.status.bar : "kamera_terputus";
+      k.h3.textContent = s.nama;
+      k.teks.textContent = s.status ? s.status.text : "MENUNGGU GAMBAR";
+      k.rinci.textContent = s.status ? `${s.status.people} orang · ${s.status.fps} penilaian per detik` : "";
+    }
+    for (const [kunci, k] of kartuGrid) if (!ada.has(kunci)) { if (k.url) URL.revokeObjectURL(k.url); k.el.remove(); kartuGrid.delete(kunci); }
+  }
+
+  async function segarkanGambar() {
+    if (document.hidden || $("grid").hidden || !token) return;
+    for (const [kunci, k] of kartuGrid) {
+      if (k.ambil) continue;
+      k.ambil = true;
+      try {
+        const r = await fetch("/api/kamera/gambar?kunci=" + encodeURIComponent(kunci), { headers: { Authorization: "Bearer " + token }, cache: "no-store" });
+        if (r.status === 200) {
+          const url = URL.createObjectURL(await r.blob());
+          k.img.src = url; k.img.hidden = false;
+          if (k.url) URL.revokeObjectURL(k.url);
+          k.url = url;
+        }
+      } catch (e) { /* jaringan putus sesaat: coba lagi di putaran berikutnya */ }
+      k.ambil = false;
     }
   }
+  setInterval(segarkanGambar, JEDA_GAMBAR_MS);
 
   function renderStrip(cctv) {
     const el = $("strip"); el.textContent = "";
