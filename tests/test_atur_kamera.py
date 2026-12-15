@@ -133,3 +133,67 @@ def test_bingkai_cctv_membawa_gambar_dan_kerangka_dari_frame_yang_sama_tanpa_mem
         assert base64.b64decode(r["jpeg"])[:2] == b"\xff\xd8"
     finally:
         ws.__exit__(None, None, None)
+
+
+# ------------------------------------------------------------------------ siaran CCTV ke halaman guru
+ASAL = {"origin": "http://testserver"}
+
+
+def test_siaran_mengalirkan_setiap_frame_yang_masuk_beserta_kerangka(lingkungan):
+    c, h, dev, kunci, *_ = lingkungan
+    token = h["Authorization"][7:]
+    ws, s = nyalakan(c, dev)
+    try:
+        with c.websocket_connect("/ws/siaran", headers=ASAL) as v:
+            v.send_json({"token": token, "kunci": kunci})
+            sapa = v.receive_json()
+            assert sapa["ok"] is True and sapa["tulang"]
+            for _ in range(3):
+                s.send_bytes(frame(0))
+                s.receive_json()
+            diterima, kerangka = 0, None
+            for _ in range(8):
+                pesan = v.receive()
+                if pesan.get("bytes"):
+                    assert pesan["bytes"][:2] == b"\xff\xd8"
+                    diterima += 1
+                elif pesan.get("text"):
+                    kerangka = pesan["text"]
+                if diterima >= 1 and kerangka:
+                    break
+            assert diterima >= 1 and '"ukuran"' in kerangka
+    finally:
+        ws.__exit__(None, None, None)
+
+
+def test_siaran_menolak_tanpa_login_kamera_mati_dan_asal_asing(lingkungan):
+    c, h, dev, kunci, *_ = lingkungan
+    token = h["Authorization"][7:]
+    with c.websocket_connect("/ws/siaran", headers=ASAL) as v:
+        v.send_json({"token": "salah", "kunci": kunci})
+        assert v.receive_json()["ok"] is False
+    with c.websocket_connect("/ws/siaran", headers=ASAL) as v:
+        v.send_json({"token": token, "kunci": kunci})                       # kamera belum menyala
+        assert v.receive_json()["ok"] is False
+    from starlette.websockets import WebSocketDisconnect
+    with pytest.raises(WebSocketDisconnect):
+        with c.websocket_connect("/ws/siaran", headers={"origin": "http://situs-asing.example"}) as v:
+            v.send_json({"token": token, "kunci": kunci})
+            v.receive_json()
+
+
+def test_siaran_dibatasi_per_sekolah(lingkungan, monkeypatch):
+    import cloud.pemroses as pemroses
+    monkeypatch.setattr(pemroses, "MAKS_SIARAN_SEKOLAH", 1)
+    c, h, dev, kunci, *_ = lingkungan
+    token = h["Authorization"][7:]
+    ws, s = nyalakan(c, dev)
+    try:
+        with c.websocket_connect("/ws/siaran", headers=ASAL) as a:
+            a.send_json({"token": token, "kunci": kunci})
+            assert a.receive_json()["ok"] is True
+            with c.websocket_connect("/ws/siaran", headers=ASAL) as b:
+                b.send_json({"token": token, "kunci": kunci})
+                assert b.receive_json()["ok"] is False
+    finally:
+        ws.__exit__(None, None, None)

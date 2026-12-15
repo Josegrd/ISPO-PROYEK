@@ -43,6 +43,8 @@ IDLE_S = 60.0
 TOKEN_TUNGGU_S = 10.0
 PERIKSA_SESI_S = 30.0
 MAKS_KAMERA_PENGHUBUNG = 8
+MAKS_SIARAN_SEKOLAH = 12            # tampilan CCTV serentak per sekolah (tiap tampilan = satu sambungan yang terus mengalir)
+JEDA_SIARAN_S = 0.03
 WEB_DIR = Path(__file__).resolve().parent / "web"
 KODE_DAFTAR_SALAH = 4400
 KODE_BELUM_MASUK = 4401
@@ -501,6 +503,7 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
                 elif data is not None and len(data) > 1:
                     q = antre.get(data[0])
                     if q is not None:
+                        sesi_per[data[0]].tampilkan(bytes(data[1:]))
                         if q.full():
                             q.get_nowait()                # hanya frame terbaru yang berguna
                         q.put_nowait(bytes(data[1:]))
@@ -756,6 +759,77 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
             for t in tugas:
                 t.cancel()
             hub.lepas_penonton(sekolah_id, antrean)
+            try:
+                await ws.close()
+            except Exception:
+                pass
+
+    # ---------------------------------------------------------------- siaran CCTV ke halaman guru (gerak mulus)
+    siaran_aktif: dict[int, int] = {}
+
+    @app.websocket("/ws/siaran")
+    async def siaran(ws: WebSocket):
+        """Siaran frame satu kamera CCTV: pesan teks {"ukuran", "orang"} bila kerangka berubah, pesan biner = JPEG tiap frame yang masuk.
+        Gambar dan kerangka dipisah: gambar mengalir selaju kamera, kerangka mengikuti penilaian terakhir."""
+        if not _origin_sah(ws):
+            await ws.close(code=KODE_DITOLAK)
+            return
+        await ws.accept()
+        awal = await terima_hello(ws)
+        token = awal.get("token") if awal else None
+        pengguna = toko.pengguna_dari_token(token)
+        if pengguna is None:
+            await ws.send_json({"ok": False, "error": "Belum masuk atau sesi sudah habis."})
+            await ws.close(code=KODE_BELUM_MASUK)
+            return
+        sekolah_id, kunci = pengguna["sekolah_id"], awal.get("kunci")
+        ada = sesi_hub.get((sekolah_id, kunci)) if isinstance(kunci, str) else None
+        if ada is None or not hasattr(ada[1], "tampil_no"):
+            await ws.send_json({"ok": False, "error": "Kamera itu sedang tidak menyala."})
+            await ws.close()
+            return
+        if siaran_aktif.get(sekolah_id, 0) >= MAKS_SIARAN_SEKOLAH:
+            await ws.send_json({"ok": False, "error": "Terlalu banyak tampilan CCTV terbuka. Tutup yang tidak dipakai."})
+            await ws.close(code=KODE_PENUH)
+            return
+        siaran_aktif[sekolah_id] = siaran_aktif.get(sekolah_id, 0) + 1
+
+        async def pembaca() -> None:                       # hanya untuk tahu kapan penonton pergi
+            while True:
+                if (await ws.receive())["type"] == "websocket.disconnect":
+                    return
+
+        async def pengirim() -> None:
+            await ws.send_json({"ok": True, "tulang": [list(e) for e in SKELETON_EDGES]})
+            no, bingkai, periksa = 0, None, time.monotonic()
+            while True:
+                sesi = (sesi_hub.get((sekolah_id, kunci)) or (None, None))[1]
+                if sesi is None:
+                    await ws.send_json({"akhir": True})
+                    return
+                if time.monotonic() - periksa >= PERIKSA_SESI_S:
+                    periksa = time.monotonic()
+                    if toko.pengguna_dari_token(token) is None:
+                        await ws.send_json({"akhir": True, "error": "Sesi sudah habis. Masuk lagi."})
+                        return
+                if sesi.tampil_no != no and sesi.tampil_jpeg is not None:
+                    no, jpeg = sesi.tampil_no, sesi.tampil_jpeg
+                    b = sesi.bingkai_terakhir
+                    if b is not None and b is not bingkai:
+                        bingkai = b
+                        await ws.send_json({"ukuran": b[1], "orang": b[2]})
+                    await ws.send_bytes(jpeg)
+                await asyncio.sleep(JEDA_SIARAN_S)
+
+        tugas = [asyncio.create_task(pengirim()), asyncio.create_task(pembaca())]
+        try:
+            await asyncio.wait(tugas, return_when=asyncio.FIRST_COMPLETED)
+        except Exception:
+            pass
+        finally:
+            for t in tugas:
+                t.cancel()
+            siaran_aktif[sekolah_id] = max(0, siaran_aktif.get(sekolah_id, 1) - 1)
             try:
                 await ws.close()
             except Exception:

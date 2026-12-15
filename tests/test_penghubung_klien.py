@@ -329,3 +329,12 @@ def test_frames_are_shrunk_to_640_wide_jpeg():
     jpeg = inti.kodekan(np.zeros((1080, 1920, 3), np.uint8))
     gambar = cv2.imdecode(np.frombuffer(jpeg, np.uint8), cv2.IMREAD_COLOR)
     assert gambar.shape[:2] == (360, 640) and len(jpeg) < 100_000
+
+
+def test_laju_kirim_dari_lingkungan_dibatasi_2_sampai_15_fps():
+    from penghubung.inti import _fps_dari_env
+    assert _fps_dari_env({}) == 12.0
+    assert _fps_dari_env({"SAHABAT_PENGHUBUNG_FPS": "8"}) == 8.0
+    assert _fps_dari_env({"SAHABAT_PENGHUBUNG_FPS": "100"}) == 15.0
+    assert _fps_dari_env({"SAHABAT_PENGHUBUNG_FPS": "0"}) == 2.0
+    assert _fps_dari_env({"SAHABAT_PENGHUBUNG_FPS": "cepat"}) == 12.0

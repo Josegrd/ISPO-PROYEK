@@ -163,3 +163,16 @@ Bila guru melihat kejadian yang tidak membunyikan alarm, tekan **Simpan kejadian
 
 ## Sensor WiFi (ESP32 + esp-csi)
 Sensor gerak berbasis sinyal WiFi sebagai tambahan kamera: alur, pemasangan, tampilan, dan uji ada di `penghubung/PANDUAN-ESP-CSI.md`.
+
+
+## Kelancaran gambar dan beban unggahan
+Gambar CCTV di halaman web mengalir sebagai siaran (bukan cuplikan per detik). Laju kirim diatur dengan `SAHABAT_PENGHUBUNG_FPS` (2-15, bawaan 12):
+
+| Laju | Unggahan dari sekolah per kamera (satu frame ±41 KB, 640 px) |
+|---|---|
+| 5 fps | ±1,7 Mbps |
+| 12 fps (bawaan) | ±4 Mbps |
+| 15 fps | ±5 Mbps |
+
+Tiga kamera pada 12 fps butuh ±12 Mbps unggah. Bila WiFi atau paket internet sekolah tidak cukup, turunkan lajunya (mis. `SAHABAT_PENGHUBUNG_FPS=6`): deteksi tetap bekerja, hanya gerakan di layar kurang halus.
+Gambar tidak melewati penyedia pihak ketiga: penghubung -> server sekolah (ispo.osaosi.id) -> halaman guru.

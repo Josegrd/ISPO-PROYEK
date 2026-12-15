@@ -90,8 +90,15 @@ class SesiKamera:
         self._terlewat_t = -1e9
         self._otomatis_cache: tuple[float, bool] = (-1e9, False)
         self.jpeg_terakhir: bytes | None = None
+        self.tampil_jpeg: bytes | None = None             # frame TERBARU yang masuk (dinilai atau tidak), untuk siaran ke halaman guru
+        self.tampil_no = 0
         self.simpan_kerangka = False                      # CCTV: kerangka disimpan untuk digambar di kartu (tidak ikut disiarkan tiap status)
         self.bingkai_terakhir: tuple[bytes, list, list] | None = None      # (gambar, ukuran, orang) dari frame yang SAMA
+
+    def tampilkan(self, jpeg: bytes) -> None:
+        """Frame yang baru masuk, langsung bisa disiarkan ke penonton tanpa menunggu penilaian (dua hal yang terpisah)."""
+        self.tampil_jpeg = jpeg
+        self.tampil_no += 1
 
     def proses(self, jpeg: bytes, kerangka: bool = False) -> dict:
         """kerangka=True menyertakan titik tubuh tiap orang (untuk digambar di layar browser); penghubung CCTV tidak memerlukannya."""

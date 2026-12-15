@@ -87,6 +87,7 @@
     hentikan(); bongkarSuara();
     if (wsPantau) { try { wsPantau.close(); } catch (e) { /* sudah tertutup */ } wsPantau = null; }
     if (beritahu && token) api("/api/keluar", {}).catch(() => {});
+    for (const k of kartuGrid.values()) tutupSiaran(k);
     token = null; simpan(TOKEN_KEY, null); sumber.clear(); alarmTerakhir.clear(); clearInterval(timerRiwayat);
     layar("masuk");
   }
@@ -227,7 +228,8 @@
       if (!k) {
         const el = node("div", undefined, "kartu-cctv"), kanvas = node("canvas", undefined, "cuplikan");
         kanvas.hidden = true; kanvas.setAttribute("aria-label", "Cuplikan kamera dengan kerangka");
-        k = { el, h3: node("h3"), teks: node("div", undefined, "teks"), rinci: node("div", undefined, "rinci"), kanvas, ambil: false };
+        k = { el, h3: node("h3"), teks: node("div", undefined, "teks"), rinci: node("div", undefined, "rinci"), kanvas, ambil: false,
+              ws: null, kerangka: null, tulang: [], terakhir: 0, menggambar: false, menunggu: null };
         el.append(kanvas, k.h3, k.teks, k.rinci);
         el.addEventListener("click", () => el.classList.toggle("besar"));
         kartuGrid.set(kunci, k); g.append(el);
@@ -239,13 +241,64 @@
       k.teks.textContent = s.status ? s.status.text : "MENUNGGU GAMBAR";
       k.rinci.textContent = s.status ? `${s.status.people} orang · ${s.status.fps} penilaian per detik` : "";
     }
-    for (const [kunci, k] of kartuGrid) if (!ada.has(kunci)) { k.el.remove(); kartuGrid.delete(kunci); }
+    for (const [kunci, k] of kartuGrid) if (!ada.has(kunci)) { tutupSiaran(k); k.el.remove(); kartuGrid.delete(kunci); }
   }
+
+  // ---- siaran: tiap kartu membuka satu sambungan WebSocket selama grid terlihat; gambar mengalir selaju kamera (gerak mulus) dan kerangka
+  // mengikuti penilaian terakhir. Frame yang datang saat frame sebelumnya masih digambar dilewati (yang terbaru yang dipakai).
+  const SIARAN_BASI_MS = 3000;
+
+  function gambarKartu(k, bitmap) {
+    const c = k.kanvas;
+    if (c.width !== bitmap.width || c.height !== bitmap.height) { c.width = bitmap.width; c.height = bitmap.height; }
+    const cx = c.getContext("2d");
+    cx.drawImage(bitmap, 0, 0);
+    if (k.kerangka && k.kerangka.orang && k.tulang.length) lukisOrang(cx, k.kerangka, c.width, c.height, k.tulang);
+    c.hidden = false;
+  }
+
+  function bukaSiaran(kunci, k) {
+    const ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws/siaran");
+    k.ws = ws; ws.binaryType = "blob";
+    ws.onopen = () => ws.send(JSON.stringify({ token, kunci }));
+    ws.onmessage = async (ev) => {
+      if (typeof ev.data === "string") {
+        let d; try { d = JSON.parse(ev.data); } catch (e) { return; }
+        if (d.tulang) k.tulang = d.tulang;
+        if (d.orang) k.kerangka = d;
+        return;
+      }
+      k.terakhir = Date.now();
+      if (k.menggambar) { k.menunggu = ev.data; return; }
+      k.menggambar = true;
+      for (let blob = ev.data; blob; blob = k.menunggu) {
+        k.menunggu = null;
+        try { const bmp = await createImageBitmap(blob); gambarKartu(k, bmp); bmp.close(); } catch (e) { /* frame rusak: dilewati */ }
+      }
+      k.menggambar = false;
+    };
+    ws.onclose = () => { if (k.ws === ws) k.ws = null; };       // kelolaSiaran membukanya lagi bila grid masih terlihat
+  }
+
+  function tutupSiaran(k) {
+    if (k.ws) { const w = k.ws; k.ws = null; try { w.close(); } catch (e) { /* sudah tertutup */ } }
+    k.kerangka = null;
+  }
+
+  function kelolaSiaran() {
+    const perlu = !!token && !document.hidden && !$("grid").hidden;
+    for (const [kunci, k] of kartuGrid) {
+      if (perlu && !k.ws) bukaSiaran(kunci, k);
+      else if (!perlu && k.ws) tutupSiaran(k);
+    }
+  }
+  setInterval(kelolaSiaran, 1000);
+  document.addEventListener("visibilitychange", kelolaSiaran);
 
   async function segarkanGambar() {
     if (document.hidden || $("grid").hidden || !token) return;
     for (const [kunci, k] of kartuGrid) {
-      if (k.ambil) continue;
+      if (k.ambil || Date.now() - k.terakhir < SIARAN_BASI_MS) continue;          // siaran sedang mengalir: tidak perlu cuplikan cadangan
       k.ambil = true;
       try {
         const r = await fetch("/api/kamera/bingkai?kunci=" + encodeURIComponent(kunci), { headers: { Authorization: "Bearer " + token }, cache: "no-store" });

@@ -10,7 +10,7 @@ Keamanan:
 - token penghubung didapat lewat pairing (kode dari layar, dimasukkan guru di web); tidak ada sandi akun guru di sini.
 
 Penghubung tidak menjalankan deteksi apa pun: hanya mengecilkan gambar (lebar 640), mengubahnya jadi JPEG, dan mengirimnya satu per
-satu, menunggu balasan server sebelum mengirim frame berikutnya (jadi tidak membanjiri server atau jaringan sekolah).
+satu, paling banyak dua frame sekaligus yang belum dijawab server (jadi tidak membanjiri server atau jaringan sekolah).
 """
 from __future__ import annotations
 
@@ -32,7 +32,16 @@ import websockets
 MAKS_KAMERA = 8
 MAKS_SENSOR = 4
 MAKS_ID = 63
-JEDA_FRAME_S = 0.1                  # sasaran 10 gambar per detik per kamera
+def _fps_dari_env(env=None) -> float:
+    """Laju kirim gambar per kamera (2-15 fps). Satu frame ±41 KB: 5 fps ≈ 1,7 Mbps, 12 fps ≈ 4 Mbps, 15 fps ≈ 5 Mbps unggah per kamera."""
+    try:
+        return min(15.0, max(2.0, float((env if env is not None else os.environ).get("SAHABAT_PENGHUBUNG_FPS", "12"))))
+    except ValueError:
+        return 12.0
+
+
+JEDA_FRAME_S = 1 / _fps_dari_env()  # bawaan 12 gambar per detik per kamera; naikkan untuk gerak lebih halus bila unggahan sekolah cukup
+MAKS_TERTUNDA = 2                   # frame yang boleh terkirim tanpa jawaban: jarak jauh ke server tidak lagi membatasi laju
 LEBAR_KIRIM = 640
 MUTU_JPEG = 70
 TUNGGU_BALASAN_S = 5.0
@@ -322,6 +331,7 @@ async def _sesi(konfig: dict, sumber: dict, henti: asyncio.Event, log, buka_audi
         log(f"Tersambung. Kamera yang berjalan: {', '.join(str(c) for c in diterima) or '(tidak ada)'}"
             + (f". Sensor WiFi: {', '.join(sn.nama for sn in sensors.values())}" if sensors else ""))
         balasan = {c: asyncio.Event() for c in diterima}
+        tertunda = {c: 0 for c in diterima}
         alarm: dict[int, int] = {}
         nama = {k["id"]: k["nama"] for k in konfig["kamera"]}
 
@@ -346,22 +356,26 @@ async def _sesi(konfig: dict, sumber: dict, henti: asyncio.Event, log, buka_audi
                 if d.get("bar") in ("jatuh", "kekerasan") and d.get("alarm_seq", 0) > alarm.get(cid, 0):
                     log(f"ALARM di {nama.get(cid, cid)}: {d.get('text', d['bar'])}")
                 alarm[cid] = d.get("alarm_seq", alarm.get(cid, 0))
+                if "ack" not in d:
+                    tertunda[cid] = max(0, tertunda[cid] - 1)
                 balasan[cid].set()
 
         async def pengirim(cid: int) -> None:
             while True:
                 mulai = time.monotonic()
+                while tertunda[cid] >= MAKS_TERTUNDA:             # sudah ada dua frame di jalan: tunggu satu jawaban
+                    balasan[cid].clear()
+                    try:
+                        await asyncio.wait_for(balasan[cid].wait(), TUNGGU_BALASAN_S)
+                    except asyncio.TimeoutError:
+                        tertunda[cid] = 0                         # jawaban hilang (server menjatuhkan frame): lanjut saja
                 frame = sumber[cid].baca()
                 jpeg = kodekan(frame) if frame is not None else None
                 if jpeg is None:                                  # kamera belum tersambung: coba lagi sebentar
                     await asyncio.sleep(0.5)
                     continue
-                balasan[cid].clear()
+                tertunda[cid] += 1
                 await ws.send(bytes([cid]) + jpeg)
-                try:
-                    await asyncio.wait_for(balasan[cid].wait(), TUNGGU_BALASAN_S)
-                except asyncio.TimeoutError:
-                    pass
                 await asyncio.sleep(max(0.0, JEDA_FRAME_S - (time.monotonic() - mulai)))
 
         alamat = {k["id"]: k["url"] for k in konfig["kamera"]}
