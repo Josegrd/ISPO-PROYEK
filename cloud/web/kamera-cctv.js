@@ -229,9 +229,10 @@
     const daring = new Set(r.data.daring || []);
     const sem = await api("/api/perangkat");
     const daftar = ((sem.data && sem.data.perangkat) || []).filter((p) => p.nama !== "Browser" && !p.dicabut);
-    for (const p of daftar) { const o = node("option", p.nama + (daring.has(p.id) ? " (tersambung)" : " (tidak tersambung)")); o.value = p.id; o.disabled = !daring.has(p.id); pilih.append(o); }
+    for (const p of daftar) { const o = node("option", p.nama + (daring.has(p.id) ? " (tersambung)" : " (belum tersambung)")); o.value = p.id; pilih.append(o); }   // tidak dimatikan: Chrome menampilkan kotak kosong bila semua pilihan mati
     const ada = daftar.some((p) => daring.has(p.id));
     if (ada) pilih.value = String(daftar.find((p) => daring.has(p.id)).id);
+    else if (daftar.length) pilih.value = String(daftar[daftar.length - 1].id);
     adaPenyambung = ada;
     for (const id of ["kc-tes", "kc-simpan"]) $(id).disabled = !ada || sibuk;
     const belum = "Belum ada Penyambung yang tersambung. Nyalakan program Penyambung di komputer sekolah, lalu tekan tombol cari lagi (halaman ini juga mencoba sendiri tiap 5 detik).";
