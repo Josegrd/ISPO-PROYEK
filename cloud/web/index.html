@@ -78,7 +78,54 @@
       <h3>CCTV sekolah (lewat penghubung)</h3>
       <div id="daftar-cctv"></div>
       <p class="catatan" id="cctv-kosong">Belum ada CCTV yang tersambung. NVR/DVR dan IP camera (WiFi atau kabel) tersambung lewat
-        program penghubung kecil di jaringan sekolah; sandi kamera tetap di sana dan tidak dikirim ke server.</p>
+        program penghubung kecil di jaringan sekolah; sandi kamera disimpan di komputer penghubung, bukan di server. Bila kamera ditambah lewat halaman ini, sandi diteruskan sekali lewat server (terenkripsi, tidak disimpan, tidak dicatat); bila ditambah lewat terminal, sandi tidak lewat server sama sekali.</p>
+
+      <section id="kelola-cctv" hidden>
+        <h3>Atur kamera CCTV</h3>
+        <p class="catatan">Pencarian dan pengujian dijalankan oleh penghubung di jaringan sekolah, bukan oleh server. Kata sandi kamera yang Anda ketik di sini
+          diteruskan lewat sambungan terenkripsi ke penghubung dan disimpan di komputer penghubung; server tidak menyimpannya dan tidak mencatatnya.</p>
+        <label>Penghubung <select id="kc-penghubung"></select></label>
+        <p id="kc-info" class="catatan" role="status"></p>
+        <h4>Kamera tersimpan di penghubung</h4>
+        <ul id="kc-daftar"></ul>
+        <h4 id="kc-judul-form">Tambah kamera</h4>
+        <div class="kc-mode" role="group" aria-label="Cara menambah kamera">
+          <button type="button" data-kc-mode="cari">Cari otomatis</button>
+          <button type="button" data-kc-mode="merek">Pilih merek</button>
+          <button type="button" data-kc-mode="alamat">Alamat lengkap</button>
+        </div>
+        <div id="kc-cari" hidden>
+          <p class="catatan">Mencari kamera ONVIF di jaringan sekolah. Kamera atau DVR murah sering tidak mendukungnya; bila tidak ketemu, pakai <b>Pilih merek</b>.</p>
+          <div class="baris"><button id="kc-cari-tombol" type="button">Cari di jaringan</button></div>
+          <ul id="kc-ditemukan"></ul>
+        </div>
+        <form id="kc-form" autocomplete="off">
+          <label>Nama kamera <input id="kc-nama" type="text" maxlength="40" placeholder="misalnya Lorong lantai 1" required></label>
+          <div data-kc-hanya="merek">
+            <label>Merek <select id="kc-merek"></select></label>
+            <div class="baris">
+              <label>Alamat IP <input id="kc-host" type="text" placeholder="192.168.100.2"></label>
+              <label>Port <input id="kc-port" type="number" min="1" max="65535"></label>
+              <label id="kc-channel-bungkus">Channel <input id="kc-channel" type="text" value="1" inputmode="numeric" placeholder="1 atau 1-4"></label>
+            </div>
+          </div>
+          <div data-kc-hanya="onvif">
+            <p id="kc-onvif-judul" class="catatan"></p>
+            <label>Channel (NVR/DVR; kamera biasa: 1) <input id="kc-onvif-channel" type="number" min="1" max="64" value="1"></label>
+          </div>
+          <div data-kc-hanya="alamat">
+            <label>Alamat lengkap <input id="kc-alamat" type="text" placeholder="rtsp://192.168.100.2:554/..."></label>
+          </div>
+          <div class="baris" data-kc-hanya="merek onvif alamat">
+            <label>Nama pengguna <input id="kc-pengguna" type="text" placeholder="admin" autocomplete="off"></label>
+            <label>Kata sandi <input id="kc-sandi" type="password" autocomplete="new-password"></label>
+          </div>
+          <label class="setuju" data-kc-hanya="merek onvif"><input type="checkbox" id="kc-sub" checked> Substream (lebih ringan, disarankan)</label>
+          <label class="setuju"><input type="checkbox" id="kc-audio"> Kirim juga suara kamera ini untuk peringatan kata kasar (mikrofon kamera harus menyala)</label>
+          <div class="kc-uji"><img id="kc-cuplikan" alt="Cuplikan dari kamera" hidden><p id="kc-uji-pesan" role="status"></p></div>
+          <div class="baris"><button id="kc-tes" type="button">Tes sambungan</button><button id="kc-simpan" type="submit">Simpan kamera</button></div>
+        </form>
+      </section>
 
       <h3>Hubungkan penghubung baru</h3>
       <label>Kode dari layar penghubung <input id="kode-pairing" type="text" maxlength="12" autocomplete="off" placeholder="mis. K7M4QX2P"></label>
@@ -191,5 +238,6 @@
   <script src="/lokal/inspeksi.js"></script>
   <script src="/lokal/history.js"></script>
   <script src="/static/app.js"></script>
+  <script src="/static/kamera-cctv.js"></script>
 </body>
 </html>

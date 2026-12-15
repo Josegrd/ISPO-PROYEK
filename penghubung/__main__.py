@@ -12,7 +12,8 @@
   jalan                                           mulai meneruskan gambar ke server (Ctrl+C untuk berhenti)
 
 Sandi kamera ditanyakan secara tersembunyi (atau lewat variabel lingkungan: --sandi-env NAMA); TIDAK PERNAH lewat argumen, supaya tidak
-masuk riwayat perintah. Semuanya disimpan di ~/.sahabat-penghubung/konfig.json (izin 600) dan tidak dikirim ke server.
+masuk riwayat perintah. Semuanya disimpan di ~/.sahabat-penghubung/konfig.json (izin 600) dan tidak dikirim ke server
+saat kamera ditambah lewat terminal. Bila ditambah dari halaman web, sandi lewat server sekali (terenkripsi, tidak disimpan) lalu disimpan di sini.
 """
 from __future__ import annotations
 
@@ -295,7 +296,7 @@ def perintah_jalan(args, tampil=print) -> int:
             except (NotImplementedError, ValueError):       # Windows
                 pass
         tampil("Penghubung berjalan. Ctrl+C untuk berhenti.")
-        await inti.jalankan(konfig, henti=henti, log=lambda t: tampil(time.strftime("%H:%M:%S ") + samarkan(t)))
+        await inti.jalankan(konfig, henti=henti, muat_ulang=inti.muat, log=lambda t: tampil(time.strftime("%H:%M:%S ") + samarkan(t)))
 
     try:
         asyncio.run(utama())

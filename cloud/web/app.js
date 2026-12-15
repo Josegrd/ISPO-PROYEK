@@ -504,6 +504,7 @@
   async function bukaKamera() {
     $("pesan-pairing").textContent = "";
     await daftarWebcam(); buka("dlg-kamera"); muatPerangkat();
+    document.dispatchEvent(new CustomEvent("sahabat-kamera-dibuka", { detail: { admin, token } }));     // kamera-cctv.js mengisi bagian Atur kamera CCTV
   }
 
   async function muatPerangkat() {

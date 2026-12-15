@@ -124,7 +124,7 @@ def test_a_teachers_session_token_is_not_a_device_token(lingkungan):
         assert ws.receive_json()["ok"] is False and tutup(ws) == KODE_BELUM_MASUK
 
 
-@pytest.mark.parametrize("kamera", [[], None, "satu", [{"id": 0, "nama": "A"}] * 2, [{"id": True, "nama": "A"}],
+@pytest.mark.parametrize("kamera", [None, "satu", [{"id": 0, "nama": "A"}] * 2, [{"id": True, "nama": "A"}],
                                      [{"id": 64, "nama": "A"}], [{"id": -1, "nama": "A"}], [{"id": 0, "nama": ""}],
                                      [{"id": 0, "nama": "x" * 41}], [{"id": 0, "nama": "a\nb"}], [5],
                                      [{"id": i, "nama": f"K{i}"} for i in range(9)]])
@@ -134,6 +134,14 @@ def test_malformed_camera_lists_are_refused(lingkungan, kamera):
         ws.send_json({"token": dev, "kamera": kamera})
         assert ws.receive_json()["ok"] is False
         assert tutup(ws) == KODE_DAFTAR_SALAH
+
+
+def test_empty_camera_list_is_accepted_for_a_connector_managed_from_the_web(lingkungan):
+    c, _, dev, _, _ = lingkungan
+    with c.websocket_connect("/ws/penghubung") as ws:
+        ws.send_json({"token": dev, "kamera": []})
+        j = ws.receive_json()
+        assert j["ok"] is True and j["diterima"] == []
 
 
 def test_cameras_beyond_capacity_are_refused_individually_and_none_means_closed(tmp_path):

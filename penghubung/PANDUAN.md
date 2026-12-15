@@ -136,8 +136,10 @@ Kamera yang sudah ada diubah dengan `hapus NOMOR` lalu `tambah ... --audio`.
 ---
 
 ## Keamanan
-- Alamat kamera beserta sandinya hanya ada di `~/.sahabat-penghubung/konfig.json` (izin 600) di komputer penghubung; **tidak dikirim
-  ke server**. Yang dikirim hanya nomor, nama kamera, gambar, dan (bila `--audio`) suaranya.
+- Alamat kamera beserta sandinya hanya ada di `~/.sahabat-penghubung/konfig.json` (izin 600) di komputer penghubung. Bila kamera
+  ditambah lewat terminal, sandi **tidak lewat server sama sekali**. Bila ditambah dari halaman web (Kamera -> Atur kamera CCTV), sandi diteruskan
+  sekali lewat server (sambungan terenkripsi, tidak disimpan, tidak dicatat) lalu disimpan di komputer penghubung. Untuk kendali penuh, tambahkan lewat
+  terminal. Yang dikirim terus-menerus hanya nomor, nama kamera, gambar, dan (bila `--audio`) suaranya.
 - Sandi tidak pernah diketik di baris perintah (tidak masuk riwayat shell): ditanyakan tersembunyi, atau lewat variabel lingkungan
   (`--sandi-env NAMA`).
 - Mencabut penghubung: di web, Kamera → daftar penghubung → *Cabut akses*. Penghubung langsung berhenti dengan pesan jelas.

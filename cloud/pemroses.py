@@ -24,8 +24,8 @@ from pathlib import Path
 from typing import Callable
 from urllib.parse import urlsplit
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
@@ -209,6 +209,9 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
         hub.pada_alarm = app.state.pemberi.beritahu            # alarm -> WhatsApp (bila token Fonnte dan nomor sekolah diatur)
     registri = RegistriRiwayat(data_dir, toko)
     penghubung_aktif: dict[int, WebSocket] = {}
+    penghubung_kirim: dict[int, Callable] = {}               # dev_id -> fungsi kirim (berkunci) milik sambungan penghubung itu
+    perintah_menunggu: dict[int, tuple[int, asyncio.Future]] = {}    # dev_id -> (nomor perintah, jawaban); satu perintah sekaligus per penghubung
+    nomor_perintah = [0]
     sesi_aktif: dict[tuple[int, str], SesiKamera] = {}        # (sekolah, kunci kamera di Riwayat) -> sesi yang sedang berjalan
     kata_terakhir: dict[tuple[int, str], float] = {}
     cincin = CincinSuara(toko)                                # suara beberapa detik terakhir di memori, hanya untuk sekolah yang menyalakan
@@ -374,8 +377,8 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
             return
         sensor_sah = _daftar_sensor_sah(awal.get("sensor") if awal else None)
         daftar = _daftar_kamera_sah(awal.get("kamera"))
-        if daftar is None and sensor_sah and awal.get("kamera") == []:
-            daftar = []                                    # penghubung hanya untuk sensor WiFi, tanpa kamera
+        if daftar is None and awal.get("kamera") == []:
+            daftar = []                                    # penghubung tanpa kamera: hanya sensor WiFi, atau menunggu kamera ditambah dari halaman web
         if daftar is None or sensor_sah is None:
             await ws.send_json({"ok": False, "error": f"Daftar kamera tidak valid (1-{MAKS_KAMERA_PENGHUBUNG} kamera, id 0-63)."})
             await ws.close(code=KODE_DAFTAR_SALAH)
@@ -401,6 +404,8 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
         async def kirim(data: dict) -> None:
             async with kunci_kirim:
                 await ws.send_json(data)
+
+        penghubung_kirim[dev_id] = kirim
 
         async def kerja(cid: int) -> None:
             sesi, kunci = sesi_per[cid], kunci_per[cid]
@@ -475,6 +480,11 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
                         isi = json.loads(pesan["text"])
                     except ValueError:
                         continue
+                    if isinstance(isi, dict) and isinstance(isi.get("jawab"), int):
+                        tunggu = perintah_menunggu.get(dev_id)
+                        if tunggu is not None and tunggu[0] == isi["jawab"] and not tunggu[1].done():
+                            tunggu[1].set_result({k: v for k, v in isi.items() if k != "jawab"})
+                        continue
                     if isinstance(isi, dict) and isinstance(isi.get("sensor"), list):
                         for item in isi["sensor"][:MAKS_SENSOR_PENGHUBUNG]:
                             sah = _ringkas_sensor_sah(item, sensor_sah)
@@ -504,12 +514,71 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
                 selesai_sesi(sekolah_id, sesi)
             if penghubung_aktif.get(dev_id) is ws:
                 del penghubung_aktif[dev_id]
+                penghubung_kirim.pop(dev_id, None)
+                tunggu = perintah_menunggu.pop(dev_id, None)
+                if tunggu is not None and not tunggu[1].done():
+                    tunggu[1].set_result({"ok": False, "error": "Penghubung terputus."})
             if sesi_per:
                 print(f"[penghubung] selesai: sekolah {sekolah_id}, kamera {list(sesi_per)}", flush=True)
             try:
                 await ws.close()
             except Exception:
                 pass
+
+    # ---------------------------------------------------------------- perintah dari halaman guru ke penghubung
+    AKSI_PERINTAH = ("daftar", "cari", "uji", "tambah", "hapus")
+    TUNGGU_PERINTAH_S = {"cari": 12.0, "uji": 30.0, "tambah": 40.0, "daftar": 10.0, "hapus": 10.0}
+
+    def admin_dari(request: Request) -> dict | None:
+        auth = request.headers.get("authorization", "")
+        return toko.pengguna_dari_token(auth[7:].strip() if auth.lower().startswith("bearer ") else "")
+
+    @app.get("/api/penghubung")
+    async def penghubung_daring(request: Request):
+        p = admin_dari(request)
+        if p is None:
+            return JSONResponse({"ok": False, "error": "Belum masuk."}, status_code=401)
+        from sahabat.merek import MEREK
+        return {"ok": True, "daring": [x["id"] for x in toko.daftar_perangkat(p["sekolah_id"]) if x["id"] in penghubung_kirim and not x["dicabut"]],
+                "merek": [{"id": k, "nama": v["nama"], "port": v["port"], "channel": v["channel"]} for k, v in MEREK.items()]}
+
+    @app.post("/api/penghubung/{dev_id}/perintah")
+    async def perintah_penghubung(dev_id: int, request: Request):
+        """Hanya admin sekolah. Meneruskan satu perintah (pindai, tes, tambah, hapus kamera) ke penghubung di jaringan sekolah dan menunggu
+        jawabannya. Isi perintah (termasuk kata sandi kamera) tidak disimpan dan tidak dicatat di server."""
+        p = admin_dari(request)
+        if p is None:
+            return JSONResponse({"ok": False, "error": "Belum masuk."}, status_code=401)
+        if p["peran"] != "admin":
+            return JSONResponse({"ok": False, "error": "Hanya admin sekolah yang boleh mengatur kamera."}, status_code=403)
+        if not any(x["id"] == dev_id and not x["dicabut"] for x in toko.daftar_perangkat(p["sekolah_id"])):
+            return JSONResponse({"ok": False, "error": "Penghubung tidak ditemukan."}, status_code=404)
+        try:
+            isi = await request.json()
+        except ValueError:
+            isi = None
+        if not isinstance(isi, dict) or isi.get("aksi") not in AKSI_PERINTAH or len(json.dumps(isi)) > 4000:
+            return JSONResponse({"ok": False, "error": "Perintah tidak valid."}, status_code=400)
+        kirim_ke = penghubung_kirim.get(dev_id)
+        if kirim_ke is None:
+            return JSONResponse({"ok": False, "error": "Penghubung sedang tidak tersambung. Jalankan: python -m penghubung jalan"}, status_code=409)
+        if dev_id in perintah_menunggu:
+            return JSONResponse({"ok": False, "error": "Masih ada perintah lain yang berjalan. Tunggu sebentar."}, status_code=429)
+        nomor_perintah[0] += 1
+        rid = nomor_perintah[0]
+        jawab = asyncio.get_running_loop().create_future()
+        perintah_menunggu[dev_id] = (rid, jawab)
+        try:
+            await kirim_ke({"perintah": rid, **isi})
+            hasil = await asyncio.wait_for(jawab, TUNGGU_PERINTAH_S[isi["aksi"]])
+        except asyncio.TimeoutError:
+            hasil = {"ok": False, "error": "Penghubung tidak menjawab tepat waktu."}
+        except Exception:
+            hasil = {"ok": False, "error": "Perintah tidak bisa dikirim ke penghubung."}
+        finally:
+            if perintah_menunggu.get(dev_id, (0,))[0] == rid:
+                del perintah_menunggu[dev_id]
+        return hasil
 
     # ---------------------------------------------------------------- halaman guru (pantau)
     @app.websocket("/ws/pantau")

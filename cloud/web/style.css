@@ -201,3 +201,14 @@ dialog::backdrop { background: #000b; }
   #top-row button { min-height: 44px; }
   button, select, input[type="checkbox"] { touch-action: manipulation; }
 }
+
+/* ---- atur kamera CCTV dari web (penghubung) ---- */
+#kelola-cctv [hidden] { display: none !important; }
+#kelola-cctv h4 { margin: 14px 0 4px; font-size: 15px; color: var(--muted); }
+#kelola-cctv label { display: block; margin: 8px 0; }
+#kelola-cctv .baris label { flex: 1 1 140px; margin: 0; }
+.kc-mode { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.kc-mode button[data-aktif="1"] { background: var(--accent); color: #0b0f14; }
+.kc-uji img { display: block; max-width: 100%; border-radius: 8px; margin: 8px 0; }
+#kc-uji-pesan[data-ok="0"] { color: #ff6b61; }
+#kc-uji-pesan[data-ok="1"] { color: var(--muted); }

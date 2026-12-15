@@ -47,6 +47,10 @@ class PenghubungError(Exception):
     """Alasan yang boleh ditampilkan ke pengguna (tanpa sandi kamera)."""
 
 
+class MuatUlang(Exception):
+    """Perintah dari halaman web mengubah daftar kamera: sambungan ditutup dan dibuka lagi dengan daftar yang baru."""
+
+
 class Berhenti(PenghubungError):
     """Kesalahan yang tidak akan sembuh dengan mencoba lagi (token tidak sah, digantikan penghubung lain)."""
 
@@ -327,6 +331,15 @@ async def _sesi(konfig: dict, sumber: dict, henti: asyncio.Event, log, buka_audi
                     d = json.loads(pesan)
                 except ValueError:
                     continue
+                if isinstance(d, dict) and "perintah" in d:
+                    rid = d["perintah"]
+                    if isinstance(rid, int) and not isinstance(rid, bool):
+                        from .perintah import jalankan_perintah
+                        hasil = await asyncio.get_running_loop().run_in_executor(None, jalankan_perintah, d)
+                        await ws.send(json.dumps({"jawab": rid, **hasil}))
+                        if hasil.get("muat_ulang"):
+                            raise MuatUlang()
+                    continue
                 cid = d.get("kamera")
                 if cid not in balasan:
                     continue
@@ -395,7 +408,14 @@ async def _sesi(konfig: dict, sumber: dict, henti: asyncio.Event, log, buka_audi
                 await ws.send(json.dumps({"sensor": ringkas}))
                 await asyncio.sleep(1.0)
 
-        tugas = [asyncio.create_task(penerima())] + [asyncio.create_task(pengirim(c)) for c in diterima] \
+        async def pengirim_detak() -> None:
+            """Tanpa kamera dan sensor tidak ada lalu lintas lain; detak mencegah server menutup sambungan yang menunggu perintah dari web."""
+            while True:
+                await ws.send(json.dumps({"detak": 1}))
+                await asyncio.sleep(15.0)
+
+        tugas = [asyncio.create_task(penerima())] + ([asyncio.create_task(pengirim_detak())] if not diterima and not sensors else [])
+        tugas = tugas + [asyncio.create_task(pengirim(c)) for c in diterima] \
             + [asyncio.create_task(pengirim_audio(c)) for c in audio_ok] + ([asyncio.create_task(pengirim_sensor())] if sensors else [])
         penunggu = asyncio.create_task(henti.wait())
         try:
@@ -410,15 +430,28 @@ async def _sesi(konfig: dict, sumber: dict, henti: asyncio.Event, log, buka_audi
 
 
 async def jalankan(konfig: dict, buka_sumber=SumberKamera, henti: asyncio.Event | None = None, log=print,
-                   backoff=BACKOFF_S, buka_audio=buka_audio_nyata, buka_sensor=buat_sensor_nyata) -> None:
-    """Menjalankan penghubung sampai `henti` di-set, menyambung ulang sendiri bila jaringan putus."""
+                   backoff=BACKOFF_S, buka_audio=buka_audio_nyata, buka_sensor=buat_sensor_nyata, muat_ulang=None) -> None:
+    """Menjalankan penghubung sampai `henti` di-set, menyambung ulang sendiri bila jaringan putus.
+
+    `muat_ulang` (fungsi yang mengembalikan konfigurasi terbaru, mis. `muat`) menyalakan mode kelola dari halaman web: penghubung boleh
+    mulai tanpa kamera, dan setelah perintah tambah/hapus dari web ia membaca konfigurasi lagi lalu menyambung ulang."""
     henti = henti or asyncio.Event()
     if not konfig.get("token"):
         raise PenghubungError("Penghubung belum dipasangkan. Jalankan: python -m penghubung pasang --server https://...")
-    if not konfig.get("kamera") and not konfig.get("sensor"):
+    if not konfig.get("kamera") and not konfig.get("sensor") and muat_ulang is None:
         raise PenghubungError("Belum ada kamera atau sensor. Tambahkan dengan: python -m penghubung tambah ... atau sensor tambah ...")
-    sumber = {k["id"]: buka_sumber(k["url"]) for k in konfig.get("kamera", [])}
-    sensors = {x["id"]: buka_sensor(x) for x in konfig.get("sensor", [])}
+
+    def buka_semua(k: dict):
+        return ({c["id"]: buka_sumber(c["url"]) for c in k.get("kamera", [])}, {x["id"]: buka_sensor(x) for x in k.get("sensor", [])})
+
+    def tutup_semua(a, b) -> None:
+        for s in [*a.values(), *b.values()]:
+            try:
+                s.tutup()
+            except Exception:
+                pass
+
+    sumber, sensors = buka_semua(konfig)
     gagal = 0
     try:
         while not henti.is_set():
@@ -427,6 +460,13 @@ async def jalankan(konfig: dict, buka_sumber=SumberKamera, henti: asyncio.Event 
                 gagal = 0
             except Berhenti:
                 raise
+            except MuatUlang:
+                tutup_semua(sumber, sensors)
+                konfig = {**konfig, **{k: v for k, v in muat_ulang().items() if k in ("kamera", "sensor")}}
+                sumber, sensors = buka_semua(konfig)
+                log("Daftar kamera diubah dari halaman web; menyambung ulang.")
+                gagal = 0
+                continue
             except websockets.exceptions.ConnectionClosed as exc:
                 kode = exc.rcvd.code if exc.rcvd else None
                 if kode == KODE_BELUM_MASUK:
@@ -445,8 +485,4 @@ async def jalankan(konfig: dict, buka_sumber=SumberKamera, henti: asyncio.Event 
             except asyncio.TimeoutError:
                 pass
     finally:
-        for s in [*sumber.values(), *sensors.values()]:
-            try:
-                s.tutup()
-            except Exception:
-                pass
+        tutup_semua(sumber, sensors)

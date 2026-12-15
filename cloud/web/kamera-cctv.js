@@ -1,0 +1,163 @@
+// Atur kamera CCTV dari halaman web (padanan "Cari otomatis / Pilih merek / Alamat lengkap / Tes sambungan" di aplikasi lokal).
+// Server tidak bisa melihat jaringan sekolah, jadi tiap perintah diteruskan ke penghubung (POST /api/penghubung/{id}/perintah).
+// Semua teks dari penghubung/server hanya lewat textContent. Kata sandi hanya dikirim sekali dan dikosongkan dari isian setelahnya.
+(() => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  let token = null, mode = "cari", merek = [], dipilih = null, sibuk = false;
+
+  function node(tag, teks, kelas) {
+    const e = document.createElement(tag);
+    if (teks !== undefined) e.textContent = teks;
+    if (kelas) e.className = kelas;
+    return e;
+  }
+
+  async function api(url, body) {
+    const opsi = { method: body ? "POST" : "GET", headers: { "Content-Type": "application/json", Authorization: "Bearer " + token } };
+    if (body) opsi.body = JSON.stringify(body);
+    try {
+      const r = await fetch(url, opsi);
+      let data = {};
+      try { data = await r.json(); } catch (e) { /* kosong */ }
+      return { status: r.status, data };
+    } catch (e) {
+      return { status: 0, data: { error: "Server tidak terjangkau." } };
+    }
+  }
+
+  const idPenghubung = () => Number($("kc-penghubung").value) || 0;
+  const perintah = (isi) => api(`/api/penghubung/${idPenghubung()}/perintah`, isi);
+
+  function tampilkanMode() {
+    document.querySelectorAll("[data-kc-mode]").forEach((b) => { b.dataset.aktif = b.dataset.kcMode === mode ? "1" : "0"; });
+    const bentuk = mode === "cari" ? (dipilih ? "onvif" : "") : mode;
+    document.querySelectorAll("[data-kc-hanya]").forEach((e) => { e.hidden = !e.dataset.kcHanya.split(" ").includes(bentuk); });
+    $("kc-cari").hidden = mode !== "cari";
+    $("kc-form").hidden = mode === "cari" && !dipilih;
+  }
+
+  function aturPesanUji(teks, ok, cuplikan) {
+    const p = $("kc-uji-pesan"); p.textContent = teks || ""; p.dataset.ok = ok ? "1" : "0";
+    const g = $("kc-cuplikan");
+    if (cuplikan) { g.src = "data:image/jpeg;base64," + cuplikan; g.hidden = false; } else { g.removeAttribute("src"); g.hidden = true; }
+  }
+
+  function kunci(sibukBaru) {
+    sibuk = sibukBaru;
+    for (const id of ["kc-cari-tombol", "kc-tes", "kc-simpan"]) $(id).disabled = sibukBaru;
+  }
+
+  function badanForm(aksi) {
+    const isi = { aksi, cara: mode === "cari" ? "onvif" : mode, nama: $("kc-nama").value.trim(), pengguna: $("kc-pengguna").value, sandi: $("kc-sandi").value,
+                  substream: $("kc-sub").checked, audio: $("kc-audio").checked };
+    if (isi.cara === "merek") {
+      isi.merek = $("kc-merek").value; isi.host = $("kc-host").value.trim(); isi.channel = $("kc-channel").value.trim() || "1";
+      if ($("kc-port").value) isi.port = Number($("kc-port").value);
+    } else if (isi.cara === "onvif") {
+      isi.xaddr = dipilih ? dipilih.xaddr : ""; isi.channel = Number($("kc-onvif-channel").value) || 1;
+    } else {
+      isi.alamat = $("kc-alamat").value.trim();
+    }
+    return isi;
+  }
+
+  async function muatDaftar() {
+    const r = await perintah({ aksi: "daftar" });
+    const ul = $("kc-daftar"); ul.textContent = "";
+    if (!r.data.ok) { ul.append(node("li", r.data.error || "Daftar kamera belum bisa dimuat.")); return; }
+    if (!r.data.kamera.length) ul.append(node("li", "Belum ada kamera di penghubung ini."));
+    for (const k of r.data.kamera) {
+      const li = node("li");
+      li.append(node("div", k.nama + (k.audio ? " (dengan suara)" : ""), "judul"), node("div", k.alamat, "rinci"));
+      const b = node("button", "Hapus"); b.type = "button";
+      b.addEventListener("click", async () => {
+        if (sibuk) return;
+        kunci(true); $("kc-info").textContent = "Menghapus…";
+        const h = await perintah({ aksi: "hapus", id: k.id });
+        $("kc-info").textContent = h.data.ok ? "Kamera dihapus. Penghubung menyambung ulang." : (h.data.error || "Gagal menghapus.");
+        kunci(false); setTimeout(muatDaftar, h.data.ok ? 4000 : 0);
+      });
+      li.append(b); ul.append(li);
+    }
+  }
+
+  async function cari() {
+    kunci(true); $("kc-info").textContent = "Mencari kamera di jaringan sekolah…"; $("kc-ditemukan").textContent = ""; dipilih = null; tampilkanMode();
+    const r = await perintah({ aksi: "cari" });
+    kunci(false);
+    if (!r.data.ok) { $("kc-info").textContent = r.data.error || "Pencarian gagal."; return; }
+    const hasil = r.data.ditemukan || [];
+    $("kc-info").textContent = hasil.length ? `Ditemukan ${hasil.length} kamera.` : "Tidak ada kamera ONVIF yang menjawab. Coba Pilih merek atau Alamat lengkap.";
+    for (const d of hasil) {
+      const li = node("li");
+      li.append(node("div", d.host, "judul"), node("div", d.nama || "Kamera ONVIF", "rinci"));
+      const b = node("button", "Pilih"); b.type = "button";
+      b.addEventListener("click", () => {
+        dipilih = d; $("kc-onvif-judul").textContent = "Kamera terpilih: " + d.host + (d.nama ? " (" + d.nama + ")" : "");
+        if (!$("kc-nama").value) $("kc-nama").value = d.nama || d.host;
+        tampilkanMode(); $("kc-pengguna").focus();
+      });
+      li.append(b); $("kc-ditemukan").append(li);
+    }
+  }
+
+  async function tes() {
+    kunci(true); aturPesanUji("Menguji sambungan…", true, "");
+    const r = await perintah(badanForm("uji"));
+    kunci(false);
+    aturPesanUji(r.data.ok ? r.data.pesan : (r.data.error || "Gagal menguji."), !!r.data.ok, r.data.cuplikan || "");
+  }
+
+  async function simpan(ev) {
+    ev.preventDefault();
+    if (sibuk) return;
+    kunci(true); aturPesanUji("Menguji dan menyimpan…", true, "");
+    const r = await perintah(badanForm("tambah"));
+    kunci(false);
+    aturPesanUji(r.data.ok ? "Kamera disimpan. Penghubung menyambung ulang dengan daftar baru; kamera muncul di halaman ini beberapa detik lagi." : (r.data.error || "Gagal menyimpan."),
+                 !!r.data.ok, r.data.cuplikan || "");
+    if (r.data.ok) { $("kc-sandi").value = ""; $("kc-nama").value = ""; dipilih = null; setTimeout(() => { muatDaftar(); tampilkanMode(); }, 4000); }
+  }
+
+  function sesuaikanMerek() {
+    const m = merek.find((x) => x.id === $("kc-merek").value);
+    if (!m) return;
+    $("kc-port").placeholder = String(m.port); $("kc-channel-bungkus").hidden = !m.channel;
+  }
+
+  function isiMerek() {
+    const s = $("kc-merek"); s.textContent = "";
+    for (const m of merek) { const o = node("option", m.nama); o.value = m.id; s.append(o); }
+    sesuaikanMerek();
+  }
+
+  async function buka(ev) {
+    const d = ev.detail || {}; token = d.token;
+    $("kelola-cctv").hidden = !d.admin;
+    if (!d.admin) return;
+    const r = await api("/api/penghubung");
+    const pilih = $("kc-penghubung"); pilih.textContent = "";
+    if (r.status !== 200) { $("kc-info").textContent = r.data.error || "Daftar penghubung belum bisa dimuat."; return; }
+    merek = r.data.merek || []; isiMerek();
+    const daring = new Set(r.data.daring || []);
+    const sem = await api("/api/perangkat");
+    const daftar = ((sem.data && sem.data.perangkat) || []).filter((p) => p.nama !== "Browser" && !p.dicabut);
+    for (const p of daftar) { const o = node("option", p.nama + (daring.has(p.id) ? " (tersambung)" : " (tidak tersambung)")); o.value = p.id; o.disabled = !daring.has(p.id); pilih.append(o); }
+    const ada = daftar.some((p) => daring.has(p.id));
+    if (ada) pilih.value = String(daftar.find((p) => daring.has(p.id)).id);
+    for (const id of ["kc-cari-tombol", "kc-tes", "kc-simpan"]) $(id).disabled = !ada;
+    $("kc-info").textContent = ada ? "" : "Belum ada penghubung yang menyala. Di komputer sekolah jalankan: python -m penghubung jalan";
+    tampilkanMode();
+    if (ada) muatDaftar();
+  }
+
+  document.addEventListener("sahabat-kamera-dibuka", buka);
+  document.querySelectorAll("[data-kc-mode]").forEach((b) => b.addEventListener("click", () => { mode = b.dataset.kcMode; dipilih = null; aturPesanUji("", true, ""); tampilkanMode(); }));
+  $("kc-cari-tombol").addEventListener("click", cari);
+  $("kc-tes").addEventListener("click", tes);
+  $("kc-form").addEventListener("submit", simpan);
+  $("kc-merek").addEventListener("change", sesuaikanMerek);
+  $("kc-penghubung").addEventListener("change", muatDaftar);
+  tampilkanMode();
+})();
