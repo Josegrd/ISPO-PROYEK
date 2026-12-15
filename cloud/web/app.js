@@ -14,6 +14,7 @@
   let token = null, ws = null, wsPantau = null, stream = null, jalan = false, siap = false, admin = false;
   let kunciSendiri = "", tulang = [], kirimMulai = 0, galatServer = "", ctxAudio = null, kunciLayar = null, kerangkaTerakhir = null;
   const sumber = new Map();                               // kunci -> {nama, jenis, status}
+  const sensorWifi = new Map();                           // kunci -> {nama, tingkat, skor, paket, rssi, terima}
   const alarmTerakhir = new Map();
 
   const simpan = (k, v) => { try { v === null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v); } catch (e) { /* diabaikan */ } };
@@ -140,8 +141,24 @@
     const hidup = $("utama").dataset.kamera === "hidup";
     $("grid").hidden = hidup || !cctv.length;
     $("strip").hidden = !hidup || !cctv.length;
-    renderGrid(cctv); renderStrip(cctv); renderDaftarCctv(cctv); renderTerlewat();
+    renderGrid(cctv); renderStrip(cctv); renderDaftarCctv(cctv); renderTerlewat(); renderSensor();
   }
+
+  // Sensor WiFi (ESP32 + esp-csi): satu chip per sensor. Menunjukkan GERAK di sekitar jalur sinyal, bukan orang diam dan bukan jatuh; tambahan
+  // bagi kamera, tidak pernah membunyikan alarm. Data lebih dari 5 detik tanpa pembaruan ditandai "tanpa data".
+  const TEKS_SENSOR = { belum_kalibrasi: "belum dikalibrasi", tenang: "tenang", ada_gerak: "ada gerakan", tanpa_data: "tanpa data" };
+  function renderSensor() {
+    const box = $("sensor-strip"); box.textContent = "";
+    box.hidden = !sensorWifi.size;
+    for (const z of sensorWifi.values()) {
+      const basi = Date.now() - z.terima > 5000;
+      const tingkat = basi ? "tanpa_data" : z.tingkat;
+      const c = node("span", `Wi-Fi ${z.nama}: ${TEKS_SENSOR[tingkat] || tingkat}` + (tingkat === "ada_gerak" ? ` · ${z.skor}σ` : ""), "cip");
+      c.dataset.sensor = tingkat; c.title = `Sensor WiFi: ${z.paket} paket/dtk, RSSI ${z.rssi}. Mendeteksi gerak di sekitar sinyal, bukan jatuh.`;
+      box.append(c);
+    }
+  }
+  setInterval(() => { if (sensorWifi.size) renderSensor(); }, 2000);
 
   // Tombol "kejadian terlewat": guru melihat bullying yang tidak dibunyikan alarm, lalu ±30 detik terakhir kamera itu disimpan sebagai data latih.
   // Dibuat ulang hanya bila daftar kamera berubah (bukan tiap pembaruan status), supaya klik tidak hilang.
@@ -210,6 +227,8 @@
       let d; try { d = JSON.parse(ev.data); } catch (e) { return; }
       if (d.tipe === "keluar") { $("pesan-masuk").textContent = d.error || ""; keluar(false); return; }
       if (d.tipe === "daftar") {
+        sensorWifi.clear();
+        for (const z of d.sensor || []) sensorWifi.set(z.kunci, { ...z, terima: Date.now() });
         const ada = new Set(d.kamera.map((k) => k.kunci));
         for (const kunci of [...sumber.keys()]) if (!ada.has(kunci) && kunci !== kunciSendiri) sumber.delete(kunci);
         for (const k of d.kamera) {
@@ -223,6 +242,10 @@
         s2.status = d; sumber.set(d.kunci, s2); periksaAlarm(d.kunci, d);
       } else if (d.tipe === "hilang") {
         sumber.delete(d.kunci); alarmTerakhir.delete(d.kunci);
+      } else if (d.tipe === "sensor") {
+        sensorWifi.set(d.kunci, { nama: d.nama, tingkat: d.tingkat, skor: d.skor, paket: d.paket, rssi: d.rssi, terima: Date.now() });
+      } else if (d.tipe === "sensor_hilang") {
+        sensorWifi.delete(d.kunci);
       } else if (d.tipe === "terlewat") {
         kabari(d.pesan || "Selesai.");
       } else if (d.tipe === "kata") {

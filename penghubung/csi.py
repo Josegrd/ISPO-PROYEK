@@ -1,0 +1,415 @@
+"""Sensor WiFi: ESP32 dengan firmware esp-csi (contoh `csi_recv_router`) -> kabel USB -> ringkasan gerak per detik.
+
+Dua sumber data:
+  A. serial, firmware esp-csi (`csi_recv_router`): baris `CSI_DATA` (25 kolom CSV; kolom terakhir berisi larik angka CSI dalam tanda kutip);
+  B. UDP, firmware RuView `esp32-csi-node` (ADR-018) yang mengirim CSI lewat WiFi ke alamat komputer ini (`--port udp:5005@IP-papan`).
+     Bentuk paketnya diamati langsung dari papan sungguhan (v0.8.16): penanda 0xC5110001 (u32 LE), node_id u8, antena u8, subcarrier u16,
+     frekuensi MHz u32, urutan u32, RSSI i8, noise i8, 2 byte cadangan, lalu pasangan I/Q int8 (404 byte = 20 + 192 subcarrier x 2).
+Dari tiap paket diambil
+AMPLITUDO per subcarrier (akar jumlah kuadrat pasangan imajiner/real, jadi urutan pasangan tidak berpengaruh). Per jendela 1 detik dihitung
+"turbulensi": seberapa besar amplitudo bergoyang antar paket, setelah tiap paket dinormalkan terhadap rata-ratanya sendiri (kebal terhadap
+perubahan penguatan penerima). Turbulensi dibandingkan dengan dasar yang direkam saat ruangan tenang (median dan MAD), menjadi skor z, lalu
+status: belum_kalibrasi | tenang | ada_gerak | tanpa_data, dengan histeresis supaya tidak berkedip.
+
+Yang dikirim ke server hanya ringkasan itu (status, skor, jumlah paket, RSSI), bukan data CSI mentah.
+
+Batas jujur: ini mendeteksi GERAK di sekitar jalur sinyal, bukan orang diam dan bukan jatuh. Ambang awal (Z_MASUK, Z_KELUAR) adalah tebakan:
+ukur dengan `python -m penghubung sensor uji` di ruangan yang sebenarnya sebelum dipercaya.
+"""
+from __future__ import annotations
+
+import csv
+import glob
+import ipaddress
+import json
+import math
+import socket
+import struct
+import threading
+import time
+from collections import Counter
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Callable
+
+import numpy as np
+
+KOLOM_CSI = 25
+IDX_RSSI, IDX_LEN, IDX_DATA = 3, 22, 24          # urutan kolom dari header csi_recv_router
+MAKS_PANJANG = 1024                               # jumlah byte data CSI paling banyak yang diterima per paket
+JENDELA_S = 1.0
+MIN_PAKET = 5                                     # paket paling sedikit dalam satu jendela agar nilainya dipercaya
+TANPA_DATA_S = 3.0
+MIN_KALIBRASI = 10                                # jendela tenang paling sedikit untuk membuat dasar
+Z_MASUK, Z_KELUAR = 4.0, 2.0
+MASUK_BERUNTUN, KELUAR_BERUNTUN = 2, 3
+BAUD_BAWAAN = 921600                              # tidak disebut dokumentasi esp-csi; ubah dengan --baud bila keluarannya acak-acakan
+STATUS = ("belum_kalibrasi", "tenang", "ada_gerak", "tanpa_data")
+
+
+@dataclass(frozen=True)
+class Paket:
+    t: float
+    rssi: int
+    amp: np.ndarray
+
+
+def parse_csi(baris: str, t: float) -> Paket | None:
+    """Satu baris serial -> Paket, atau None bila bukan baris CSI yang utuh dan masuk akal."""
+    if not baris.startswith("CSI_DATA"):
+        return None
+    try:
+        kol = next(csv.reader([baris]))
+        if len(kol) != KOLOM_CSI:
+            return None
+        n, rssi = int(kol[IDX_LEN]), int(kol[IDX_RSSI])
+        isi = json.loads(kol[IDX_DATA])
+        if not isinstance(isi, list) or len(isi) != n or n < 8 or n % 2 or n > MAKS_PANJANG:
+            return None
+        pasang = np.asarray(isi, dtype=np.float32).reshape(-1, 2)
+    except (csv.Error, StopIteration, ValueError, TypeError, OverflowError):
+        return None
+    if not np.all(np.isfinite(pasang)):
+        return None
+    return Paket(t, rssi, np.hypot(pasang[:, 0], pasang[:, 1]))
+
+
+MAGIC_ADR018 = 0xC5110001
+HEADER_ADR018 = 20
+
+
+def parse_adr018(data: bytes, t: float) -> Paket | None:
+    """Datagram UDP firmware RuView (bingkai CSI) -> Paket; None untuk jenis paket lain atau yang tidak utuh."""
+    if len(data) < HEADER_ADR018 + 8 or struct.unpack_from("<I", data, 0)[0] != MAGIC_ADR018:
+        return None
+    _node, antena, n_sub, _freq, _seq, rssi, _noise = struct.unpack_from("<BBHIIbb", data, 4)
+    isi = len(data) - HEADER_ADR018
+    if antena < 1 or n_sub < 4 or isi != antena * n_sub * 2 or isi > MAKS_PANJANG * 2:
+        return None
+    iq = np.frombuffer(data, dtype=np.int8, offset=HEADER_ADR018).astype(np.float32).reshape(-1, 2)
+    return Paket(t, int(rssi), np.hypot(iq[:, 0], iq[:, 1]))
+
+
+def parse_udp(spek: str) -> tuple[str, int, str | None]:
+    """'udp:5005' atau 'udp:5005@192.168.100.40' -> (alamat dengar, port, alamat papan yang diterima atau None)."""
+    if not spek.startswith("udp:"):
+        raise ValueError("bukan sumber UDP")
+    port_s, _, dari = spek[4:].partition("@")
+    port = int(port_s)
+    if not 1024 <= port <= 65535:
+        raise ValueError("port UDP harus 1024 sampai 65535")
+    if dari:
+        ipaddress.ip_address(dari)
+    return "0.0.0.0", port, dari or None
+
+
+def turbulensi(paket: list[Paket]) -> float | None:
+    """Rata-rata (atas subcarrier) koefisien variasi amplitudo antar paket. None bila datanya terlalu sedikit."""
+    if len(paket) < MIN_PAKET:
+        return None
+    panjang = Counter(len(p.amp) for p in paket).most_common(1)[0][0]
+    ukuran = [p.amp for p in paket if len(p.amp) == panjang]
+    if len(ukuran) < MIN_PAKET:
+        return None
+    a = np.stack(ukuran)
+    aktif = a.mean(axis=0) > 0.5                                      # subcarrier berisi nol (pengaman/DC) dibuang
+    if int(aktif.sum()) < 4:
+        return None
+    a = a[:, aktif]
+    a = a / np.maximum(a.mean(axis=1, keepdims=True), 1e-6)            # normalisasi per paket
+    cv = a.std(axis=0) / np.maximum(a.mean(axis=0), 1e-6)
+    return float(cv.mean())
+
+
+def buat_dasar(nilai: list[float]) -> dict | None:
+    """Dasar dari turbulensi saat ruangan tenang: median dan sebaran kokoh (MAD). None bila datanya kurang."""
+    nilai = [v for v in nilai if v is not None and math.isfinite(v)]
+    if len(nilai) < MIN_KALIBRASI:
+        return None
+    a = np.asarray(nilai, dtype=float)
+    median = float(np.median(a))
+    sebaran = float(1.4826 * np.median(np.abs(a - median)))
+    return {"median": median, "sebaran": max(sebaran, 0.1 * abs(median), 1e-4), "n": len(nilai)}
+
+
+class Penilai:
+    """Skor z terhadap dasar, dan status dengan histeresis (masuk butuh beruntun, keluar butuh beruntun)."""
+
+    def __init__(self, dasar: dict | None = None) -> None:
+        self.dasar = dasar
+        self.status = "belum_kalibrasi" if dasar is None else "tenang"
+        self._masuk = self._keluar = 0
+
+    def skor(self, turb: float) -> float:
+        return (turb - self.dasar["median"]) / self.dasar["sebaran"]
+
+    def langkah(self, turb: float | None) -> tuple[str, float]:
+        if self.dasar is None:
+            return "belum_kalibrasi", 0.0
+        if turb is None:
+            return self.status, 0.0
+        z = self.skor(turb)
+        if self.status == "tenang":
+            self._masuk = self._masuk + 1 if z >= Z_MASUK else 0
+            if self._masuk >= MASUK_BERUNTUN:
+                self.status, self._masuk, self._keluar = "ada_gerak", 0, 0
+        else:
+            self._keluar = self._keluar + 1 if z < Z_KELUAR else 0
+            if self._keluar >= KELUAR_BERUNTUN:
+                self.status, self._masuk, self._keluar = "tenang", 0, 0
+        return self.status, z
+
+
+class Sensor:
+    """Satu papan ESP32. `masuk_baris` dan `tik` bisa dipanggil langsung (tes); `mulai` menjalankan pembaca serial di thread sendiri."""
+
+    def __init__(self, nama: str, port: str = "", baud: int = BAUD_BAWAAN, dasar: dict | None = None,
+                 buka: Callable | None = None, clock: Callable[[], float] = time.monotonic, rekam: Path | None = None) -> None:
+        self.nama, self.port, self.baud = nama, port, int(baud)
+        self._buka = buka or buka_serial
+        self._clock = clock
+        self.penilai = Penilai(dasar)
+        self._buf: list[Paket] = []
+        self._mulai_jendela: float | None = None
+        self._terakhir_paket = -1e9
+        self._ringkas = {"tingkat": "belum_kalibrasi" if dasar is None else "tenang", "skor": 0.0, "paket": 0, "rssi": 0}
+        self._riwayat_turb: list[float] = []                # turbulensi tiap jendela (untuk kalibrasi dan uji)
+        self.label = ""                                    # penanda untuk berkas rekaman (mis. "diam" / "jalan")
+        self._mentah: list | None = None                    # (waktu, label, amplitudo) bila perekaman mentah dinyalakan (uji --mentah)
+        self._rekam = Path(rekam) if rekam else None
+        self.galat = ""
+        self.paket_total = self.baris_tak_dikenal = self.paket_lain = self.paket_asing = 0
+        self._kunci = threading.Lock()
+        self._henti = threading.Event()
+        self._thread: threading.Thread | None = None
+
+    # ---- pemrosesan ----
+    def masuk_baris(self, baris: str, t: float | None = None) -> None:
+        t = self._clock() if t is None else t
+        p = parse_csi(baris, t)
+        if p is None:
+            if baris.strip():
+                self.baris_tak_dikenal += 1
+            self.tik(t)
+            return
+        self._terima(p, t)
+
+    def nyalakan_mentah(self) -> None:
+        with self._kunci:
+            self._mentah = []
+
+    def simpan_mentah(self, path: Path) -> int:
+        """Menyimpan amplitudo mentah berlabel ke .npz (hanya angka amplitudo, waktu, dan label; tanpa identitas). Mengembalikan jumlah paket."""
+        with self._kunci:
+            data = list(self._mentah or [])
+        if not data:
+            return 0
+        panjang = Counter(len(a) for _, _, a in data).most_common(1)[0][0]
+        data = [d for d in data if len(d[2]) == panjang]
+        np.savez_compressed(path, waktu=np.array([d[0] for d in data]), label=np.array([d[1] for d in data]),
+                            amp=np.stack([d[2] for d in data]).astype(np.float32))
+        return len(data)
+
+    def _terima(self, p: Paket, t: float) -> None:
+        with self._kunci:
+            if self._mentah is not None:
+                self._mentah.append((t, self.label, p.amp))
+            self.paket_total += 1
+            self._terakhir_paket = t
+            if self._mulai_jendela is None:
+                self._mulai_jendela = t
+            self._buf.append(p)
+        self.tik(t)
+
+    def tik(self, t: float | None = None) -> None:
+        """Menutup jendela 1 detik yang sudah penuh (dipanggil tiap baris dan tiap batas waktu baca)."""
+        t = self._clock() if t is None else t
+        with self._kunci:
+            if self._mulai_jendela is None or t - self._mulai_jendela < JENDELA_S:
+                return
+            paket, self._buf, self._mulai_jendela = self._buf, [], t
+        turb = turbulensi(paket)
+        with self._kunci:
+            if turb is not None:
+                self._riwayat_turb.append(turb)
+                del self._riwayat_turb[:-3600]
+            tingkat, z = self.penilai.langkah(turb)
+            rssi = int(np.median([p.rssi for p in paket])) if paket else 0
+            self._ringkas = {"tingkat": tingkat, "skor": round(float(z), 2), "paket": len(paket), "rssi": rssi}
+        self._catat(turb, z, tingkat, len(paket), rssi)
+
+    def _catat(self, turb, z, tingkat, n, rssi) -> None:
+        if self._rekam is None:
+            return
+        try:
+            baru = not self._rekam.exists()
+            with open(self._rekam, "a", encoding="utf-8") as f:
+                if baru:
+                    f.write("waktu,turbulensi,skor,tingkat,paket,rssi,label\n")
+                f.write(f"{time.time():.1f},{'' if turb is None else round(turb, 5)},{round(z, 2)},{tingkat},{n},{rssi},{self.label}\n")
+        except OSError:
+            self._rekam = None                              # penyimpanan gagal: berhenti merekam, sensor tetap jalan
+
+    def status(self) -> dict:
+        """Ringkasan terbaru; 'tanpa_data' bila paket berhenti datang."""
+        with self._kunci:
+            r = dict(self._ringkas)
+            lama = self._clock() - self._terakhir_paket
+        if lama > TANPA_DATA_S:
+            r["tingkat"], r["paket"] = "tanpa_data", 0
+        return r
+
+    def kalibrasi(self, nilai: list[float] | None = None) -> dict | None:
+        """Membuat dasar dari turbulensi yang dikumpulkan sejauh ini (atau dari `nilai`), lalu memakainya."""
+        with self._kunci:
+            dasar = buat_dasar(self._riwayat_turb if nilai is None else nilai)
+            if dasar is not None:
+                self.penilai = Penilai(dasar)
+                self._ringkas = {**self._ringkas, "tingkat": "tenang", "skor": 0.0}
+        return dasar
+
+    def ambil_turbulensi(self) -> list[float]:
+        with self._kunci:
+            return list(self._riwayat_turb)
+
+    def kosongkan_turbulensi(self) -> None:
+        with self._kunci:
+            self._riwayat_turb.clear()
+
+    # ---- pembaca serial ----
+    def mulai(self) -> None:
+        if self._thread is not None:
+            return
+        self._henti.clear()
+        self._thread = threading.Thread(target=self._baca, name=f"sensor-{self.nama}", daemon=True)
+        self._thread.start()
+
+    def tutup(self) -> None:
+        self._henti.set()
+        if self._thread is not None:
+            self._thread.join(timeout=3.0)
+            self._thread = None
+
+    def _baca_udp(self) -> None:
+        try:
+            alamat, port, dari = parse_udp(self.port)
+        except ValueError as exc:
+            self.galat = f"Sumber UDP tidak valid: {exc}"
+            return
+        while not self._henti.is_set():
+            try:
+                sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+                sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+                sock.bind((alamat, port))
+                sock.settimeout(1.0)
+                self.galat = ""
+            except OSError as exc:
+                self.galat = f"UDP {port} tidak bisa dipakai: {_pesan(exc)}"
+                self._henti.wait(3.0)
+                continue
+            try:
+                while not self._henti.is_set():
+                    try:
+                        data, asal = sock.recvfrom(2048)
+                    except socket.timeout:
+                        self.tik()
+                        continue
+                    if dari and asal[0] != dari:
+                        self.paket_asing += 1                        # bukan dari papan yang dimaksud: diabaikan
+                        continue
+                    p = parse_adr018(data, self._clock())
+                    if p is None:
+                        self.paket_lain += 1                         # jenis paket lain firmware (vitals dsb.)
+                        self.tik()
+                        continue
+                    self._terima(p, p.t)
+            except OSError as exc:
+                self.galat = _pesan(exc)
+            finally:
+                sock.close()
+            self._henti.wait(3.0)
+
+    def _baca(self) -> None:
+        if self.port.startswith("udp:"):
+            self._baca_udp()
+            return
+        while not self._henti.is_set():
+            try:
+                s = self._buka(self.port, self.baud)
+                self.galat = ""
+            except Exception as exc:
+                self.galat = _pesan(exc)
+                self._henti.wait(3.0)
+                continue
+            try:
+                while not self._henti.is_set():
+                    baris = s.readline()
+                    self.masuk_baris(baris.decode("utf-8", "ignore").strip() if baris else "")
+            except Exception as exc:                        # kabel dicabut atau port hilang: coba buka lagi
+                self.galat = _pesan(exc)
+            finally:
+                try:
+                    s.close()
+                except Exception:
+                    pass
+            self._henti.wait(3.0)
+
+
+def _pesan(exc: Exception) -> str:
+    if isinstance(exc, ImportError):
+        return "Paket pyserial belum terpasang. Jalankan: pip install pyserial"
+    return f"{exc.__class__.__name__}: {str(exc)[:120]}"
+
+
+def buka_serial(port: str, baud: int):
+    import serial                                           # pyserial; dimuat saat dipakai saja
+    s = serial.Serial()
+    s.port, s.baudrate, s.timeout = port, baud, 1
+    s.dtr = False                                           # DTR/RTS menyala saat port dibuka bisa mereset papan ESP32 atau
+    s.rts = False                                           # memasukkannya ke mode bootloader (teramati pada papan S3 sungguhan)
+    s.open()
+    return s
+
+
+def daftar_port() -> list[str]:
+    """Port serial yang kelihatan di komputer ini (papan ESP32 biasanya /dev/cu.usbmodem*, /dev/cu.usbserial*, /dev/ttyUSB*, COM*)."""
+    try:
+        from serial.tools import list_ports
+        return sorted(p.device for p in list_ports.comports())
+    except Exception:
+        return sorted(glob.glob("/dev/cu.usb*") + glob.glob("/dev/ttyUSB*") + glob.glob("/dev/ttyACM*"))
+
+
+# ---------------------------------------------------------------------------------------------------- uji jalan-lawan-diam
+def auc(positif: list[float], negatif: list[float]) -> float:
+    """Peluang nilai acak 'positif' lebih besar dari nilai acak 'negatif' (0,5 = tidak membedakan)."""
+    if not positif or not negatif:
+        return float("nan")
+    p, n = np.asarray(positif), np.asarray(negatif)
+    return float(((p[:, None] > n[None, :]).sum() + 0.5 * (p[:, None] == n[None, :]).sum()) / (len(p) * len(n)))
+
+
+def p_permutasi(a: list[float], b: list[float], ulang: int = 4000, seed: int = 0) -> float:
+    """Uji permutasi dua sisi atas selisih rata-rata."""
+    a, b = np.asarray(a), np.asarray(b)
+    if len(a) < 3 or len(b) < 3:
+        return float("nan")
+    asli = abs(a.mean() - b.mean())
+    gabung, rng, lebih = np.concatenate([a, b]), np.random.default_rng(seed), 0
+    for _ in range(ulang):
+        rng.shuffle(gabung)
+        lebih += abs(gabung[:len(a)].mean() - gabung[len(a):].mean()) >= asli
+    return float((lebih + 1) / (ulang + 1))
+
+
+def nilai_uji(putaran: list[dict]) -> dict:
+    """putaran: [{"diam": [turbulensi...], "jalan": [turbulensi...]}, ...]. Menghitung pemisahan tiap putaran dan keputusannya.
+    Layak dicoba lebih lanjut HANYA bila di SEMUA putaran gerak lebih tinggi dari diam, AUC >= 0,85, dan p < 0,01."""
+    hasil = []
+    for r in putaran:
+        d, j = r["diam"], r["jalan"]
+        hasil.append({"n_diam": len(d), "n_jalan": len(j), "auc": auc(j, d), "p": p_permutasi(j, d),
+                      "rata_diam": float(np.mean(d)) if d else float("nan"), "rata_jalan": float(np.mean(j)) if j else float("nan")})
+    layak = bool(hasil) and all(h["n_diam"] >= 10 and h["n_jalan"] >= 10 and h["auc"] >= 0.85 and h["p"] < 0.01 and h["rata_jalan"] > h["rata_diam"]
+                                for h in hasil)
+    return {"putaran": hasil, "layak": layak}

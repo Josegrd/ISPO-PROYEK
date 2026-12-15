@@ -188,7 +188,7 @@ def test_viewer_sees_cameras_appear_report_and_disappear(lingkungan):
     c, guru, dev, _, _ = lingkungan
     with c.websocket_connect("/ws/pantau", headers=ORIGIN) as lihat:
         lihat.send_json({"token": guru})
-        assert lihat.receive_json() == {"tipe": "daftar", "kamera": []}
+        assert lihat.receive_json() == {"tipe": "daftar", "kamera": [], "sensor": []}
         with c.websocket_connect("/ws/penghubung") as ws:
             ws.send_json(hello(dev, (0, "Kelas 7A")))
             ws.receive_json()

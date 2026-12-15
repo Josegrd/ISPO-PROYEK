@@ -30,6 +30,7 @@ import numpy as np
 import websockets
 
 MAKS_KAMERA = 8
+MAKS_SENSOR = 4
 MAKS_ID = 63
 JEDA_FRAME_S = 0.1                  # sasaran 10 gambar per detik per kamera
 LEBAR_KIRIM = 640
@@ -60,7 +61,7 @@ def jalur_konfig() -> Path:
 
 
 def _kosong() -> dict:
-    return {"server": "", "token": "", "kamera": []}
+    return {"server": "", "token": "", "kamera": [], "sensor": []}
 
 
 def muat(path: Path | None = None) -> dict:
@@ -73,7 +74,10 @@ def muat(path: Path | None = None) -> dict:
         raise PenghubungError(f"Berkas konfigurasi {path} rusak atau tidak terbaca.") from None
     if not isinstance(data, dict) or not isinstance(data.get("kamera", []), list):
         raise PenghubungError(f"Isi berkas konfigurasi {path} tidak valid.")
-    return {"server": str(data.get("server", "")), "token": str(data.get("token", "")), "kamera": data.get("kamera", [])}
+    sensor = data.get("sensor", [])
+    if not isinstance(sensor, list):
+        raise PenghubungError(f"Isi berkas konfigurasi {path} tidak valid (sensor).")
+    return {"server": str(data.get("server", "")), "token": str(data.get("token", "")), "kamera": data.get("kamera", []), "sensor": sensor}
 
 
 def simpan(data: dict, path: Path | None = None) -> None:
@@ -131,6 +135,34 @@ def hapus_kamera(data: dict, nomor: int) -> bool:
     sebelum = len(data["kamera"])
     data["kamera"] = [k for k in data["kamera"] if k["id"] != nomor]
     return len(data["kamera"]) < sebelum
+
+
+def tambah_sensor(data: dict, nama: str, port: str, baud: int) -> int:
+    """Menambah sensor WiFi (papan ESP32 di port serial) dan mengembalikan nomornya (0-3; paling banyak 4)."""
+    nama = _nama_sah(nama)
+    if not isinstance(port, str) or not port.strip() or any(ord(c) < 32 for c in port):
+        raise PenghubungError("Port serial kosong atau tidak valid.")
+    if port.strip().startswith("udp:"):
+        from .csi import parse_udp
+        try:
+            parse_udp(port.strip())
+        except ValueError as exc:
+            raise PenghubungError(f"Sumber UDP tidak valid ({exc}). Contoh: udp:5005@192.168.100.40") from None
+    if not isinstance(baud, int) or isinstance(baud, bool) or not 9600 <= baud <= 3_000_000:
+        raise PenghubungError("Baud rate harus 9600 sampai 3000000.")
+    daftar = data.setdefault("sensor", [])
+    if len(daftar) >= MAKS_SENSOR:
+        raise PenghubungError(f"Satu penghubung paling banyak {MAKS_SENSOR} sensor.")
+    dipakai = {x["id"] for x in daftar}
+    nomor = next(i for i in range(MAKS_SENSOR) if i not in dipakai)
+    daftar.append({"id": nomor, "nama": nama, "port": port.strip(), "baud": baud})
+    return nomor
+
+
+def hapus_sensor(data: dict, nomor: int) -> bool:
+    sebelum = len(data.get("sensor", []))
+    data["sensor"] = [x for x in data.get("sensor", []) if x["id"] != nomor]
+    return len(data["sensor"]) < sebelum
 
 
 def rentang_channel(teks: str) -> list[int]:
@@ -244,6 +276,16 @@ def periksa_audio(url: str, buka=buka_audio_nyata, detik: float = 4.0, now=time.
     return True, f"Audio OK (suara tertangkap, puncak {puncak * 100:.0f}%)."
 
 
+def buat_sensor_nyata(cfg: dict, rekam=None, mentah: bool = False):
+    """Sensor WiFi dari satu entri konfigurasi; pembaca serialnya langsung berjalan."""
+    from .csi import BAUD_BAWAAN, Sensor
+    sensor = Sensor(cfg["nama"], cfg["port"], int(cfg.get("baud", BAUD_BAWAAN)), cfg.get("dasar"), rekam=rekam)
+    if mentah:
+        sensor.nyalakan_mentah()
+    sensor.mulai()
+    return sensor
+
+
 def kodekan(frame: np.ndarray) -> bytes | None:
     if frame.shape[1] > LEBAR_KIRIM:
         frame = cv2.resize(frame, (LEBAR_KIRIM, round(frame.shape[0] * LEBAR_KIRIM / frame.shape[1])))
@@ -256,20 +298,25 @@ def alamat_ws(server: str) -> str:
     return ("wss://" if server.startswith("https://") else "ws://") + server.split("://", 1)[1] + "/ws/penghubung"
 
 
-async def _sesi(konfig: dict, sumber: dict, henti: asyncio.Event, log, buka_audio=buka_audio_nyata) -> None:
+async def _sesi(konfig: dict, sumber: dict, henti: asyncio.Event, log, buka_audio=buka_audio_nyata, sensors: dict | None = None) -> None:
     async with websockets.connect(alamat_ws(konfig["server"]), max_size=2 ** 20, open_timeout=15,
                                   ping_interval=20, ping_timeout=20) as ws:
-        await ws.send(json.dumps({"token": konfig["token"], "kamera": [
-            {"id": k["id"], "nama": k["nama"], **({"audio": True} if k.get("audio") else {})} for k in konfig["kamera"]]}))
+        sensors = sensors or {}
+        hello = {"token": konfig["token"], "kamera": [
+            {"id": k["id"], "nama": k["nama"], **({"audio": True} if k.get("audio") else {})} for k in konfig["kamera"]]}
+        if sensors:
+            hello["sensor"] = [{"id": i, "nama": sn.nama} for i, sn in sensors.items()]
+        await ws.send(json.dumps(hello))
         jawab = json.loads(await asyncio.wait_for(ws.recv(), 30))
         if not jawab.get("ok") and not jawab.get("ditolak"):
             raise Berhenti(jawab.get("error") or "Server menolak penghubung ini.")
         for t in jawab.get("ditolak", []):
             log(f"Kamera {t.get('id')} ditolak server: {t.get('alasan', '')}")
         diterima = [c for c in jawab.get("diterima", []) if c in sumber]
-        if not diterima:
+        if konfig["kamera"] and not diterima:
             raise ConnectionError("Server belum bisa menerima kamera (penuh?). Mencoba lagi nanti.")
-        log(f"Tersambung. Kamera yang berjalan: {', '.join(str(c) for c in diterima)}")
+        log(f"Tersambung. Kamera yang berjalan: {', '.join(str(c) for c in diterima) or '(tidak ada)'}"
+            + (f". Sensor WiFi: {', '.join(sn.nama for sn in sensors.values())}" if sensors else ""))
         balasan = {c: asyncio.Event() for c in diterima}
         alarm: dict[int, int] = {}
         nama = {k["id"]: k["nama"] for k in konfig["kamera"]}
@@ -338,8 +385,18 @@ async def _sesi(konfig: dict, sumber: dict, henti: asyncio.Event, log, buka_audi
                 if mic is not None:
                     mic.close()
 
+        async def pengirim_sensor() -> None:
+            """Ringkasan sensor WiFi tiap detik (status dan skor saja; data CSI mentah tidak pernah keluar dari komputer ini)."""
+            while True:
+                ringkas = []
+                for sid, sn in sensors.items():
+                    r = sn.status()
+                    ringkas.append({"id": sid, "nama": sn.nama, "tingkat": r["tingkat"], "skor": r["skor"], "paket": r["paket"], "rssi": r["rssi"]})
+                await ws.send(json.dumps({"sensor": ringkas}))
+                await asyncio.sleep(1.0)
+
         tugas = [asyncio.create_task(penerima())] + [asyncio.create_task(pengirim(c)) for c in diterima] \
-            + [asyncio.create_task(pengirim_audio(c)) for c in audio_ok]
+            + [asyncio.create_task(pengirim_audio(c)) for c in audio_ok] + ([asyncio.create_task(pengirim_sensor())] if sensors else [])
         penunggu = asyncio.create_task(henti.wait())
         try:
             selesai, _ = await asyncio.wait([*tugas, penunggu], return_when=asyncio.FIRST_COMPLETED)
@@ -353,19 +410,20 @@ async def _sesi(konfig: dict, sumber: dict, henti: asyncio.Event, log, buka_audi
 
 
 async def jalankan(konfig: dict, buka_sumber=SumberKamera, henti: asyncio.Event | None = None, log=print,
-                   backoff=BACKOFF_S, buka_audio=buka_audio_nyata) -> None:
+                   backoff=BACKOFF_S, buka_audio=buka_audio_nyata, buka_sensor=buat_sensor_nyata) -> None:
     """Menjalankan penghubung sampai `henti` di-set, menyambung ulang sendiri bila jaringan putus."""
     henti = henti or asyncio.Event()
     if not konfig.get("token"):
         raise PenghubungError("Penghubung belum dipasangkan. Jalankan: python -m penghubung pasang --server https://...")
-    if not konfig.get("kamera"):
-        raise PenghubungError("Belum ada kamera. Tambahkan dengan: python -m penghubung tambah ...")
-    sumber = {k["id"]: buka_sumber(k["url"]) for k in konfig["kamera"]}
+    if not konfig.get("kamera") and not konfig.get("sensor"):
+        raise PenghubungError("Belum ada kamera atau sensor. Tambahkan dengan: python -m penghubung tambah ... atau sensor tambah ...")
+    sumber = {k["id"]: buka_sumber(k["url"]) for k in konfig.get("kamera", [])}
+    sensors = {x["id"]: buka_sensor(x) for x in konfig.get("sensor", [])}
     gagal = 0
     try:
         while not henti.is_set():
             try:
-                await _sesi(konfig, sumber, henti, log, buka_audio)
+                await _sesi(konfig, sumber, henti, log, buka_audio, sensors)
                 gagal = 0
             except Berhenti:
                 raise
@@ -387,7 +445,7 @@ async def jalankan(konfig: dict, buka_sumber=SumberKamera, henti: asyncio.Event 
             except asyncio.TimeoutError:
                 pass
     finally:
-        for s in sumber.values():
+        for s in [*sumber.values(), *sensors.values()]:
             try:
                 s.tutup()
             except Exception:

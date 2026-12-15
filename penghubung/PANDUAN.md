@@ -158,3 +158,6 @@ Kamera yang sudah ada diubah dengan `hapus NOMOR` lalu `tambah ... --audio`.
 
 ## Bullying yang tidak terdeteksi
 Bila guru melihat kejadian yang tidak membunyikan alarm, tekan **Simpan kejadian terlewat** di halaman SAHABAT. Cara merekam adegan peraga untuk melatih ulang model: `docs/ADEGAN-PERAGA.md`.
+
+## Sensor WiFi (ESP32 + esp-csi)
+Sensor gerak berbasis sinyal WiFi sebagai tambahan kamera: alur, pemasangan, tampilan, dan uji ada di `penghubung/PANDUAN-ESP-CSI.md`.

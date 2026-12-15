@@ -39,8 +39,8 @@ def folder_konfig(tmp_path, monkeypatch):
 
 # ------------------------------------------------------------------------------------------ konfigurasi
 def test_config_roundtrip_is_private_and_missing_file_is_empty(folder_konfig):
-    assert inti.muat() == {"server": "", "token": "", "kamera": []}
-    data = {"server": "https://ispo.osaosi.id", "token": "t", "kamera": []}
+    assert inti.muat() == {"server": "", "token": "", "kamera": [], "sensor": []}
+    data = {"server": "https://ispo.osaosi.id", "token": "t", "kamera": [], "sensor": []}
     inti.tambah_kamera(data, "Kelas 7A", "rtsp://sahabat:rahasia123@10.0.0.9:554/x")
     inti.simpan(data)
     assert inti.muat() == data

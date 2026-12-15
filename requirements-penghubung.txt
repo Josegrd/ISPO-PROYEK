@@ -4,3 +4,4 @@ opencv-python-headless==5.0.0.93
 numpy==2.5.4
 websockets==17.4
 av==19.0.2                         # hanya dipakai bila kamera diberi --audio (suara CCTV untuk peringatan kata kasar)
+pyserial==3.5                      # hanya dipakai bila ada sensor WiFi ESP32 (sensor tambah ...)

@@ -234,6 +234,10 @@ Mati sampai dua hal terpenuhi: kunci API ada di server, dan admin sekolah menyal
   `docs/PERSETUJUAN-PERAGA.md` (semua pemeran wajib; orang tua/wali untuk anak di bawah 18 tahun).
 - Klip itu masuk jalur latih lewat `python -m latih.dari_riwayat data/klip/<sekolah> keluar/` (titik tubuh saja, tanpa gambar).
 
+## Sensor WiFi (ESP32-S3 + esp-csi)
+Penghubung dapat membawa sensor WiFi (ringkasan gerak per detik, tanpa data CSI mentah). Server meneruskannya ke halaman guru sekolah itu saja
+dan tidak menyimpannya. Panduan, tampilan, dan uji kelayakan: `penghubung/PANDUAN-ESP-CSI.md`. Sensor tidak pernah membunyikan alarm.
+
 ## Yang belum ada (jangan dijanjikan)
 Menonton klip lewat dasbor (klip tersimpan di `/var/lib/sahabat-cloud/klip/<id sekolah>/` tetapi belum ada halaman untuk
 membukanya), notifikasi, penghubung untuk CCTV, dan unggah audio.

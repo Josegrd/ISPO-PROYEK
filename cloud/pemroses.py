@@ -162,6 +162,45 @@ PESAN_TERLEWAT = {"ok": "Tersimpan: ±30 detik terakhir disimpan sebagai kejadia
 BIT_AUDIO = 0x40                      # byte pertama pesan biner: 0x40|id kamera = blok suara PCM; id saja = gambar JPEG
 
 
+TINGKAT_SENSOR = ("belum_kalibrasi", "tenang", "ada_gerak", "tanpa_data")
+MAKS_SENSOR_PENGHUBUNG = 4
+
+
+def _daftar_sensor_sah(nilai) -> dict[int, str] | None:
+    """Sensor WiFi yang didaftarkan penghubung: {id 0-3: nama}. Kosong/absen = {}; bentuk yang salah = None."""
+    if nilai is None:
+        return {}
+    if not isinstance(nilai, list) or len(nilai) > MAKS_SENSOR_PENGHUBUNG:
+        return None
+    hasil: dict[int, str] = {}
+    for item in nilai:
+        if not isinstance(item, dict):
+            return None
+        sid, nama = item.get("id"), item.get("nama")
+        if isinstance(sid, bool) or not isinstance(sid, int) or not 0 <= sid < MAKS_SENSOR_PENGHUBUNG or sid in hasil:
+            return None
+        if not isinstance(nama, str) or not 1 <= len(nama.strip()) <= 40 or any(ord(c) < 32 for c in nama):
+            return None
+        hasil[sid] = nama.strip()
+    return hasil
+
+
+def _ringkas_sensor_sah(item, sah: dict[int, str]) -> tuple[int, dict] | None:
+    """Satu ringkasan per detik dari penghubung; hanya sensor yang didaftarkan dan nilai yang masuk akal yang diterima."""
+    if not isinstance(item, dict):
+        return None
+    sid = item.get("id")
+    if isinstance(sid, bool) or sid not in sah or item.get("tingkat") not in TINGKAT_SENSOR:
+        return None
+    skor, paket, rssi = item.get("skor"), item.get("paket"), item.get("rssi")
+    if any(isinstance(v, bool) or not isinstance(v, (int, float)) for v in (skor, paket, rssi)):
+        return None
+    if not all(v == v and abs(v) != float("inf") for v in (skor, paket, rssi)):
+        return None
+    return sid, {"tingkat": item["tingkat"], "skor": round(max(-99.0, min(99.0, float(skor))), 2),
+                 "paket": int(max(0, min(10000, paket))), "rssi": int(max(-127, min(0, rssi)))}
+
+
 def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callable = engine_nyata,
                   kapasitas: Kapasitas | None = None, hub: Hub | None = None) -> Kapasitas:
     kapasitas = kapasitas or Kapasitas()
@@ -333,8 +372,11 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
             await ws.send_json({"ok": False, "error": "Penghubung tidak dikenal atau sudah dicabut."})
             await ws.close(code=KODE_BELUM_MASUK)
             return
+        sensor_sah = _daftar_sensor_sah(awal.get("sensor") if awal else None)
         daftar = _daftar_kamera_sah(awal.get("kamera"))
-        if daftar is None:
+        if daftar is None and sensor_sah and awal.get("kamera") == []:
+            daftar = []                                    # penghubung hanya untuk sensor WiFi, tanpa kamera
+        if daftar is None or sensor_sah is None:
             await ws.send_json({"ok": False, "error": f"Daftar kamera tidak valid (1-{MAKS_KAMERA_PENGHUBUNG} kamera, id 0-63)."})
             await ws.close(code=KODE_DAFTAR_SALAH)
             return
@@ -348,6 +390,7 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
                 pass
         sesi_per: dict[int, SesiKamera] = {}
         kunci_per: dict[int, str] = {}
+        sensor_tampak: set[int] = set()                    # sensor yang sudah melapor: dibersihkan dari Hub saat sambungan berakhir
         audio_per: dict[int, object] = {}                 # kamera -> AudioKamera (hanya yang diminta penghubung dan diterima server)
         minta_audio = {k["id"] for k in awal["kamera"] if isinstance(k, dict) and k.get("audio") is True}
         mulai_audio = getattr(app.state, "audio_cctv", None)
@@ -405,11 +448,11 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
                     h = mulai_audio(sekolah_id, nama, pada_kata)
                     if h is not None:
                         audio_per[cid] = h
-            await kirim({"ok": bool(diterima), "diterima": diterima, "ditolak": ditolak, "audio": sorted(audio_per)})
-            if not diterima:
+            await kirim({"ok": bool(diterima) or not daftar, "diterima": diterima, "ditolak": ditolak, "audio": sorted(audio_per)})
+            if not diterima and daftar:
                 await ws.close(code=KODE_PENUH)
                 return
-            print(f"[penghubung] tersambung: sekolah {sekolah_id}, kamera {diterima}, aktif {kapasitas.aktif()}", flush=True)
+            print(f"[penghubung] tersambung: sekolah {sekolah_id}, kamera {diterima}, sensor {sorted(sensor_sah)}, aktif {kapasitas.aktif()}", flush=True)
             tugas = [asyncio.create_task(kerja(cid)) for cid in diterima]
             while True:
                 pesan = await asyncio.wait_for(ws.receive(), IDLE_S)
@@ -432,6 +475,13 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
                         isi = json.loads(pesan["text"])
                     except ValueError:
                         continue
+                    if isinstance(isi, dict) and isinstance(isi.get("sensor"), list):
+                        for item in isi["sensor"][:MAKS_SENSOR_PENGHUBUNG]:
+                            sah = _ringkas_sensor_sah(item, sensor_sah)
+                            if sah is not None:
+                                hub.sensor(sekolah_id, f"sensor:{dev_id}:{sah[0]}", sensor_sah[sah[0]], sah[1])
+                                sensor_tampak.add(sah[0])
+                        continue
                     if isinstance(isi, dict) and isi.get("aksi") == "ack" and isi.get("kamera") in sesi_per:
                         await kirim({"kamera": isi["kamera"], "ok": True,
                                      "ack": await run_in_threadpool(sesi_per[isi["kamera"]].ack)})
@@ -445,6 +495,8 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
         finally:
             for t in tugas:                                # dibatalkan saja; selesai sendiri di putaran berikutnya
                 t.cancel()
+            for sid in sensor_tampak:
+                hub.sensor_hilang(sekolah_id, f"sensor:{dev_id}:{sid}")
             for h in audio_per.values():
                 h.tutup()
             for cid, sesi in sesi_per.items():
@@ -478,7 +530,7 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
 
         async def penyiar() -> None:
             terakhir = time.monotonic()
-            await ws.send_json({"tipe": "daftar", "kamera": hub.snapshot(sekolah_id)})
+            await ws.send_json({"tipe": "daftar", "kamera": hub.snapshot(sekolah_id), "sensor": hub.snapshot_sensor(sekolah_id)})
             while True:
                 try:
                     pesan = await asyncio.wait_for(antrean.get(), PERIKSA_SESI_S)

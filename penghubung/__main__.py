@@ -8,6 +8,7 @@
   tambah  ... --audio                            ikutkan suara kamera (peringatan kata kasar); mikrofon kamera harus menyala
   daftar | hapus NOMOR | uji                      lihat, hapus, dan uji sambungan tiap kamera
   uji-audio                                      periksa apakah suara tiap kamera benar-benar masuk
+  sensor porta|tambah|daftar|hapus|live|kalibrasi|uji   sensor WiFi ESP32 (esp-csi): lihat PANDUAN-ESP-CSI.md
   jalan                                           mulai meneruskan gambar ke server (Ctrl+C untuk berhenti)
 
 Sandi kamera ditanyakan secara tersembunyi (atau lewat variabel lingkungan: --sandi-env NAMA); TIDAK PERNAH lewat argumen, supaya tidak
@@ -22,6 +23,7 @@ import os
 import signal
 import sys
 import time
+from pathlib import Path
 
 from sahabat.kamera import Stream
 from sahabat.merek import MEREK, alamat_merek, pasang_login, samarkan
@@ -155,6 +157,132 @@ def perintah_uji_audio(args, tampil=print, periksa=None) -> int:
     return 1 if gagal else 0
 
 
+def _pilih_sensor(data: dict, nomor) -> dict:
+    daftar = data.get("sensor", [])
+    if not daftar:
+        raise PenghubungError("Belum ada sensor. Tambahkan dengan: python -m penghubung sensor tambah --nama ... --port ...")
+    if nomor is None:
+        return daftar[0]
+    for x in daftar:
+        if x["id"] == nomor:
+            return x
+    raise PenghubungError(f"Sensor nomor {nomor} tidak ada.")
+
+
+def _tunggu(detik: int, tampil, tidur, awalan: str, langkah: int = 10) -> None:
+    sisa = int(detik)
+    while sisa > 0:
+        tampil(f"{awalan} {sisa} dtk…") if sisa % langkah == 0 or sisa == int(detik) else None
+        tidur(1)
+        sisa -= 1
+
+
+def _pastikan_data(sensor, tampil, tidur, tunggu_s: int = 6) -> bool:
+    """Sebelum kalibrasi/uji: pastikan paket benar-benar masuk. Bila tidak, jelaskan sebabnya yang paling mungkin dan berhenti
+    (jangan menjalankan fase 2 menit lalu menyimpulkan dari data kosong)."""
+    if not hasattr(sensor, "paket_total"):
+        return True
+    for _ in range(tunggu_s):
+        if sensor.paket_total > 0:
+            return True
+        tidur(1)
+    tampil("TIDAK ADA DATA: tidak ada paket CSI yang masuk dalam %d detik." % tunggu_s)
+    if getattr(sensor, "galat", ""):
+        tampil(f"  Galat sensor: {sensor.galat}")
+    tampil(f"  Paket jenis lain: {getattr(sensor, 'paket_lain', 0)} | dari alamat lain (diabaikan): {getattr(sensor, 'paket_asing', 0)} | baris tak dikenal: {getattr(sensor, 'baris_tak_dikenal', 0)}")
+    tampil("  Periksa: (1) papan menyala dan tersambung ke WiFi (cabut-colok USB atau tekan RESET); (2) alamat target papan (target_ip) sama dengan komputer ini;")
+    tampil("  (3) port UDP tidak dipakai program lain (mis. server RuView); (4) alamat papan di --port benar; (5) untuk serial: baud rate (--baud 115200).")
+    return False
+
+
+def perintah_sensor(args, tampil=print, buat=None, tidur=time.sleep) -> int:
+    from . import csi
+    aksi = args.aksi
+    data = inti.muat()
+    if aksi == "porta":
+        port = csi.daftar_port()
+        tampil("\n".join(port) if port else "Tidak ada port serial terlihat. Colok papan ESP32 lewat port UART (bukan port USB-JTAG bawaan chip) dan coba lagi.")
+        return 0 if port else 1
+    if aksi == "tambah":
+        if not args.nama or not args.port:
+            raise PenghubungError("Isi --nama dan --port (lihat daftar port: python -m penghubung sensor porta).")
+        nomor = inti.tambah_sensor(data, args.nama, args.port, args.baud)
+        inti.simpan(data)
+        tampil(f"Sensor ditambahkan: nomor {nomor}, {args.nama} ({args.port}, {args.baud} baud). Langkah berikutnya: sensor live, lalu sensor kalibrasi.")
+        return 0
+    if aksi == "daftar":
+        for x in data.get("sensor", []):
+            tampil(f"  {x['id']}: {x['nama']}  {x['port']}  {x.get('baud', csi.BAUD_BAWAAN)} baud  " + ("dikalibrasi" if x.get("dasar") else "BELUM dikalibrasi"))
+        if not data.get("sensor"):
+            tampil("  (belum ada sensor)")
+        return 0
+    if aksi == "hapus":
+        if args.nomor is None or not inti.hapus_sensor(data, args.nomor):
+            tampil(f"Sensor nomor {args.nomor} tidak ada.")
+            return 1
+        inti.simpan(data)
+        tampil(f"Sensor nomor {args.nomor} dihapus.")
+        return 0
+
+    cfg = _pilih_sensor(data, args.nomor)
+    buat = buat or inti.buat_sensor_nyata
+    mentah = getattr(args, "mentah", None)
+    sensor = (buat(cfg, args.rekam, bool(mentah)) if mentah else buat(cfg, args.rekam) if aksi == "uji" and args.rekam else buat(cfg))
+    try:
+        if aksi == "live":
+            for _ in range(int(args.detik)):
+                tidur(1)
+                r = sensor.status()
+                tampil(f"{r['tingkat']:<16} skor {r['skor']:>6}  paket/dtk {r['paket']:>3}  rssi {r['rssi']}" + (f"   [{sensor.galat}]" if sensor.galat else ""))
+            return 0
+        if aksi in ("kalibrasi", "uji") and not _pastikan_data(sensor, tampil, tidur):
+            return 1
+        if aksi == "kalibrasi":
+            tampil(f"Kosongkan ruangan atau duduk TANPA bergerak. Merekam dasar selama {int(args.detik)} detik, mulai dalam 5 detik.")
+            tidur(5)
+            sensor.kosongkan_turbulensi()
+            _tunggu(args.detik, tampil, tidur, "Merekam dasar, sisa")
+            dasar = sensor.kalibrasi()
+            if dasar is None:
+                tampil("GAGAL: data terlalu sedikit. " + (sensor.galat or "Cek kabel, port, dan baud rate (coba --baud 115200). Jalankan 'sensor live' untuk melihat paket/dtk."))
+                return 1
+            for x in data["sensor"]:
+                if x["id"] == cfg["id"]:
+                    x["dasar"] = dasar
+            inti.simpan(data)
+            tampil(f"Dasar tersimpan (median {dasar['median']:.4f}, sebaran {dasar['sebaran']:.4f}, {dasar['n']} detik). Uji dengan: sensor uji.")
+            return 0
+        if aksi == "uji":
+            fase = [("diam", 0), ("jalan", 0), ("jalan", 1), ("diam", 1)]
+            putaran = [{"diam": [], "jalan": []}, {"diam": [], "jalan": []}]
+            tampil(f"UJI JALAN-LAWAN-DIAM: 4 fase x {int(args.detik)} detik, dua putaran bergantian. Tidak perlu kalibrasi.")
+            for n, (jenis, r) in enumerate(fase, 1):
+                tampil(f"\nFASE {n}/4: " + ("DIAM. Keluar dari ruangan atau duduk tanpa bergerak." if jenis == "diam" else "JALAN. Berjalan pelan mondar-mandir di ruangan, tanpa berhenti."))
+                tampil("Mulai dalam 5 detik…")
+                tidur(5)
+                sensor.label = jenis
+                sensor.kosongkan_turbulensi()
+                _tunggu(args.detik, tampil, tidur, "…sisa")
+                putaran[r][jenis] = sensor.ambil_turbulensi()
+            kosong = [f"{j} (putaran {n})" for n, r in enumerate(putaran, 1) for j in ("diam", "jalan") if not r[j]]
+            if kosong:
+                tampil("\nGAGAL: tidak ada data pada fase " + ", ".join(kosong) + ". Hasil tidak dihitung; periksa aliran data lalu ulangi.")
+                return 1
+            hasil = csi.nilai_uji(putaran)
+            if mentah:
+                n = sensor.simpan_mentah(Path(mentah))
+                tampil(f"\nAmplitudo mentah berlabel disimpan: {mentah} ({n} paket; hanya angka amplitudo, waktu, dan label).")
+            tampil("\nHASIL")
+            for n, h in enumerate(hasil["putaran"], 1):
+                tampil(f"  Putaran {n}: diam {h['rata_diam']:.4f} (n={h['n_diam']})  jalan {h['rata_jalan']:.4f} (n={h['n_jalan']})  AUC {h['auc']:.2f}  p {h['p']:.4f}")
+            tampil("KESIMPULAN: " + ("layak dicoba lebih lanjut (gerak terpisah dari diam di kedua putaran)." if hasil["layak"]
+                                     else "BELUM layak: gerak tidak terpisah jelas dari diam, atau arahnya tidak konsisten. Ubah posisi papan atau sumber sinyal, lalu ulangi; jangan dipakai sebagai alarm."))
+            return 0 if hasil["layak"] else 2
+    finally:
+        sensor.tutup()
+    return 1
+
+
 def perintah_jalan(args, tampil=print) -> int:
     konfig = inti.muat()
 
@@ -190,13 +318,19 @@ def buat_parser() -> argparse.ArgumentParser:
     a.add_argument("--sandi-env", help="nama variabel lingkungan yang berisi sandi (bawaan: ditanyakan tersembunyi)")
     a.add_argument("--lewati-uji", action="store_true")
     a.add_argument("--audio", action="store_true", help="ikutkan suara kamera untuk peringatan kata kasar (butuh mikrofon kamera menyala)")
+    a = sub.add_parser("sensor")
+    a.add_argument("aksi", choices=["porta", "tambah", "daftar", "hapus", "live", "kalibrasi", "uji"])
+    a.add_argument("nomor", nargs="?", type=int)
+    a.add_argument("--nama"); a.add_argument("--port"); a.add_argument("--baud", type=int, default=921600)
+    a.add_argument("--detik", type=int, default=30); a.add_argument("--rekam", help="berkas CSV ringkasan per detik (tanpa data CSI mentah)")
+    a.add_argument("--mentah", help="berkas .npz amplitudo mentah berlabel diam/jalan (untuk membandingkan cara menghitung)")
     sub.add_parser("daftar"); sub.add_parser("uji"); sub.add_parser("uji-audio"); sub.add_parser("jalan")
     a = sub.add_parser("hapus"); a.add_argument("nomor", type=int)
     return p
 
 
 PERINTAH = {"pasang": perintah_pasang, "cari": perintah_cari, "tambah": perintah_tambah, "daftar": perintah_daftar,
-            "hapus": perintah_hapus, "uji": perintah_uji, "uji-audio": perintah_uji_audio, "jalan": perintah_jalan}
+            "hapus": perintah_hapus, "uji": perintah_uji, "uji-audio": perintah_uji_audio, "sensor": perintah_sensor, "jalan": perintah_jalan}
 
 
 def main(argv=None) -> int:

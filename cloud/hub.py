@@ -26,6 +26,7 @@ class Hub:
         self._penonton: dict[int, set[asyncio.Queue]] = {}
         self._terakhir: dict[tuple[int, str], tuple[float, str, int]] = {}   # (sekolah, kunci) -> (waktu, bar, alarm_seq)
         self._ack: dict[tuple[int, str], Callable[[], Awaitable[bool]]] = {}  # (sekolah, kunci) -> menutup alarm kamera itu
+        self._sensor: dict[int, dict[str, dict]] = {}          # sekolah_id -> kunci -> {nama, tingkat, skor, paket, rssi}
         self._terlewat: dict[tuple[int, str], Callable[[], Awaitable[tuple[str, str]]]] = {}   # (sekolah, kunci) -> simpan kejadian terlewat
 
     # ---- penonton ----
@@ -78,6 +79,22 @@ class Hub:
     def daftar_ack(self, sekolah_id: int, kunci: str, fn: Callable[[], Awaitable[bool]]) -> None:
         """Pemilik kamera mendaftarkan cara menutup alarmnya, supaya halaman guru mana pun bisa menekan "Sudah diperiksa"."""
         self._ack[(sekolah_id, kunci)] = fn
+
+    def sensor(self, sekolah_id: int, kunci: str, nama: str, data: dict) -> None:
+        """Ringkasan sensor WiFi dari penghubung (sudah divalidasi pemanggil). Diteruskan ke halaman guru sekolah itu saja."""
+        info = {"nama": nama, **data}
+        self._sensor.setdefault(sekolah_id, {})[kunci] = info
+        self._kirim(sekolah_id, {"tipe": "sensor", "kunci": kunci, **info})
+
+    def sensor_hilang(self, sekolah_id: int, kunci: str) -> None:
+        if self._sensor.get(sekolah_id, {}).pop(kunci, None) is None:
+            return
+        if not self._sensor[sekolah_id]:
+            del self._sensor[sekolah_id]
+        self._kirim(sekolah_id, {"tipe": "sensor_hilang", "kunci": kunci})
+
+    def snapshot_sensor(self, sekolah_id: int) -> list[dict]:
+        return [{"kunci": k, **v} for k, v in self._sensor.get(sekolah_id, {}).items()]
 
     def daftar_terlewat(self, sekolah_id: int, kunci: str, fn: Callable[[], Awaitable[tuple[str, str]]]) -> None:
         self._terlewat[(sekolah_id, kunci)] = fn
