@@ -231,3 +231,8 @@ dialog::backdrop { background: #000b; }
 .kc-uji img { display: block; max-width: 100%; border-radius: 8px; margin: 8px 0; }
 #kc-uji-pesan[data-ok="0"] { color: #ff6b61; }
 #kc-uji-pesan[data-ok="1"] { color: var(--muted); }
+
+/* ---- CCTV dipilih sebagai tampilan utama ---- */
+#grid-kembali { position: fixed; z-index: 7; left: var(--pinggir); bottom: calc(var(--bar-h) + 14px); font-size: var(--f-kecil); padding: 8px 18px; border-radius: 999px; background: rgba(20, 20, 22, 0.88); }
+#strip .cip { cursor: pointer; border: 0; color: inherit; font: inherit; }
+.kartu-cctv button { margin-top: 8px; }

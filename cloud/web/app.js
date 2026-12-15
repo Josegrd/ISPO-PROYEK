@@ -151,7 +151,10 @@
     $("info").textContent = galatServer || (st && st.slow_text) || "";
     // CCTV: grid saat kamera browser mati, deretan chip kecil saat hidup
     const hidup = $("utama").dataset.kamera === "hidup";
-    $("grid").hidden = hidup || !cctv.length;
+    if (fokusCctv && !sumber.has(fokusCctv)) fokusCctv = "";           // kamera yang dipilih terputus: kembali ke tampilan biasa
+    $("grid").hidden = hidup ? !fokusCctv : !cctv.length;
+    $("grid-kembali").hidden = !fokusCctv;
+    $("grid-kembali").textContent = hidup ? "Kembali ke webcam" : "Semua kamera";
     $("strip").hidden = !hidup || !cctv.length;
     renderGrid(cctv); renderStrip(cctv); renderDaftarCctv(cctv); renderTerlewat(); renderSensor();
     $("btn-zona").hidden = !admin || !sumber.size;
@@ -203,6 +206,24 @@
 
   // Kartu grid bertahan antar pembaruan status (hanya teksnya diganti), supaya gambar tidak berkedip. Gambar = satu cuplikan terakhir dari
   // kamera, diambil sekitar sekali per detik selama grid terlihat (bukan siaran video; cukup untuk memastikan kamera mana yang mengirim).
+  let fokusCctv = "";                                   // kunci CCTV yang dipilih guru sebagai tampilan utama ("" = webcam, atau grid bila webcam mati)
+  function setFokus(kunci) {
+    fokusCctv = kunci;
+    if (!kunci) for (const k of kartuGrid.values()) k.el.classList.remove("besar");
+    perbaruiTampilan();
+  }
+
+  // Baris (chip dan daftar di dialog) dibuat ulang hanya bila daftar kamera berubah; selebihnya hanya teksnya diperbarui. Status datang
+  // beberapa kali per detik: kalau tombolnya diganti terus, klik guru bisa hilang di tengah jalan.
+  function sinkronBaris(box, cctv, buat, ubah) {
+    const tanda = cctv.map(([k, s]) => k + "|" + s.nama).join(";");
+    if (box.dataset.tanda !== tanda) {
+      box.textContent = ""; box.dataset.tanda = tanda;
+      box._ref = cctv.map(([k, s]) => { const e = buat(k, s); box.append(e); return e; });
+    }
+    cctv.forEach(([, s], i) => ubah(box._ref[i], s));
+  }
+
   const kartuGrid = new Map();                           // kunci -> {el, h3, teks, rinci, img, url, ambil}
   const JEDA_GAMBAR_MS = 1000;
 
@@ -219,6 +240,8 @@
         el.addEventListener("click", () => el.classList.toggle("besar"));
         kartuGrid.set(kunci, k); g.append(el);
       }
+      k.el.hidden = !!fokusCctv && fokusCctv !== kunci;                 // dipilih satu kamera: hanya itu yang tampil, besar
+      if (fokusCctv === kunci) k.el.classList.add("besar");
       k.el.dataset.bar = s.status ? s.status.bar : "kamera_terputus";
       k.h3.textContent = s.nama;
       k.teks.textContent = s.status ? s.status.text : "MENUNGGU GAMBAR";
@@ -247,22 +270,22 @@
   setInterval(segarkanGambar, JEDA_GAMBAR_MS);
 
   function renderStrip(cctv) {
-    const el = $("strip"); el.textContent = "";
-    for (const [, s] of cctv) {
-      const c = node("span", `${s.nama}: ${s.status ? s.status.text : "…"}`, "cip");
-      c.dataset.bar = s.status ? s.status.bar : "kamera_terputus";
-      el.append(c);
-    }
+    sinkronBaris($("strip"), cctv, (kunci) => {
+      const c = node("button", undefined, "cip"); c.type = "button"; c.title = "Tampilkan kamera ini di layar utama";
+      c.addEventListener("click", () => setFokus(fokusCctv === kunci ? "" : kunci));
+      return c;
+    }, (c, s) => { c.textContent = `${s.nama}: ${s.status ? s.status.text : "…"}`; c.dataset.bar = s.status ? s.status.bar : "kamera_terputus"; });
   }
 
   function renderDaftarCctv(cctv) {
-    const box = $("daftar-cctv"); box.textContent = "";
     $("cctv-kosong").hidden = cctv.length > 0;
-    for (const [, s] of cctv) {
-      const kartu = node("div", undefined, "kartu-cctv"); kartu.dataset.bar = s.status ? s.status.bar : "kamera_terputus";
-      kartu.append(node("h3", s.nama), node("div", s.status ? s.status.text : "MENUNGGU GAMBAR", "teks"));
-      box.append(kartu);
-    }
+    sinkronBaris($("daftar-cctv"), cctv, (kunci, s) => {
+      const kartu = node("div", undefined, "kartu-cctv");
+      const b = node("button", "Tampilkan di layar utama"); b.type = "button";
+      b.addEventListener("click", () => { $("dlg-kamera").close(); setFokus(kunci); });
+      kartu.append(node("h3", s.nama), node("div", undefined, "teks"), b);
+      return kartu;
+    }, (kartu, s) => { kartu.dataset.bar = s.status ? s.status.bar : "kamera_terputus"; kartu.querySelector(".teks").textContent = s.status ? s.status.text : "MENUNGGU GAMBAR"; });
   }
 
   // ------------------------------------------------------------------ pantau: status semua kamera sekolah
@@ -695,6 +718,7 @@
   $("btn-kamera").addEventListener("click", bukaKamera);
   $("btn-henti").addEventListener("click", hentikan);
   $("btn-atur").addEventListener("click", bukaAtur);
+  $("grid-kembali").addEventListener("click", () => setFokus(""));
   $("btn-zona").addEventListener("click", () => {
     document.dispatchEvent(new CustomEvent("sahabat-zona-dibuka", { detail: { token, kamera: [...sumber.entries()].map(([kunci, s]) => ({ kunci, nama: s.nama })) } }));
     buka("dlg-zona");
