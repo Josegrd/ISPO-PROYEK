@@ -90,6 +90,8 @@ class SesiKamera:
         self._terlewat_t = -1e9
         self._otomatis_cache: tuple[float, bool] = (-1e9, False)
         self.jpeg_terakhir: bytes | None = None
+        self.simpan_kerangka = False                      # CCTV: kerangka disimpan untuk digambar di kartu (tidak ikut disiarkan tiap status)
+        self.bingkai_terakhir: tuple[bytes, list, list] | None = None      # (gambar, ukuran, orang) dari frame yang SAMA
 
     def proses(self, jpeg: bytes, kerangka: bool = False) -> dict:
         """kerangka=True menyertakan titik tubuh tiap orang (untuk digambar di layar browser); penghubung CCTV tidak memerlukannya."""
@@ -109,12 +111,16 @@ class SesiKamera:
         self._status = {"ok": True, "bar": snap.bar, "text": snap.text, "fps": round(float(snap.fps), 1),
                         "people": int(snap.people), "slow": bool(snap.slow), "alarm_seq": int(snap.alarm_seq),
                         "slow_text": snap.slow_text}
-        if kerangka:
-            self._status["ukuran"] = [int(frame.shape[1]), int(frame.shape[0])]
-            self._status["orang"] = [{"id": int(ov.track_id), "warna": ov.color, "label": ov.label,
-                                      "kp": np.round(np.asarray(ov.kp, dtype=float), 1).tolist(),
-                                      "conf": np.round(np.asarray(ov.conf, dtype=float), 2).tolist()}
-                                     for ov in snap.overlays]
+        if kerangka or self.simpan_kerangka:
+            ukuran = [int(frame.shape[1]), int(frame.shape[0])]
+            orang = [{"id": int(ov.track_id), "warna": ov.color, "label": ov.label,
+                      "kp": np.round(np.asarray(ov.kp, dtype=float), 1).tolist(),
+                      "conf": np.round(np.asarray(ov.conf, dtype=float), 2).tolist()}
+                     for ov in snap.overlays]
+            if kerangka:
+                self._status["ukuran"], self._status["orang"] = ukuran, orang
+            if self.simpan_kerangka:
+                self.bingkai_terakhir = (bytes(jpeg), ukuran, orang)
         self._indeks_kejadian()
         self._alarm_otomatis(t)
         return dict(self._status)

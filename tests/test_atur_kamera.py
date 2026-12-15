@@ -116,3 +116,20 @@ def test_gambar_acuan_baru_ada_setelah_gambar_masuk(lingkungan):
         assert c.get("/api/kamera/gambar", params={"kunci": kunci}).status_code == 401
     finally:
         ws.__exit__(None, None, None)
+
+
+def test_bingkai_cctv_membawa_gambar_dan_kerangka_dari_frame_yang_sama_tanpa_membanjiri_status(lingkungan):
+    import base64
+    c, h, dev, kunci, *_ = lingkungan
+    assert c.get("/api/kamera/bingkai", params={"kunci": kunci}).status_code == 401
+    ws, s = nyalakan(c, dev)
+    try:
+        assert c.get("/api/kamera/bingkai", params={"kunci": kunci}, headers=h).status_code == 404
+        s.send_bytes(frame(0))
+        status = s.receive_json()
+        assert "orang" not in status and "ukuran" not in status                  # status per frame tetap ringan
+        r = c.get("/api/kamera/bingkai", params={"kunci": kunci}, headers=h).json()
+        assert r["ok"] and r["ukuran"] == [160, 90] and r["orang"] == [] and r["tulang"]
+        assert base64.b64decode(r["jpeg"])[:2] == b"\xff\xd8"
+    finally:
+        ws.__exit__(None, None, None)

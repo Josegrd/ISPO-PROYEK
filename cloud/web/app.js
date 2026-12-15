@@ -233,10 +233,10 @@
       ada.add(kunci);
       let k = kartuGrid.get(kunci);
       if (!k) {
-        const el = node("div", undefined, "kartu-cctv"), img = node("img", undefined, "cuplikan");
-        img.alt = "Cuplikan kamera"; img.hidden = true;
-        k = { el, h3: node("h3"), teks: node("div", undefined, "teks"), rinci: node("div", undefined, "rinci"), img, url: null, ambil: false };
-        el.append(img, k.h3, k.teks, k.rinci);
+        const el = node("div", undefined, "kartu-cctv"), kanvas = node("canvas", undefined, "cuplikan");
+        kanvas.hidden = true; kanvas.setAttribute("aria-label", "Cuplikan kamera dengan kerangka");
+        k = { el, h3: node("h3"), teks: node("div", undefined, "teks"), rinci: node("div", undefined, "rinci"), kanvas, ambil: false };
+        el.append(kanvas, k.h3, k.teks, k.rinci);
         el.addEventListener("click", () => el.classList.toggle("besar"));
         kartuGrid.set(kunci, k); g.append(el);
       }
@@ -247,7 +247,7 @@
       k.teks.textContent = s.status ? s.status.text : "MENUNGGU GAMBAR";
       k.rinci.textContent = s.status ? `${s.status.people} orang · ${s.status.fps} penilaian per detik` : "";
     }
-    for (const [kunci, k] of kartuGrid) if (!ada.has(kunci)) { if (k.url) URL.revokeObjectURL(k.url); k.el.remove(); kartuGrid.delete(kunci); }
+    for (const [kunci, k] of kartuGrid) if (!ada.has(kunci)) { k.el.remove(); kartuGrid.delete(kunci); }
   }
 
   async function segarkanGambar() {
@@ -256,12 +256,16 @@
       if (k.ambil) continue;
       k.ambil = true;
       try {
-        const r = await fetch("/api/kamera/gambar?kunci=" + encodeURIComponent(kunci), { headers: { Authorization: "Bearer " + token }, cache: "no-store" });
+        const r = await fetch("/api/kamera/bingkai?kunci=" + encodeURIComponent(kunci), { headers: { Authorization: "Bearer " + token }, cache: "no-store" });
         if (r.status === 200) {
-          const url = URL.createObjectURL(await r.blob());
-          k.img.src = url; k.img.hidden = false;
-          if (k.url) URL.revokeObjectURL(k.url);
-          k.url = url;
+          const d = await r.json(), gambar = new Image();
+          gambar.src = "data:image/jpeg;base64," + d.jpeg;
+          await gambar.decode();
+          const c = k.kanvas, cx = c.getContext("2d");
+          c.width = gambar.naturalWidth; c.height = gambar.naturalHeight;
+          cx.drawImage(gambar, 0, 0);
+          lukisOrang(cx, d, c.width, c.height, d.tulang);                 // kerangka dari frame yang sama dengan gambarnya
+          c.hidden = false;
         }
       } catch (e) { /* jaringan putus sesaat: coba lagi di putaran berikutnya */ }
       k.ambil = false;
@@ -439,6 +443,12 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, lebar, tinggi);
     const d = kerangkaTerakhir;
     if (!d || !d.orang || !d.ukuran || !v.videoWidth) return;
+    lukisOrang(ctx, d, lebar, tinggi, tulang);
+  }
+
+  // Kerangka tiap orang (garis, titik, label) pada area lebar x tinggi; gambar sumber berukuran d.ukuran ditaruh di tengah (object-fit: contain).
+  // Dipakai webcam (di atas video) dan kartu CCTV (di atas cuplikan).
+  function lukisOrang(ctx, d, lebar, tinggi, tulang) {
     const [uw, uh] = d.ukuran, skala = Math.min(lebar / uw, tinggi / uh);
     const ox = (lebar - uw * skala) / 2, oy = (tinggi - uh * skala) / 2;
     for (const o of d.orang) {

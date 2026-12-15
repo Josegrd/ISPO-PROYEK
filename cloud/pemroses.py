@@ -15,6 +15,7 @@ berikutnya setelah balasan, jadi tidak membanjiri server).
 from __future__ import annotations
 
 import asyncio
+import base64
 import json
 import secrets
 import threading
@@ -464,6 +465,7 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
                 except BaseException:                      # dibatalkan saat mesin dibangun: tempat yang diambil harus kembali
                     kapasitas.lepas(sekolah_id)
                     raise
+                sesi_per[cid].simpan_kerangka = True               # kerangka frame terakhir disimpan untuk kartu CCTV di halaman
                 kunci_per[cid] = f"cctv:{dev_id}:{cid}"
                 antre[cid] = asyncio.Queue(maxsize=1)
                 hub.kamera_muncul(sekolah_id, kunci_per[cid], nama, "cctv")
@@ -678,6 +680,19 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
         if not jpeg:
             return JSONResponse({"ok": False, "error": "Belum ada gambar dari kamera ini."}, status_code=404)
         return Response(jpeg, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
+
+    @app.get("/api/kamera/bingkai")
+    async def kamera_bingkai(request: Request, kunci: str = ""):
+        """Gambar terakhir dan kerangka dari frame yang SAMA (untuk kartu CCTV): {jpeg (base64), ukuran, orang, tulang}. Bukan siaran video."""
+        h = kamera_dari(request, kunci, False)
+        if isinstance(h, JSONResponse):
+            return h
+        bingkai = h[2].bingkai_terakhir
+        if bingkai is None:
+            return JSONResponse({"ok": False, "error": "Belum ada gambar dari kamera ini."}, status_code=404)
+        jpeg, ukuran, orang = bingkai
+        return JSONResponse({"ok": True, "jpeg": base64.b64encode(jpeg).decode("ascii"), "ukuran": ukuran, "orang": orang,
+                             "tulang": [list(e) for e in SKELETON_EDGES]}, headers={"Cache-Control": "no-store"})
 
     # ---------------------------------------------------------------- halaman guru (pantau)
     @app.websocket("/ws/pantau")
