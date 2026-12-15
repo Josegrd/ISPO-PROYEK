@@ -241,3 +241,5 @@ dialog::backdrop { background: #000b; }
 #sensor-strip .cip { cursor: pointer; border: 0; color: inherit; font: inherit; }
 #sensor-dialog canvas { display: block; width: 100%; height: auto; border-radius: 8px; margin: 8px 0; }
 #sensor-status { font-size: 20px; font-weight: 700; margin: 6px 0 2px; }
+a.tombol-ruview { display: inline-block; margin: 8px 0; padding: 12px 18px; border-radius: 10px; background: #1b6b7a; color: #fff; text-decoration: none; font-weight: 700; min-height: 44px; }
+#sensor-strip a.tombol-ruview-chip { text-decoration: none; color: inherit; cursor: pointer; }

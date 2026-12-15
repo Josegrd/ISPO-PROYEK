@@ -75,6 +75,7 @@
     const r = await api("/api/sekolah");
     if (r.status !== 200) { chip.hidden = true; return; }
     const d = r.data; let teks, status;
+    window.SahabatRuViewUrl = d.ruview_url || "";                // tombol dasbor RuView (admin dan relay menyala); kosong = tersembunyi
     if (!d.ai_tersedia) { teks = "AI: belum dipasang di server"; status = "mati"; }
     else if (!d.unggah_klip) { teks = "AI: mati (nyalakan Simpan klip)"; status = "mati"; }
     else if (!d.ai_aktif) { teks = "AI: dimatikan admin"; status = "mati"; }

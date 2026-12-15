@@ -56,6 +56,8 @@ def bangun(env=None):
     from .ai_cloud import AiCloud                           # kunci AI hanya dari env; tanpa kunci, AI mati
     app = create_app(toko, kode_daftar=kode, percaya_proxy=env.get("SAHABAT_CLOUD_PROXY") == "1", pemberi=Pemberi.dari_env(toko, env),
                      ai_cloud=AiCloud.dari_env(toko, env))
+    from .ruview import RelayRuView                           # relay paket papan ESP32 ke server RuView; mati bila env tidak diisi
+    app.state.ruview = RelayRuView.dari_env(env)
     if env.get("SAHABAT_CLOUD_PEMROSES") == "1":           # kamera lewat browser: butuh paket penuh (requirements.lock)
         from .pemroses import Kapasitas, pasang_kamera
         pasang_kamera(app, toko, db.parent, kapasitas=Kapasitas(int(env.get("SAHABAT_CLOUD_MAKS_KAMERA", "3")),

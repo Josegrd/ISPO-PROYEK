@@ -1,6 +1,6 @@
 # Perintah sehari-hari layanan cloud SAHABAT. Jalankan `make` untuk melihat daftarnya.
 .DEFAULT_GOAL := bantuan
-.PHONY: bantuan uji build up up-caddy up-proxy down log undangan cadang uji-beban bersih
+.PHONY: bantuan uji build up up-caddy up-proxy up-ruview ruview-lokal down log undangan cadang uji-beban bersih
 
 PYTHON ?= $(if $(wildcard .venv/bin/python),.venv/bin/python,python3)
 COMPOSE ?= docker compose
@@ -21,6 +21,13 @@ build: ## bangun gambar (SAHABAT_TARGET=ringan atau penuh, bawaan penuh)
 
 up: undangan ## jalankan layanan di 127.0.0.1:8800 (tanpa proxy)
 	$(COMPOSE) up -d --build cloud
+
+up-ruview: ## dasbor RuView di server (setelah up-caddy; butuh SAHABAT_RUVIEW_TOKEN dan baris SAHABAT_RUVIEW_* di .env; lihat cloud/DEPLOY.md)
+	$(COMPOSE) --profile ruview up -d ruview cloud
+	@docker network connect sahabat-network $(CADDY) 2>/dev/null || true
+
+ruview-lokal: ## dasbor RuView di komputer ini (butuh Docker/OrbStack): http://localhost:3000/ui/index.html
+	docker compose -f docker-compose.ruview-lokal.yml up -d
 
 up-caddy: undangan ## jalankan layanan, lalu sambungkan Caddy yang SUDAH ada ke jaringannya (CADDY=nama kontainer)
 	$(COMPOSE) up -d --build cloud

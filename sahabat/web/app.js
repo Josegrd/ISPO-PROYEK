@@ -305,6 +305,9 @@
     lastNoticeSeq = w.notice_seq;
   }
 
+  // Dasbor RuView lokal (server RuView di Docker pada komputer yang sama): docs/SETUP-ESP32.md.
+  window.SahabatRuViewUrl = location.protocol + "//" + location.hostname + ":3000/ui/index.html";
+
   // Sensor WiFi (ESP32 + esp-csi): satu chip per sensor. Menunjukkan GERAK di sekitar jalur sinyal, bukan orang diam dan bukan jatuh; tambahan
   // bagi kamera, tidak pernah membunyikan alarm. Teks dan warna sama dengan versi cloud.
   // Chip dan grafik dikerjakan sensor.js (dipakai bersama versi cloud): klik chip untuk grafik skor beberapa menit terakhir.

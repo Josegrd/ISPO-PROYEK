@@ -248,3 +248,55 @@ membukanya), notifikasi, penghubung untuk CCTV, dan unggah audio.
 ## Tanpa domain: Cloudflare Tunnel
 Pasang `cloudflared` dan arahkan tunnel ke `http://127.0.0.1:8800`. Port tetap tertutup, dan HTTPS ditangani Cloudflare.
 Kebijakan privasi Cloudflare ikut berlaku untuk lalu lintasnya, jadi pertimbangkan itu sebelum anak sekolah dilayani.
+
+## Dasbor RuView di server (opsional, tombol "Dasbor RuView" untuk admin)
+
+Menampilkan dasbor server RuView resmi (peta sinyal, klasifikasi, dan lain-lain) dari data papan ESP32. Alurnya tanpa membuka port UDP ke internet:
+papan -> penghubung -> sambungan WebSocket yang sudah terautentikasi -> server cloud -> UDP di jaringan Docker -> kontainer `sahabat-ruview` -> Caddy (kata sandi) -> browser.
+Diuji ujung ke ujung dengan papan ESP32-S3 asli (versi lokal dengan Caddy tiruan di loopback); **belum diuji di VPS ini**, jadi lakukan langkah di bawah berurutan dan periksa tiap langkah.
+
+Batas yang perlu diketahui: dasbor RuView **tidak memisahkan sekolah** (semua node tampil di satu dasbor), jadi relay hanya menyala untuk sekolah yang Anda sebut. Isinya
+(pose, napas, jumlah orang) adalah klaim RuView yang belum divalidasi di proyek ini: tampilan tambahan, bukan dasar keputusan, dan tidak membunyikan alarm.
+Kontainer dibatasi 1 CPU dan 1 GB bawaan (`SAHABAT_RUVIEW_CPUS`, `SAHABAT_RUVIEW_MEM`); VPS yang sama menjalankan YOLO, jadi pantau bebannya.
+
+1. **DNS:** buat record A `ruview.ispo.osaosi.id` ke IP VPS (sama dengan `ispo.osaosi.id`).
+2. **`.env`** di samping `docker-compose.yml` (izin 600, tidak masuk git). Token acak: `openssl rand -hex 32`; id sekolah: lihat baris di tabel `sekolah` atau tanya saya:
+   ```
+   SAHABAT_RUVIEW_TOKEN=<token acak 64 hex>
+   SAHABAT_RUVIEW_HOST=ruview.ispo.osaosi.id
+   SAHABAT_RUVIEW_UDP=ruview:5005
+   SAHABAT_RUVIEW_SEKOLAH=1
+   SAHABAT_RUVIEW_URL=https://ruview.ispo.osaosi.id/ui/index.html
+   ```
+3. **Jalankan:** `make up-ruview` (membangun ulang `cloud` dengan variabel baru dan menyalakan `sahabat-ruview`; Caddy sudah tersambung ke `sahabat-network` oleh `make up-caddy`).
+4. **Kata sandi dasbor** (kata sandi ini terpisah dari akun SAHABAT):
+   ```
+   docker exec caddy caddy hash-password          # ketik kata sandi, salin hasilnya ($2a$...)
+   ```
+5. **Caddyfile** (`/root/Caddyfile`; cadangkan dulu dan ikuti cara `cat >>` di langkah 3 bagian Caddy di atas). Ganti `HASH` dan `TOKEN` (sama dengan `SAHABAT_RUVIEW_TOKEN`; berkas ini hanya
+   bisa dibaca root, dan token tidak pernah dikirim ke browser karena Caddy yang menyuntikkannya):
+   ```
+   ruview.ispo.osaosi.id {
+       basic_auth {
+           admin HASH
+       }
+       @ws path /ws/*
+       handle @ws {
+           reverse_proxy sahabat-ruview:3001 {
+               header_up Authorization "Bearer TOKEN"
+           }
+       }
+       handle {
+           reverse_proxy sahabat-ruview:3000 {
+               header_up Authorization "Bearer TOKEN"
+           }
+       }
+   }
+   ```
+   `docker exec caddy caddy validate --config /etc/caddy/Caddyfile` lalu `docker exec caddy caddy reload --config /etc/caddy/Caddyfile`.
+6. **Periksa:**
+   - `curl -s -o /dev/null -w "%{http_code}\n" https://ruview.ispo.osaosi.id/ui/index.html` harus **401** (minta kata sandi); dengan `-u admin:KATA_SANDI` harus 200.
+   - Jalankan penghubung dengan sensor (`python -m penghubung jalan`): log harus memuat "Server RuView di cloud aktif untuk sekolah ini".
+   - `docker logs sahabat-ruview | tail` tidak boleh penuh galat; buka dasbor, tab **Sensing** harus menampilkan "LIVE — ESP32 HARDWARE".
+   - Di halaman SAHABAT (admin), chip sensor punya tautan "Dasbor RuView ↗".
+7. **Mematikan:** hapus `SAHABAT_RUVIEW_UDP` dari `.env` lalu `make up-caddy` (relay dan tombol mati), dan `docker compose --profile ruview stop ruview`.

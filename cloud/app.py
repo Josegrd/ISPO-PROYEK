@@ -55,6 +55,7 @@ def create_app(toko: Toko, kode_daftar: str | None = None, percaya_proxy: bool =
     app = FastAPI(title="SAHABAT Cloud", docs_url=None, redoc_url=None, openapi_url=None)
     batas = pembatas or Pembatas()
     app.state.ai_cloud = ai_cloud                             # cloud.ai_cloud.AiCloud atau None (kunci AI belum dipasang)
+    app.state.ruview = None                                   # cloud.ruview.RelayRuView atau None (diisi __main__)
     app.state.pemberi = pemberi                               # cloud.notifikasi.Pemberi atau None (WhatsApp belum dipasang)
 
     def alamat(request: Request) -> str:
@@ -222,7 +223,10 @@ def create_app(toko: Toko, kode_daftar: str | None = None, percaya_proxy: bool =
             return _err("Belum masuk.", 401)
         ai = app.state.ai_cloud
         kuota = None if ai is None else {"maks": ai.batas.maks_sekolah, "sisa": max(0, ai.batas.maks_sekolah - ai.batas.terpakai(p["sekolah_id"]))}
-        return {"ok": True, **toko.sekolah(p["sekolah_id"]), "ai_tersedia": ai is not None, "ai_kuota": kuota}
+        relay = app.state.ruview
+        tautan = relay.url if relay is not None and relay.url and relay.boleh(p["sekolah_id"]) and p["peran"] == "admin" else ""
+        return {"ok": True, **toko.sekolah(p["sekolah_id"]), "ai_tersedia": ai is not None, "ai_kuota": kuota,
+                "ruview_url": tautan}                           # tombol dasbor RuView hanya untuk admin sekolah yang relay-nya menyala
 
     @app.post("/api/sekolah/alarm")
     async def sekolah_alarm(request: Request):

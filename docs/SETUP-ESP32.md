@@ -72,6 +72,17 @@ Hentikan penghubung dan SAHABAT dulu (port 5005 harus bebas). Lalu, di terminal 
 Hasil uji berisi dua blok: skor buatan kita dan deteksi bawaan RuView. Lolos hanya bila AUC ≥ 0,85 dan p < 0,01 di kedua putaran. Kalau tidak lolos, geser papan atau
 router (1-1,5 m di atas lantai, antena bebas, jauh dari logam, tidak di dalam tanah atau air) lalu ulangi. Jangan dipakai sebagai dasar keputusan sebelum lolos.
 
+## Langkah 8 (opsional): dasbor RuView di komputer ini
+Dasbor RuView menampilkan peta sinyal dan klasifikasi dari papan, sebagai tampilan tambahan. Butuh Docker (di Mac: OrbStack, `brew install --cask orbstack`, buka aplikasinya sekali).
+```
+cd /Users/user/Projects/djuara/olimpiade/ISPO-PROYEK
+make ruview-lokal                                  # menjalankan server RuView di Docker; dasbor: http://localhost:3000/ui/index.html
+SAHABAT_RUVIEW_TERUSKAN=127.0.0.1:5006 .venv/bin/python -m penghubung jalan
+```
+Penghubung tetap satu-satunya pembaca papan dan meneruskan salinan paketnya ke dasbor (papan tidak bisa mengirim ke dua tujuan). Di panel sensor (klik chip) dan di baris sensor ada tautan **Dasbor RuView**.
+Semua port dasbor hanya di `127.0.0.1`. Untuk dasbor di server cloud, lihat bagian "Dasbor RuView di server" di `cloud/DEPLOY.md`.
+Catatan: perintah `docker compose` memakai plugin Compose; bila tidak ada, jalankan `docker-compose -f docker-compose.ruview-lokal.yml up -d`.
+
 ## Kalau macet
 | Gejala | Penyebab dan jalan keluar |
 |---|---|

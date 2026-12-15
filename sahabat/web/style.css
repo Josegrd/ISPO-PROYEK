@@ -288,6 +288,8 @@ button:focus-visible { outline: 0.5vh solid #ffd43b; outline-offset: 0.3vh; }
 #sensor-dialog::backdrop { background: #000b; }
 #sensor-dialog button { font-size: 15px; padding: 10px 16px; border-radius: 8px; background: #303944; color: #fff; }
 #sensor-dialog canvas { width: 100%; height: auto; border-radius: 8px; }
+a.tombol-ruview { display: inline-block; margin: 8px 0; padding: 10px 16px; border-radius: 8px; background: #1b6b7a; color: #fff; text-decoration: none; font-weight: 700; }
+#sensor-strip a.tombol-ruview-chip { text-decoration: none; color: #fff; }
 #sensor-status { font-size: 20px; font-weight: 700; margin: 10px 0 2px; }
 #sensor-dialog .catatan { color: #b7c7da; font-size: 14px; line-height: 1.45; }
 #sensor-strip .cip::before { content: "● "; color: #a0a0a0; }

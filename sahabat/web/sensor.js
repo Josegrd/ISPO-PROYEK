@@ -36,7 +36,9 @@
     const rinci = el("p", undefined, "catatan"); rinci.id = "sensor-rinci";
     const arti = el("p", `Skor = berapa kali sebaran sinyal dibanding saat ruangan tenang. Di atas ${Z_MASUK}σ selama 2 detik dianggap ada gerakan, di bawah ${Z_KELUAR}σ selama 3 detik kembali tenang. `
       + "Sensor ini hanya menunjukkan gerak di dekat jalur sinyal antara papan dan router. Ia tidak mendeteksi jatuh, tidak mendeteksi orang yang diam, dan tidak membunyikan alarm.", "catatan");
-    dialog.append(kepala, kanvas, status, rinci, el("h3", "Deteksi RuView (di dalam papan)"), kanvasRv, rv, rvCatatan, arti);
+    const tautanDasbor = el("a", "Buka dasbor RuView", "tombol-ruview"); tautanDasbor.id = "sensor-ruview-link";
+    tautanDasbor.target = "_blank"; tautanDasbor.rel = "noopener noreferrer";
+    dialog.append(kepala, kanvas, status, rinci, el("h3", "Deteksi RuView (di dalam papan)"), kanvasRv, rv, rvCatatan, tautanDasbor, arti);
     dialog.addEventListener("close", () => { terbuka = null; });
     document.body.append(dialog);
   }
@@ -66,6 +68,8 @@
     }
     c.fillStyle = "#a0a0a0"; c.fillText(`${Math.round(Math.min(n, MAKS_TITIK) / 60 * 10) / 10} menit terakhir`, w - 130, h - 8);
     gambarRv(r);
+    const tautan = $("sensor-ruview-link"), alamat = urlDasbor();
+    tautan.hidden = !alamat; if (alamat) tautan.href = alamat;
     const z = daftarTerakhir.find((d) => d.kunci === terbuka);
     $("sensor-judul").textContent = "Sensor WiFi: " + r.nama;
     if (z) {
@@ -100,6 +104,13 @@
     return `RuView: ${rv.hadir ? "ada orang" : "kosong"}` + (rv.hadir && rv.orang ? ` (${rv.orang})` : "") + (rv.gerak ? " · gerak" : "");
   }
 
+  // Alamat dasbor RuView (server RuView terpisah): diisi halaman lewat window.SahabatRuViewUrl. Kosong = tombol tidak tampil.
+  // Hanya alamat http(s): nilai lain (mis. javascript:) tidak pernah dipakai.
+  function urlDasbor() {
+    const u = String(window.SahabatRuViewUrl || "");
+    return /^https?:\/\//i.test(u) ? u : "";
+  }
+
   function tampilkan(daftar) {
     const box = $("sensor-strip");
     if (!box) return;
@@ -113,6 +124,10 @@
         box.append(b);
       }
     }
+    let jalan = box.querySelector("a.tombol-ruview-chip");
+    const alamat = urlDasbor();
+    if (alamat && !jalan) { jalan = el("a", "Dasbor RuView ↗", "cip tombol-ruview-chip"); jalan.target = "_blank"; jalan.rel = "noopener noreferrer"; box.append(jalan); }
+    if (jalan) { jalan.hidden = !alamat; if (alamat) jalan.href = alamat; }
     for (const z of daftar) {
       const b = box.querySelector(`[data-kunci="${CSS.escape(z.kunci)}"]`);
       if (!b) continue;

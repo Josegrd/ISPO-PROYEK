@@ -164,6 +164,7 @@ PESAN_TERLEWAT = {"ok": "Tersimpan: ±30 detik terakhir disimpan sebagai kejadia
                   "klip_mati": "Belum bisa: nyalakan Simpan klip di Pengaturan (butuh persetujuan orang tua).",
                   "terlalu_sering": "Baru saja disimpan. Tunggu beberapa detik.", "tidak_ada": "Kamera itu sudah tidak tersambung.",
                   "gagal": "Belum tersimpan (penyimpanan penuh atau tidak bisa ditulis)."}
+BIT_RUVIEW = 0x80                     # byte pertama pesan biner: 0x80|id sensor (0-3) = salinan datagram UDP papan RuView untuk server RuView
 BIT_AUDIO = 0x40                      # byte pertama pesan biner: 0x40|id kamera = blok suara PCM; id saja = gambar JPEG
 
 
@@ -443,6 +444,8 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
         sensor_tampak: set[int] = set()                    # sensor yang sudah melapor: dibersihkan dari Hub saat sambungan berakhir
         audio_per: dict[int, object] = {}                 # kamera -> AudioKamera (hanya yang diminta penghubung dan diterima server)
         minta_audio = {k["id"] for k in awal["kamera"] if isinstance(k, dict) and k.get("audio") is True}
+        relay = getattr(app.state, "ruview", None)
+        ruview_ok = relay is not None and relay.boleh(sekolah_id) and bool(sensor_sah)        # hanya sekolah yang didaftarkan admin server, dan hanya penghubung bersensor
         minta_terima = awal.get("terima") is True          # penghubung baru: tiap frame dikonfirmasi SEKETIKA, terpisah dari hasil penilaian
         mulai_audio = getattr(app.state, "audio_cctv", None)
         antre: dict[int, asyncio.Queue] = {}
@@ -504,7 +507,7 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
                     if h is not None:
                         audio_per[cid] = h
             await kirim({"ok": bool(diterima) or not daftar, "diterima": diterima, "ditolak": ditolak, "audio": sorted(audio_per),
-                         **({"terima": True} if minta_terima else {})})
+                         **({"terima": True} if minta_terima else {}), **({"ruview": True} if ruview_ok else {})})
             if not diterima and daftar:
                 await ws.close(code=KODE_PENUH)
                 return
@@ -515,6 +518,10 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
                 if pesan["type"] == "websocket.disconnect":
                     break
                 data = pesan.get("bytes")
+                if data is not None and len(data) > 1 and data[0] & BIT_RUVIEW:
+                    if ruview_ok and (data[0] & 0x3F) in sensor_sah:                      # hanya sensor yang didaftarkan penghubung ini
+                        relay.teruskan(sekolah_id, dev_id, bytes(data[1:]))
+                    continue
                 if data is not None and len(data) > 1 and data[0] & BIT_AUDIO:
                     h = audio_per.get(data[0] & 0x3F)
                     if h is not None:

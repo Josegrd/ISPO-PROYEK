@@ -201,6 +201,7 @@ class Sensor:
         self._rv: dict | None = None                       # vitals terbaru dari papan (jalur UDP firmware RuView saja)
         self._rv_t = -1e9
         self._riwayat_rv: list[dict] = []                  # semua vitals sejak dikosongkan (untuk uji jalan-lawan-diam)
+        self._pendengar: list = []                         # fungsi(bytes) yang menerima salinan tiap datagram UDP mentah (server RuView, relay ke cloud)
         self._kunci = threading.Lock()
         self._henti = threading.Event()
         self._thread: threading.Thread | None = None
@@ -321,8 +322,21 @@ class Sensor:
             self._thread.join(timeout=3.0)
             self._thread = None
 
+    def tambah_pendengar(self, fn) -> None:
+        """Satu pembaca papan, banyak tujuan: `fn(datagram)` dipanggil untuk tiap datagram dari papan (di thread pembaca; harus cepat dan tidak melempar)."""
+        self._pendengar.append(fn)
+
+    def hapus_pendengar(self, fn) -> None:
+        if fn in self._pendengar:
+            self._pendengar.remove(fn)
+
     def terima_datagram(self, data: bytes) -> None:
         """Satu datagram UDP dari papan RuView: bingkai CSI (dinilai oleh perhitungan kita), paket vitals (deteksi bawaan papan), atau jenis lain (dihitung)."""
+        for fn in tuple(self._pendengar):
+            try:
+                fn(data)
+            except Exception:                              # satu tujuan yang rusak tidak boleh mengganggu pembacaan papan
+                pass
         p = parse_adr018(data, self._clock())
         if p is not None:
             self._terima(p, p.t)

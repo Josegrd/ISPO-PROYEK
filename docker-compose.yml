@@ -25,6 +25,9 @@ services:
       SAHABAT_CLOUD_MAKS_SUARA: ${SAHABAT_CLOUD_MAKS_SUARA:-4}              # pendengar kata kasar dari mikrofon browser, seluruh server
       SAHABAT_CLOUD_MAKS_SUARA_SEKOLAH: ${SAHABAT_CLOUD_MAKS_SUARA_SEKOLAH:-2}  # per sekolah (satu per perangkat atau tab yang menyalakan kamera)
       SAHABAT_CLOUD_URL_PUBLIK: ${SAHABAT_CLOUD_URL_PUBLIK:-}  # mis. https://ispo.osaosi.id: tautan di pesan WhatsApp
+      SAHABAT_RUVIEW_UDP: ${SAHABAT_RUVIEW_UDP:-}              # dasbor RuView: ruview:5005 (relay paket papan ke layanan ruview); kosong = mati
+      SAHABAT_RUVIEW_SEKOLAH: ${SAHABAT_RUVIEW_SEKOLAH:-}      # id sekolah yang boleh memakainya, mis. 1 (dasbor RuView tidak memisahkan sekolah)
+      SAHABAT_RUVIEW_URL: ${SAHABAT_RUVIEW_URL:-}              # mis. https://ruview.ispo.osaosi.id: tujuan tombol "Dasbor RuView" (admin)
     secrets: [undangan]
     networks: [sahabat-network]            # jaringan sendiri: tidak berbagi jaringan dengan proyek lain di VPS
     volumes:
@@ -39,6 +42,25 @@ services:
     pids_limit: 256
     mem_limit: ${SAHABAT_MEM:-4g}
     cpus: ${SAHABAT_CPUS:-3.0}
+
+  # Dasbor RuView (server RuView resmi). Hanya dijalankan bila diminta: make up-ruview. Tidak ada port yang dipublikasikan: kontainer cloud
+  # mengirim paket papan lewat jaringan Docker, dan Caddy (aturan di cloud/DEPLOY.md) memberi akses ke dasbor setelah kata sandi.
+  ruview:
+    profiles: [ruview]
+    image: ruvnet/wifi-densepose@sha256:cc6ff031d66c04ea6cd652a629ee8d974bda226215d224117f36f5fc33eefdaa     # latest per 15 Des 2026 (diuji dengan papan asli)
+    container_name: sahabat-ruview         # nama tetap: Caddy memanggilnya dengan nama ini
+    restart: unless-stopped
+    environment:
+      RUVIEW_API_TOKEN: ${SAHABAT_RUVIEW_TOKEN:?isi SAHABAT_RUVIEW_TOKEN di .env (openssl rand -hex 32)}
+      CSI_SOURCE: esp32
+      RUVIEW_UDP_INSECURE_LAN: "true"      # aman di sini: tidak ada port yang dipublikasikan, hanya kontainer di sahabat-network yang bisa mengirim UDP
+      SENSING_ALLOWED_HOSTS: ${SAHABAT_RUVIEW_HOST:-}   # nama domain dasbor, mis. ruview.ispo.osaosi.id (tanpa ini dasbor menjawab 421)
+    networks: [sahabat-network]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 256
+    mem_limit: ${SAHABAT_RUVIEW_MEM:-1g}
+    cpus: ${SAHABAT_RUVIEW_CPUS:-1.0}
 
   caddy:
     profiles: [proxy]

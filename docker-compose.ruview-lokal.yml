@@ -1,0 +1,23 @@
+# Dasbor RuView di komputer ini (Docker atau OrbStack):   make ruview-lokal      lalu buka http://localhost:3000/ui/index.html
+# Semua port hanya di 127.0.0.1, jadi dasbor tanpa token aman untuk komputer pribadi. Di komputer bersama, pakai token (lihat docs/SETUP-ESP32.md).
+# Papan mengirim UDP ke penghubung; penghubung meneruskan salinannya ke port 5006 ini:
+#   SAHABAT_RUVIEW_TERUSKAN=127.0.0.1:5006 python -m penghubung jalan
+name: sahabat-ruview-lokal
+
+services:
+  ruview:
+    image: ruvnet/wifi-densepose@sha256:cc6ff031d66c04ea6cd652a629ee8d974bda226215d224117f36f5fc33eefdaa     # latest per 15 Des 2026 (diuji dengan papan asli)
+    container_name: ruview-lokal
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3000:3000"          # dasbor dan API
+      - "127.0.0.1:3001:3001"          # aliran sensing (WebSocket)
+      - "127.0.0.1:5006:5005/udp"      # paket papan dari penghubung
+    environment:
+      RUVIEW_ALLOW_UNAUTHENTICATED: "1"   # hanya terjangkau dari komputer ini (port di atas terikat ke 127.0.0.1)
+      CSI_SOURCE: esp32
+      RUVIEW_UDP_INSECURE_LAN: "true"     # UDP hanya dari komputer ini; alamat sumber bergantung pada jaringan Docker, jadi daftar putih alamat tidak dipakai
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 256
+    mem_limit: 1g

@@ -19,6 +19,7 @@ import collections
 import json
 import os
 import re
+import socket
 import tempfile
 import time
 import urllib.error
@@ -57,6 +58,7 @@ MUTU_JPEG = _mutu_dari_env()
 TUNGGU_BALASAN_S = 5.0
 BACKOFF_S = (2, 5, 10, 30)
 KODE_BELUM_MASUK, KODE_DIGANTI, KODE_PENUH = 4401, 4409, 4429
+BIT_RUVIEW = 0x80                     # byte pertama pesan biner: 0x80|id sensor = salinan datagram UDP papan RuView untuk server RuView di cloud
 BIT_AUDIO = 0x40                      # byte pertama pesan biner: 0x40|id = blok suara PCM 16 kHz mono int16; id saja = gambar JPEG
 JEDA_BUKA_AUDIO_S = (5, 15, 60)
 _LOKAL = ("localhost", "127.0.0.1", "::1")
@@ -304,10 +306,30 @@ def periksa_audio(url: str, buka=buka_audio_nyata, detik: float = 4.0, now=time.
     return True, f"Audio OK (suara tertangkap, puncak {puncak * 100:.0f}%)."
 
 
+def peneruskan_udp(tujuan: str):
+    """Fungsi yang mengirim salinan datagram ke `host:port` (mis. server RuView lokal di Docker). Galat jaringan diabaikan."""
+    host, _, port = tujuan.rpartition(":")
+    if not host or not port.isdigit() or not 1 <= int(port) <= 65535:
+        raise PenghubungError(f"Tujuan peneruskan harus host:port, bukan '{tujuan}'.")
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    alamat = (host, int(port))
+
+    def kirim(data: bytes) -> None:
+        try:
+            sock.sendto(data, alamat)
+        except OSError:
+            pass
+    return kirim
+
+
 def buat_sensor_nyata(cfg: dict, rekam=None, mentah: bool = False):
-    """Sensor WiFi dari satu entri konfigurasi; pembaca serialnya langsung berjalan."""
+    """Sensor WiFi dari satu entri konfigurasi; pembaca serialnya langsung berjalan.
+    SAHABAT_RUVIEW_TERUSKAN=host:port[,host:port] meneruskan salinan tiap datagram UDP papan (mis. 127.0.0.1:5006 ke server RuView di Docker)."""
     from .csi import BAUD_BAWAAN, Sensor
     sensor = Sensor(cfg["nama"], cfg["port"], int(cfg.get("baud", BAUD_BAWAAN)), cfg.get("dasar"), rekam=rekam)
+    for tujuan in filter(None, (t.strip() for t in os.environ.get("SAHABAT_RUVIEW_TERUSKAN", "").split(","))):
+        if str(cfg["port"]).startswith("udp:"):
+            sensor.tambah_pendengar(peneruskan_udp(tujuan))
     if mentah:
         sensor.nyalakan_mentah()
     sensor.mulai()
@@ -466,6 +488,30 @@ async def _sesi(konfig: dict, sumber: dict, henti: asyncio.Event, log, buka_audi
                 await ws.send(json.dumps({"detak": 1}))
                 await asyncio.sleep(15.0)
 
+        # Server RuView di cloud: bila server mengizinkan (jawaban hello memuat "ruview"), salinan tiap datagram UDP papan dikirim lewat sambungan ini.
+        antre_ruview: asyncio.Queue | None = None
+        pendengar_ruview: list = []
+        if jawab.get("ruview") and sensors:
+            antre_ruview = asyncio.Queue(maxsize=256)
+            loop_ruview = asyncio.get_running_loop()
+
+            def taruh_ruview(item: bytes) -> None:
+                try:
+                    antre_ruview.put_nowait(item)
+                except asyncio.QueueFull:
+                    pass                                              # jaringan lambat: paket lama dibuang, papan terus mengirim yang baru
+
+            for sid, sn in sensors.items():
+                if hasattr(sn, "tambah_pendengar") and str(getattr(sn, "port", "")).startswith("udp:"):
+                    fn = (lambda data, sid=sid: loop_ruview.call_soon_threadsafe(taruh_ruview, bytes([BIT_RUVIEW | sid]) + data))
+                    sn.tambah_pendengar(fn)
+                    pendengar_ruview.append((sn, fn))
+            log("Server RuView di cloud aktif untuk sekolah ini: paket papan diteruskan lewat sambungan ini.")
+
+        async def pengirim_ruview() -> None:
+            while True:
+                await ws.send(await antre_ruview.get())
+
         async def pelapor() -> None:
             """Tiap 30 dtk satu baris per kamera: laju kirim, beban unggah, dan waktu jawab server. Untuk menilai kelancaran di jaringan sekolah."""
             while True:
@@ -477,13 +523,15 @@ async def _sesi(konfig: dict, sumber: dict, henti: asyncio.Event, log, buka_audi
                     s.update(kirim=0, byte=0, rtt=0.0, jawab=0)
 
         tugas = [asyncio.create_task(penerima())] + ([asyncio.create_task(pengirim_detak())] if not diterima and not sensors else []) \
-            + ([asyncio.create_task(pelapor())] if diterima else [])
+            + ([asyncio.create_task(pelapor())] if diterima else []) + ([asyncio.create_task(pengirim_ruview())] if antre_ruview is not None else [])
         tugas = tugas + [asyncio.create_task(pengirim(c)) for c in diterima] \
             + [asyncio.create_task(pengirim_audio(c)) for c in audio_ok] + ([asyncio.create_task(pengirim_sensor())] if sensors else [])
         penunggu = asyncio.create_task(henti.wait())
         try:
             selesai, _ = await asyncio.wait([*tugas, penunggu], return_when=asyncio.FIRST_COMPLETED)
         finally:
+            for sn, fn in pendengar_ruview:                          # sensor hidup lebih lama dari sambungan: salinan lama tidak boleh menumpuk di sambungan berikutnya
+                sn.hapus_pendengar(fn)
             for t in [*tugas, penunggu]:
                 t.cancel()
             await asyncio.gather(*tugas, penunggu, return_exceptions=True)

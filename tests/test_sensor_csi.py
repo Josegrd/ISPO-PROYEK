@@ -695,3 +695,34 @@ def test_riwayat_rv_terkumpul_untuk_uji_dan_dapat_dikosongkan():
     assert [v["energi"] for v in s.ambil_rv()] == [1.0, 5.5, 9.0]
     s.kosongkan_rv()
     assert s.ambil_rv() == []
+
+
+def test_pendengar_menerima_salinan_tiap_datagram_dan_yang_rusak_tidak_mengganggu():
+    s = Sensor("Papan", "udp:5005@1.2.3.4")
+    diterima = []
+
+    def rusak(_):
+        raise RuntimeError("tujuan mati")
+    s.tambah_pendengar(rusak)
+    s.tambah_pendengar(diterima.append)
+    paket = paket_vitals()
+    s.terima_datagram(paket)
+    s.terima_datagram(b"\x01\x02")                                           # jenis tak dikenal pun diteruskan apa adanya
+    assert diterima == [paket, b"\x01\x02"] and s.status()["rv"] is not None
+    s.hapus_pendengar(diterima.append)
+    s.terima_datagram(paket)
+    assert len(diterima) == 2
+
+
+def test_peneruskan_udp_mengirim_datagram_yang_sama_dan_menolak_tujuan_salah():
+    import socket
+    from penghubung.inti import PenghubungError, peneruskan_udp
+    penerima = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    penerima.bind(("127.0.0.1", 0))
+    penerima.settimeout(2.0)
+    peneruskan_udp(f"127.0.0.1:{penerima.getsockname()[1]}")(b"halo-papan")
+    assert penerima.recvfrom(64)[0] == b"halo-papan"
+    penerima.close()
+    for salah in ("tanpa-port", "127.0.0.1:abc", "127.0.0.1:0", ":5006", "127.0.0.1:70000"):
+        with pytest.raises(PenghubungError):
+            peneruskan_udp(salah)
