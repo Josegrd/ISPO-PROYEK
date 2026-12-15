@@ -60,8 +60,12 @@ def buat_riwayat(folder: Path, pengaturan: dict) -> Riwayat:
 
 
 class SesiKamera:
-    def __init__(self, engine, riwayat: Riwayat, toko: Toko, perangkat: dict, clock=time.monotonic) -> None:
+    def __init__(self, engine, riwayat: Riwayat, toko: Toko, perangkat: dict, clock=time.monotonic,
+                 kamera: tuple[str, str] = ("", "Browser")) -> None:
+        """kamera = (kunci di Riwayat, nama). Kunci "" = kamera browser; penghubung CCTV memakai "cctv<id>". Riwayat boleh
+        dipakai bersama oleh banyak sesi satu sekolah: tiap sesi hanya mengindeks kejadian kameranya sendiri."""
         self.engine, self.riwayat, self.toko, self.perangkat = engine, riwayat, toko, perangkat
+        self.kamera = kamera
         self._clock = clock
         self._last = -1e9
         self._status: dict = {"ok": True, "bar": "kamera_terputus", "text": "Menunggu gambar", "fps": 0.0, "people": 0,
@@ -69,7 +73,8 @@ class SesiKamera:
         self._seq = 0
         self._diindeks: set[str] = set()
 
-    def proses(self, jpeg: bytes) -> dict:
+    def proses(self, jpeg: bytes, kerangka: bool = False) -> dict:
+        """kerangka=True menyertakan titik tubuh tiap orang (untuk digambar di layar browser); penghubung CCTV tidak memerlukannya."""
         if not isinstance(jpeg, (bytes, bytearray)) or not jpeg or len(jpeg) > MAKS_JPEG_BYTE:
             return {"ok": False, "error": "Ukuran gambar tidak valid."}
         t = self._clock()
@@ -85,6 +90,12 @@ class SesiKamera:
         self._status = {"ok": True, "bar": snap.bar, "text": snap.text, "fps": round(float(snap.fps), 1),
                         "people": int(snap.people), "slow": bool(snap.slow), "alarm_seq": int(snap.alarm_seq),
                         "slow_text": snap.slow_text}
+        if kerangka:
+            self._status["ukuran"] = [int(frame.shape[1]), int(frame.shape[0])]
+            self._status["orang"] = [{"id": int(ov.track_id), "warna": ov.color, "label": ov.label,
+                                      "kp": np.round(np.asarray(ov.kp, dtype=float), 1).tolist(),
+                                      "conf": np.round(np.asarray(ov.conf, dtype=float), 2).tolist()}
+                                     for ov in snap.overlays]
         self._indeks_kejadian()
         return dict(self._status)
 
@@ -93,13 +104,14 @@ class SesiKamera:
         if self.riwayat.seq == self._seq:
             return
         self._seq = self.riwayat.seq
-        for rec in reversed(self.riwayat.list(limit=10)):
-            if rec["id"] in self._diindeks:
-                continue
+        for rec in reversed(self.riwayat.list(limit=30)):
+            if rec["id"] in self._diindeks or (rec.get("kamera") or "") != self.kamera[0]:
+                continue                                   # kejadian kamera lain di sekolah yang sama bukan urusan sesi ini
             self._diindeks.add(rec["id"])
             try:
                 self.toko.simpan_kejadian(self.perangkat, {"id": rec["id"], "waktu": rec["waktu"], "jenis": rec["jenis"],
-                                                           "kamera_nama": "Browser", "sumber": str(rec.get("sumber", ""))[:80]})
+                                                           "kamera_nama": self.kamera[1],
+                                                           "sumber": str(rec.get("sumber", ""))[:80]})
             except CloudError:
                 pass                               # kejadian yang tidak lolos validasi tidak boleh menghentikan penilaian
 
@@ -107,12 +119,10 @@ class SesiKamera:
         return bool(self.engine.acknowledge())
 
     def tutup(self) -> None:
-        for objek in (self.engine, self.riwayat):
-            for nama in ("stop", "close"):
-                fn = getattr(objek, nama, None)
-                if callable(fn):
-                    try:
-                        fn()
-                    except Exception:
-                        pass
-                    break
+        """Hanya menghentikan mesin. Riwayat milik sekolah dan dikelola pemanggil (dipakai bersama oleh banyak sesi)."""
+        fn = getattr(self.engine, "stop", None)
+        if callable(fn):
+            try:
+                fn()
+            except Exception:
+                pass

@@ -161,3 +161,16 @@ def test_close_is_safe_to_call_twice(sesi):
     s, _, _ = sesi
     s.tutup()
     s.tutup()
+
+
+def test_skeleton_data_is_sent_only_when_asked_and_has_the_shape_the_page_draws(sesi):
+    s, jam, _ = sesi
+    jam.t = 1.0
+    tanpa = s.proses(jpeg(np.zeros((90, 160, 3), np.uint8)))
+    assert "orang" not in tanpa and "ukuran" not in tanpa                      # jalur penghubung tetap ringan
+    jam.t = 2.0
+    dengan = s.proses(jpeg(np.zeros((90, 160, 3), np.uint8)), kerangka=True)
+    assert dengan["ukuran"] == [160, 90] and len(dengan["orang"]) == dengan["people"] >= 1
+    orang = dengan["orang"][0]
+    assert set(orang) == {"id", "warna", "label", "kp", "conf"} and orang["warna"] in ("green", "red", "gray", "out")
+    assert len(orang["kp"]) == 17 and all(len(titik) == 2 for titik in orang["kp"]) and len(orang["conf"]) == 17

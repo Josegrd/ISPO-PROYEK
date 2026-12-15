@@ -1,15 +1,30 @@
-// Halaman kamera SAHABAT (cloud): masuk, buka kamera, kirim frame ke server, tampilkan status dan bunyikan alarm.
+// SAHABAT Sekolah (cloud): tampilan layar penuh seperti aplikasi lokal. Masuk, pilih sumber (webcam perangkat atau CCTV lewat
+// penghubung), gambar kerangka dari data server, bar status besar, dan alarm bersuara dari kamera mana pun.
 // Semua teks dari server hanya lewat textContent. Token sesi hanya di sessionStorage (hilang saat tab ditutup).
 (() => {
   "use strict";
   const $ = (id) => document.getElementById(id);
-  const TOKEN_KEY = "sahabat-token";
-  const FRAME_MS = 100;            // sasaran 10 frame per detik; frame berikutnya dikirim setelah jawaban datang
-  let token = null, ws = null, stream = null, jalan = false, siap = false, alarmTerakhir = null, ctxAudio = null, kunciLayar = null;
-  let kirimMulai = 0, galatServer = "";
+  const TOKEN_KEY = "sahabat-token", KAMERA_KEY = "sahabat-kamera-id";
+  const FRAME_MS = 100;                                   // sasaran 10 frame per detik; frame berikutnya setelah jawaban datang
+  const WARNA = { green: "#34c759", red: "#ff3b30", gray: "#a0a0a0", out: "#7d7d7d" };     // sama dengan warna di mesin
+  const TINGKAT = { kamera_terputus: 0, aman: 1, tidak_dinilai: 2, jatuh: 3, kekerasan: 4 };
+  const JENIS = { jatuh: "Jatuh", kekerasan: "Indikasi kekerasan" };
+  const TEKS_BAR = { kamera_terputus: "KAMERA BELUM DINYALAKAN" };
 
-  const simpanToken = (t) => { try { t ? sessionStorage.setItem(TOKEN_KEY, t) : sessionStorage.removeItem(TOKEN_KEY); } catch (e) { /* diabaikan */ } };
-  const bacaToken = () => { try { return sessionStorage.getItem(TOKEN_KEY); } catch (e) { return null; } };
+  let token = null, ws = null, wsPantau = null, stream = null, jalan = false, siap = false, admin = false;
+  let kunciSendiri = "", tulang = [], kirimMulai = 0, galatServer = "", ctxAudio = null, kunciLayar = null, kerangkaTerakhir = null;
+  const sumber = new Map();                               // kunci -> {nama, jenis, status}
+  const alarmTerakhir = new Map();
+
+  const simpan = (k, v) => { try { v === null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v); } catch (e) { /* diabaikan */ } };
+  const baca = (k) => { try { return sessionStorage.getItem(k); } catch (e) { return null; } };
+
+  function node(tag, teks, kelas) {
+    const e = document.createElement(tag);
+    if (teks !== undefined) e.textContent = teks;
+    if (kelas) e.className = kelas;
+    return e;
+  }
 
   async function api(url, body, method) {
     const opsi = { method: method || (body ? "POST" : "GET"), headers: { "Content-Type": "application/json" } };
@@ -21,23 +36,11 @@
     return { status: r.status, data };
   }
 
-  function tampilUtama(tampil) {
-    $("masuk").hidden = tampil;
-    $("utama").hidden = !tampil;
-  }
-
-  async function muatSekolah() {
-    const saya = await api("/api/saya");
-    if (saya.status !== 200) { keluar(); return; }
-    const sek = await api("/api/sekolah");
-    $("sekolah").textContent = `${saya.data.sekolah} · ${saya.data.email} (${saya.data.peran})`;
-    $("pengaturan").hidden = saya.data.peran !== "admin";
-    if (sek.status === 200) {
-      $("atur-klip").checked = !!sek.data.unggah_klip;
-      $("atur-samar").checked = !!sek.data.samarkan_klip;
-      $("atur-hari").value = sek.data.retensi_hari;
-    }
-    tampilUtama(true);
+  // ------------------------------------------------------------------ masuk dan keluar
+  function layar(nama) {
+    document.body.dataset.layar = nama;
+    $("masuk").hidden = nama !== "masuk";
+    $("utama").hidden = nama !== "utama";
   }
 
   async function masuk(ev) {
@@ -45,20 +48,33 @@
     $("pesan-masuk").textContent = "Memeriksa…";
     const r = await api("/api/masuk", { email: $("email").value, sandi: $("sandi").value });
     if (r.status === 200 && r.data.token) {
-      token = r.data.token; simpanToken(token); $("sandi").value = "";
-      $("pesan-masuk").textContent = "";
-      await muatSekolah();
+      token = r.data.token; simpan(TOKEN_KEY, token); $("sandi").value = ""; $("pesan-masuk").textContent = "";
+      await bukaUtama();
     } else {
       $("pesan-masuk").textContent = r.data.error || "Gagal masuk.";
     }
   }
 
-  function keluar() {
-    hentikan();
-    if (token) api("/api/keluar", {}).catch(() => {});
-    token = null; simpanToken(null); tampilUtama(false);
+  async function bukaUtama() {
+    const saya = await api("/api/saya");
+    if (saya.status !== 200) { keluar(false); return; }
+    admin = saya.data.peran === "admin";
+    $("nama-sekolah").textContent = saya.data.sekolah;
+    $("btn-atur").hidden = !admin;
+    layar("utama");
+    hubungkanPantau();
+    perbaruiTampilan();
   }
 
+  function keluar(beritahu = true) {
+    hentikan();
+    if (wsPantau) { try { wsPantau.close(); } catch (e) { /* sudah tertutup */ } wsPantau = null; }
+    if (beritahu && token) api("/api/keluar", {}).catch(() => {});
+    token = null; simpan(TOKEN_KEY, null); sumber.clear(); alarmTerakhir.clear();
+    layar("masuk");
+  }
+
+  // ------------------------------------------------------------------ alarm dan status gabungan
   function bunyi() {
     try {
       if (!ctxAudio) ctxAudio = new (window.AudioContext || window.webkitAudioContext)();
@@ -71,13 +87,123 @@
     } catch (e) { /* tanpa suara: tampilan tetap berubah */ }
   }
 
-  function tampilStatus(d) {
-    document.body.dataset.bar = d.bar;
-    $("bar-text").textContent = d.text;
-    $("info").textContent = `${d.people} orang terlihat · ${d.fps} penilaian per detik` + (d.slow_text ? " · " + d.slow_text : "");
-    $("ack").hidden = !(d.bar === "jatuh" || d.bar === "kekerasan");
-    if (alarmTerakhir !== null && d.alarm_seq > alarmTerakhir) bunyi();
-    alarmTerakhir = d.alarm_seq;
+  function periksaAlarm(kunci, st) {
+    if (alarmTerakhir.has(kunci) && st.alarm_seq > alarmTerakhir.get(kunci)) bunyi();
+    alarmTerakhir.set(kunci, st.alarm_seq);
+  }
+
+  function terparah() {
+    let paling = null;
+    for (const [kunci, s] of sumber) {
+      if (!s.status) continue;
+      const t = TINGKAT[s.status.bar] ?? 0;
+      if (paling === null || t > paling.t) paling = { t, kunci, s };
+    }
+    return paling;
+  }
+
+  function perbaruiTampilan() {
+    const cctv = [...sumber.entries()].filter(([, s]) => s.jenis === "cctv");
+    $("utama").dataset.adaCctv = cctv.length ? "1" : "0";
+    // bar: kamera yang paling parah; untuk CCTV disertai namanya
+    const p = terparah();
+    const bar = p ? p.s.status.bar : "kamera_terputus";
+    document.body.dataset.bar = bar;
+    let teks = p ? p.s.status.text : TEKS_BAR.kamera_terputus;
+    if (p && p.s.jenis === "cctv" && (bar === "jatuh" || bar === "kekerasan")) teks += " — " + p.s.nama;
+    $("bar-text").textContent = teks;
+    $("ack").hidden = !(bar === "jatuh" || bar === "kekerasan");
+    $("ack").dataset.kunci = p ? p.kunci : "";
+    // chip: kamera browser bila ada, selain itu jumlah dari semua kamera
+    const sendiri = sumber.get(kunciSendiri);
+    const st = sendiri && sendiri.status;
+    $("fps").textContent = st ? st.fps : 0;
+    $("people").textContent = st ? st.people : [...sumber.values()].reduce((n, s) => n + (s.status ? s.status.people : 0), 0);
+    $("info").textContent = galatServer || (st && st.slow_text) || "";
+    // CCTV: grid saat kamera browser mati, deretan chip kecil saat hidup
+    const hidup = $("utama").dataset.kamera === "hidup";
+    $("grid").hidden = hidup || !cctv.length;
+    $("strip").hidden = !hidup || !cctv.length;
+    renderGrid(cctv); renderStrip(cctv); renderDaftarCctv(cctv);
+  }
+
+  function renderGrid(cctv) {
+    const g = $("grid"); g.textContent = "";
+    for (const [, s] of cctv) {
+      const k = node("div", undefined, "kartu-cctv"); k.dataset.bar = s.status ? s.status.bar : "kamera_terputus";
+      k.append(node("h3", s.nama), node("div", s.status ? s.status.text : "MENUNGGU GAMBAR", "teks"));
+      if (s.status) k.append(node("div", `${s.status.people} orang · ${s.status.fps} penilaian per detik`, "rinci"));
+      g.append(k);
+    }
+  }
+
+  function renderStrip(cctv) {
+    const el = $("strip"); el.textContent = "";
+    for (const [, s] of cctv) {
+      const c = node("span", `${s.nama}: ${s.status ? s.status.text : "…"}`, "cip");
+      c.dataset.bar = s.status ? s.status.bar : "kamera_terputus";
+      el.append(c);
+    }
+  }
+
+  function renderDaftarCctv(cctv) {
+    const box = $("daftar-cctv"); box.textContent = "";
+    $("cctv-kosong").hidden = cctv.length > 0;
+    for (const [, s] of cctv) {
+      const kartu = node("div", undefined, "kartu-cctv"); kartu.dataset.bar = s.status ? s.status.bar : "kamera_terputus";
+      kartu.append(node("h3", s.nama), node("div", s.status ? s.status.text : "MENUNGGU GAMBAR", "teks"));
+      box.append(kartu);
+    }
+  }
+
+  // ------------------------------------------------------------------ pantau: status semua kamera sekolah
+  function hubungkanPantau() {
+    if (wsPantau || !token) return;
+    const s = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws/pantau");
+    wsPantau = s;
+    s.onopen = () => s.send(JSON.stringify({ token }));
+    s.onmessage = (ev) => {
+      let d; try { d = JSON.parse(ev.data); } catch (e) { return; }
+      if (d.tipe === "keluar") { $("pesan-masuk").textContent = d.error || ""; keluar(false); return; }
+      if (d.tipe === "daftar") {
+        const ada = new Set(d.kamera.map((k) => k.kunci));
+        for (const kunci of [...sumber.keys()]) if (!ada.has(kunci) && kunci !== kunciSendiri) sumber.delete(kunci);
+        for (const k of d.kamera) {
+          if (k.kunci === kunciSendiri) continue;
+          const lama = sumber.get(k.kunci);
+          sumber.set(k.kunci, { nama: k.nama, jenis: k.jenis, status: k.status || (lama && lama.status) || null });
+        }
+      } else if (d.tipe === "status") {
+        if (d.kunci === kunciSendiri) return;               // kamera ini sudah dilaporkan langsung oleh sambungannya sendiri
+        const s2 = sumber.get(d.kunci) || { nama: d.nama, jenis: d.jenis, status: null };
+        s2.status = d; sumber.set(d.kunci, s2); periksaAlarm(d.kunci, d);
+      } else if (d.tipe === "hilang") {
+        sumber.delete(d.kunci); alarmTerakhir.delete(d.kunci);
+      }
+      perbaruiTampilan();
+    };
+    s.onclose = () => { wsPantau = null; if (token) setTimeout(hubungkanPantau, 3000); };
+  }
+
+  // ------------------------------------------------------------------ kamera perangkat ini
+  async function daftarWebcam() {
+    const pilih = $("pilih-webcam"); pilih.textContent = "";
+    let perangkat = [];
+    try { perangkat = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "videoinput"); } catch (e) { /* tak didukung */ }
+    if (!perangkat.length) { pilih.append(node("option", "Kamera tidak ditemukan")); return; }
+    const tersimpan = baca(KAMERA_KEY);
+    perangkat.forEach((d, i) => {
+      const o = node("option", d.label || `Kamera ${i + 1}`); o.value = d.deviceId;
+      if (d.deviceId && d.deviceId === tersimpan) o.selected = true;
+      pilih.append(o);
+    });
+  }
+
+  function izinRekam() { return $("setuju-rekam").checked; }
+  function sinkronIzin(dari) {
+    const nilai = dari.checked;
+    $("setuju-rekam").checked = nilai; $("setuju-rekam-2").checked = nilai;
+    $("mulai").disabled = !nilai; $("pakai-webcam").disabled = !nilai;
   }
 
   function kirimFrame() {
@@ -95,34 +221,44 @@
     let d;
     try { d = JSON.parse(ev.data); } catch (e) { return; }
     if (d.ack !== undefined) return;
-    if (d.ok === false && d.error) { galatServer = d.error; $("info").textContent = d.error; if (!siap) hentikan(); return; }
+    if (d.ok === false && d.error) { galatServer = d.error; perbaruiTampilan(); if (!siap) hentikan(); return; }
     if (!siap) {
-      siap = true;
-      $("info").textContent = d.klip ? "Terhubung. Klip kejadian disimpan" + (d.samarkan ? " (kepala dipikselkan)." : ".") : "Terhubung. Klip tidak disimpan.";
-      kirimFrame();
+      siap = true; kunciSendiri = d.kunci || ""; tulang = d.tulang || [];
+      galatServer = d.klip ? "Terhubung. Klip kejadian disimpan" + (d.samarkan ? " (kepala dipikselkan)." : ".") : "Terhubung. Klip tidak disimpan.";
+      perbaruiTampilan(); kirimFrame();
+      setTimeout(() => { if (jalan) { galatServer = ""; perbaruiTampilan(); } }, 4000);
       return;
     }
-    if (d.bar) tampilStatus(d);
+    if (d.bar) {
+      sumber.set(kunciSendiri, { nama: "Kamera browser", jenis: "browser", status: d });
+      periksaAlarm(kunciSendiri, d); kerangkaTerakhir = d; gambarKerangka(); perbaruiTampilan();
+    }
     setTimeout(kirimFrame, Math.max(0, FRAME_MS - (performance.now() - kirimMulai)));
   }
 
-  async function mulai() {
-    $("info").textContent = "Meminta izin kamera…";
+  async function mulai(deviceId) {
+    if (jalan) hentikan();
+    if (!izinRekam()) { galatServer = "Centang pernyataan persetujuan dulu."; perbaruiTampilan(); return; }
+    galatServer = "Meminta izin kamera…"; perbaruiTampilan();
+    const video = { width: { ideal: 640 }, height: { ideal: 360 } };
+    if (deviceId) video.deviceId = { exact: deviceId };
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 360 } }, audio: false });
+      stream = await navigator.mediaDevices.getUserMedia({ video, audio: false });
     } catch (e) {
-      $("info").textContent = "Kamera tidak bisa dibuka. Pastikan izin kamera diberikan dan tidak dipakai aplikasi lain.";
-      return;
+      galatServer = "Kamera tidak bisa dibuka. Pastikan izin kamera diberikan dan kamera tidak dipakai aplikasi lain.";
+      perbaruiTampilan(); return;
     }
+    if (deviceId) simpan(KAMERA_KEY, deviceId);
     const v = $("video"); v.srcObject = stream; await v.play().catch(() => {});
     try { if (navigator.wakeLock) kunciLayar = await navigator.wakeLock.request("screen"); } catch (e) { /* tidak wajib */ }
-    jalan = true; siap = false; alarmTerakhir = null; galatServer = "";
-    $("mulai").hidden = true; $("henti").hidden = false; $("setuju-rekam").disabled = true;
+    jalan = true; siap = false; kerangkaTerakhir = null; galatServer = "";
+    $("utama").dataset.kamera = "hidup"; $("btn-henti").hidden = false;
+    ctxAudio = ctxAudio || new (window.AudioContext || window.webkitAudioContext)();     // dibuat dari klik pengguna
     ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws/kamera");
     ws.onopen = () => ws.send(JSON.stringify({ token }));
     ws.onmessage = terimaPesan;
-    ws.onclose = () => { if (jalan) { $("info").textContent = galatServer || "Sambungan ke server terputus."; hentikan(); } };
-    ctxAudio = ctxAudio || new (window.AudioContext || window.webkitAudioContext)();   // dibuat dari klik pengguna
+    ws.onclose = () => { if (jalan) { galatServer = galatServer || "Sambungan ke server terputus."; const g = galatServer; hentikan(); galatServer = g; perbaruiTampilan(); } };
+    daftarWebcam();                                                                         // nama kamera baru tampil setelah izin
   }
 
   function hentikan() {
@@ -130,27 +266,128 @@
     if (ws) { try { ws.close(); } catch (e) { /* sudah tertutup */ } ws = null; }
     if (stream) { stream.getTracks().forEach((t) => t.stop()); stream = null; }
     if (kunciLayar) { kunciLayar.release().catch(() => {}); kunciLayar = null; }
-    $("mulai").hidden = false; $("henti").hidden = true; $("ack").hidden = true; $("setuju-rekam").disabled = false;
-    document.body.dataset.bar = "kamera_terputus"; $("bar-text").textContent = "Kamera belum dinyalakan";
+    if (kunciSendiri) { sumber.delete(kunciSendiri); alarmTerakhir.delete(kunciSendiri); kunciSendiri = ""; }
+    kerangkaTerakhir = null; gambarKerangka();
+    $("utama").dataset.kamera = "mati"; $("btn-henti").hidden = true; galatServer = "";
+    perbaruiTampilan();
   }
 
-  async function simpanPengaturan() {
-    const r = await api("/api/sekolah/pengaturan", {
-      unggah_klip: $("atur-klip").checked, samarkan_klip: $("atur-samar").checked,
+  // ------------------------------------------------------------------ kerangka di atas gambar kamera
+  function gambarKerangka() {
+    const c = $("kerangka"), v = $("video");
+    const lebar = c.clientWidth, tinggi = c.clientHeight, dpr = window.devicePixelRatio || 1;
+    if (c.width !== Math.round(lebar * dpr) || c.height !== Math.round(tinggi * dpr)) { c.width = Math.round(lebar * dpr); c.height = Math.round(tinggi * dpr); }
+    const ctx = c.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, lebar, tinggi);
+    const d = kerangkaTerakhir;
+    if (!d || !d.orang || !d.ukuran || !v.videoWidth) return;
+    const [uw, uh] = d.ukuran, skala = Math.min(lebar / uw, tinggi / uh);
+    const ox = (lebar - uw * skala) / 2, oy = (tinggi - uh * skala) / 2;
+    for (const o of d.orang) {
+      const warna = WARNA[o.warna] || WARNA.gray, tebal = o.warna === "red" ? 4 : (o.warna === "out" ? 1.5 : 3);
+      const titik = (i) => [ox + o.kp[i][0] * skala, oy + o.kp[i][1] * skala];
+      ctx.strokeStyle = warna; ctx.fillStyle = warna; ctx.lineWidth = tebal; ctx.lineCap = "round";
+      for (const [a, b] of tulang) {
+        if (o.conf[a] >= 0.5 && o.conf[b] >= 0.5) { const [x1, y1] = titik(a), [x2, y2] = titik(b); ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); }
+      }
+      let atas = null;
+      for (let i = 0; i < o.kp.length; i++) {
+        if (o.conf[i] < 0.5) continue;
+        const [x, y] = titik(i); ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fill();
+        if (atas === null || y < atas[1]) atas = [x, y];
+      }
+      if (atas && o.label) {
+        ctx.font = "600 16px system-ui, sans-serif"; ctx.lineWidth = 4; ctx.strokeStyle = "#000"; ctx.fillStyle = warna;
+        const x = Math.max(4, atas[0] - 20), y = Math.max(20, atas[1] - 12);
+        ctx.strokeText(o.label, x, y); ctx.fillText(o.label, x, y);
+      }
+    }
+  }
+
+  // ------------------------------------------------------------------ dialog
+  function buka(id) { const d = $(id); if (!d.open) d.showModal(); }
+
+  async function bukaKamera() {
+    $("pesan-pairing").textContent = "";
+    await daftarWebcam(); buka("dlg-kamera"); muatPerangkat();
+  }
+
+  async function muatPerangkat() {
+    const r = await api("/api/perangkat"); const ul = $("daftar-perangkat"); ul.textContent = "";
+    if (r.status !== 200) return;
+    for (const p of r.data.perangkat.filter((x) => x.nama !== "Browser")) {
+      const li = node("li"); li.dataset.jenis = "";
+      li.append(node("div", p.nama + (p.dicabut ? " (dicabut)" : ""), "judul"));
+      li.append(node("div", p.terakhir ? "Terakhir terlihat: " + new Date(p.terakhir * 1000).toLocaleString("id-ID") : "Belum pernah tersambung", "rinci"));
+      if (admin && !p.dicabut) {
+        const b = node("button", "Cabut akses"); b.type = "button";
+        b.addEventListener("click", async () => { await api(`/api/perangkat/${p.id}/cabut`, {}); muatPerangkat(); });
+        li.append(b);
+      }
+      ul.append(li);
+    }
+  }
+
+  async function hubungkanPenghubung() {
+    const kode = $("kode-pairing").value.trim();
+    if (!kode) { $("pesan-pairing").textContent = "Isi kode dari layar penghubung."; return; }
+    const r = await api("/api/pairing/klaim", { kode });
+    $("pesan-pairing").textContent = r.status === 200 ? `Tersambung: ${r.data.perangkat || "penghubung"}. Penghubung akan mulai mengirim gambar.` : (r.data.error || "Gagal menghubungkan.");
+    if (r.status === 200) { $("kode-pairing").value = ""; muatPerangkat(); }
+  }
+
+  async function bukaRiwayat() {
+    buka("dlg-riwayat");
+    const r = await api("/api/kejadian?limit=100"); const ul = $("daftar-riwayat"); ul.textContent = "";
+    const kejadian = r.status === 200 ? r.data.kejadian : [];
+    $("riwayat-kosong").hidden = kejadian.length > 0;
+    for (const k of kejadian) {
+      const li = node("li"); li.dataset.jenis = k.jenis;
+      li.append(node("div", [JENIS[k.jenis] || k.jenis, k.kamera_nama, new Date(k.waktu * 1000).toLocaleString("id-ID")].filter(Boolean).join(" · "), "judul"));
+      const rinci = [k.sumber && "sumber: " + k.sumber, k.tanda && "guru: " + k.tanda, k.ada_klip && "ada klip"].filter(Boolean).join(" · ");
+      if (rinci) li.append(node("div", rinci, "rinci"));
+      ul.append(li);
+    }
+  }
+
+  async function bukaAtur() {
+    const r = await api("/api/sekolah");
+    if (r.status === 200) { $("atur-klip").checked = !!r.data.unggah_klip; $("atur-samar").checked = !!r.data.samarkan_klip; $("atur-hari").value = r.data.retensi_hari; }
+    $("atur-pesan").textContent = ""; buka("dlg-atur");
+  }
+
+  async function simpanAtur() {
+    const r = await api("/api/sekolah/pengaturan", { unggah_klip: $("atur-klip").checked, samarkan_klip: $("atur-samar").checked,
       retensi_hari: parseInt($("atur-hari").value, 10), setuju_orang_tua: $("atur-ortu").checked });
-    $("atur-pesan").textContent = r.status === 200 ? "Tersimpan. Berlaku untuk sesi kamera berikutnya." : (r.data.error || "Gagal menyimpan.");
+    $("atur-pesan").textContent = r.status === 200 ? "Tersimpan." : (r.data.error || "Gagal menyimpan.");
     if (r.status === 200) $("atur-ortu").checked = false;
   }
 
-  $("form-masuk").addEventListener("submit", masuk);
-  $("keluar").addEventListener("click", keluar);
-  $("mulai").addEventListener("click", mulai);
-  $("henti").addEventListener("click", hentikan);
-  $("ack").addEventListener("click", () => { if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ aksi: "ack" })); });
-  $("atur-simpan").addEventListener("click", simpanPengaturan);
-  $("setuju-rekam").addEventListener("change", () => { $("mulai").disabled = !$("setuju-rekam").checked; });
-  window.addEventListener("pagehide", hentikan);
+  function tutupDialog(ev) { const id = ev.currentTarget.dataset.tutup; $(id).close(); }
 
-  token = bacaToken();
-  if (token) muatSekolah();
+  // ------------------------------------------------------------------ pasang
+  $("form-masuk").addEventListener("submit", masuk);
+  $("btn-keluar").addEventListener("click", () => keluar(true));
+  $("mulai").addEventListener("click", () => mulai($("pilih-webcam").value || undefined));
+  $("pakai-webcam").addEventListener("click", () => { $("dlg-kamera").close(); mulai($("pilih-webcam").value || undefined); });
+  $("pilih-sumber").addEventListener("click", bukaKamera);
+  $("btn-kamera").addEventListener("click", bukaKamera);
+  $("btn-henti").addEventListener("click", hentikan);
+  $("btn-riwayat").addEventListener("click", bukaRiwayat);
+  $("btn-atur").addEventListener("click", bukaAtur);
+  $("atur-simpan").addEventListener("click", simpanAtur);
+  $("btn-pairing").addEventListener("click", hubungkanPenghubung);
+  $("setuju-rekam").addEventListener("change", (e) => sinkronIzin(e.currentTarget));
+  $("setuju-rekam-2").addEventListener("change", (e) => sinkronIzin(e.currentTarget));
+  $("ack").addEventListener("click", () => {
+    const kunci = $("ack").dataset.kunci;
+    if (kunci && wsPantau && wsPantau.readyState === WebSocket.OPEN) wsPantau.send(JSON.stringify({ aksi: "ack", kunci }));
+  });
+  document.querySelectorAll("[data-tutup]").forEach((b) => b.addEventListener("click", tutupDialog));
+  window.addEventListener("resize", gambarKerangka);
+  window.addEventListener("pagehide", hentikan);
+  document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") document.querySelectorAll("dialog[open]").forEach((d) => d.close()); });
+
+  token = baca(TOKEN_KEY);
+  if (token) bukaUtama(); else layar("masuk");
 })();

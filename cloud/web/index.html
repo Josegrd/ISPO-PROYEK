@@ -6,47 +6,104 @@
   <title>SAHABAT Sekolah</title>
   <link rel="stylesheet" href="/static/style.css">
 </head>
-<body data-bar="kamera_terputus">
-  <main>
-    <h1>SAHABAT Sekolah</h1>
+<body data-bar="kamera_terputus" data-layar="masuk">
 
-    <section id="masuk">
-      <form id="form-masuk" autocomplete="on">
-        <label>Email <input id="email" type="email" autocomplete="username" required></label>
-        <label>Kata sandi <input id="sandi" type="password" autocomplete="current-password" required></label>
-        <button type="submit">Masuk</button>
-        <p id="pesan-masuk" role="status"></p>
-      </form>
-    </section>
+  <!-- Layar masuk -->
+  <main id="masuk">
+    <form id="form-masuk" autocomplete="on">
+      <h1>SAHABAT Sekolah</h1>
+      <p class="sub">Deteksi jatuh dan indikasi kekerasan di kelas</p>
+      <label>Email <input id="email" type="email" autocomplete="username" required></label>
+      <label>Kata sandi <input id="sandi" type="password" autocomplete="current-password" required></label>
+      <button type="submit">Masuk</button>
+      <p id="pesan-masuk" role="status"></p>
+    </form>
+  </main>
 
-    <section id="utama" hidden>
-      <p id="sekolah"></p>
-      <div id="bar"><span id="bar-text">Kamera belum dinyalakan</span></div>
-      <p id="info" role="status"></p>
-      <video id="video" playsinline muted></video>
-      <canvas id="kanvas" hidden></canvas>
+  <!-- Layar utama: sama seperti aplikasi lokal (kamera layar penuh, bar status besar di bawah) -->
+  <div id="utama" hidden data-kamera="mati">
+    <video id="video" playsinline muted></video>
+    <canvas id="kerangka"></canvas>
+    <canvas id="kanvas" hidden></canvas>
+    <div id="grid" hidden aria-label="Kamera CCTV"></div>
 
+    <div id="mulai-kartu">
+      <h2 id="nama-sekolah">SAHABAT Sekolah</h2>
+      <p>Pilih sumber gambar: kamera perangkat ini, atau CCTV sekolah lewat penghubung.</p>
       <label class="setuju"><input type="checkbox" id="setuju-rekam"> Semua orang yang terekam kamera sudah mengetahui dan menyetujuinya.</label>
       <div class="baris">
         <button id="mulai" type="button" disabled>Mulai kamera</button>
-        <button id="henti" type="button" hidden>Hentikan</button>
-        <button id="ack" type="button" hidden>Alarm sudah ditangani</button>
+        <button id="pilih-sumber" type="button">Pilih kamera atau CCTV…</button>
       </div>
-      <p class="catatan">Gambar dari kamera dikirim ke server untuk dinilai, lalu tidak disimpan kecuali klip kejadian bila sekolah
-        menyalakannya (kepala siswa dipikselkan). Hentikan kamera bila tidak dipakai.</p>
+      <p class="catatan">Gambar dikirim ke server untuk dinilai. Klip kejadian hanya disimpan bila sekolah menyalakannya
+        (kepala dipikselkan). Hentikan kamera bila tidak dipakai.</p>
+    </div>
 
-      <details id="pengaturan" hidden>
-        <summary>Pengaturan sekolah (admin)</summary>
-        <label><input type="checkbox" id="atur-klip"> Simpan klip kejadian di server</label>
-        <label><input type="checkbox" id="atur-samar" checked> Pikselkan kepala di klip (disarankan)</label>
-        <label>Hapus klip setelah <input id="atur-hari" type="number" min="1" max="365" value="30"> hari</label>
-        <label class="setuju"><input type="checkbox" id="atur-ortu"> Orang tua siswa sudah menyetujui (wajib untuk menyimpan klip atau menampilkan wajah).</label>
-        <button id="atur-simpan" type="button">Simpan pengaturan</button>
-        <p id="atur-pesan" role="status"></p>
-      </details>
-      <button id="keluar" type="button">Keluar</button>
-    </section>
-  </main>
+    <div id="top-row">
+      <div id="chip"><span id="dot">●</span> <span id="fps">0</span> FPS · <span id="people">0</span> orang</div>
+      <button id="btn-kamera" type="button">Kamera</button>
+      <button id="btn-riwayat" type="button">Riwayat</button>
+      <button id="btn-kata" type="button" disabled title="Belum tersedia di versi web">Kata kasar: belum tersedia</button>
+      <button id="btn-atur" type="button" hidden>Pengaturan</button>
+      <button id="btn-henti" type="button" hidden>Hentikan kamera</button>
+      <button id="btn-keluar" type="button">Keluar</button>
+    </div>
+    <div id="strip" hidden></div>
+    <div id="info" role="status"></div>
+
+    <div id="bar" role="status" aria-live="assertive">
+      <span id="bar-text">KAMERA BELUM DINYALAKAN</span>
+      <span id="bar-buttons"><button id="ack" type="button" hidden>Sudah diperiksa</button></span>
+    </div>
+  </div>
+
+  <!-- Kamera dan CCTV -->
+  <dialog id="dlg-kamera" aria-labelledby="dlg-kamera-judul">
+    <div class="dlg-kepala"><h2 id="dlg-kamera-judul">Sumber kamera</h2><button type="button" class="tutup" data-tutup="dlg-kamera">Tutup</button></div>
+    <div class="dlg-isi">
+      <h3>Kamera perangkat ini</h3>
+      <label>Pilih kamera <select id="pilih-webcam"></select></label>
+      <label class="setuju"><input type="checkbox" id="setuju-rekam-2"> Semua orang yang terekam kamera sudah mengetahui dan menyetujuinya.</label>
+      <div class="baris"><button id="pakai-webcam" type="button" disabled>Pakai kamera ini</button></div>
+      <p class="catatan">Di HP, kamera depan dan belakang muncul sebagai pilihan terpisah.</p>
+
+      <h3>CCTV sekolah (lewat penghubung)</h3>
+      <div id="daftar-cctv"></div>
+      <p class="catatan" id="cctv-kosong">Belum ada CCTV yang tersambung. NVR/DVR dan IP camera (WiFi atau kabel) tersambung lewat
+        program penghubung kecil di jaringan sekolah; sandi kamera tetap di sana dan tidak dikirim ke server.</p>
+
+      <h3>Hubungkan penghubung baru</h3>
+      <label>Kode dari layar penghubung <input id="kode-pairing" type="text" maxlength="12" autocomplete="off" placeholder="mis. K7M4QX2P"></label>
+      <div class="baris"><button id="btn-pairing" type="button">Hubungkan</button></div>
+      <p id="pesan-pairing" role="status"></p>
+      <ul id="daftar-perangkat"></ul>
+    </div>
+  </dialog>
+
+  <!-- Riwayat -->
+  <dialog id="dlg-riwayat" aria-labelledby="dlg-riwayat-judul">
+    <div class="dlg-kepala"><h2 id="dlg-riwayat-judul">Riwayat kejadian</h2><button type="button" class="tutup" data-tutup="dlg-riwayat">Tutup</button></div>
+    <div class="dlg-isi">
+      <ul id="daftar-riwayat"></ul>
+      <p id="riwayat-kosong" class="catatan" hidden>Belum ada kejadian tercatat.</p>
+      <p class="catatan">Klip kejadian belum bisa ditonton dari web, dan tanda benar/keliru dari guru belum ada di versi ini.</p>
+    </div>
+  </dialog>
+
+  <!-- Pengaturan sekolah (admin) -->
+  <dialog id="dlg-atur" aria-labelledby="dlg-atur-judul">
+    <div class="dlg-kepala"><h2 id="dlg-atur-judul">Pengaturan sekolah</h2><button type="button" class="tutup" data-tutup="dlg-atur">Tutup</button></div>
+    <div class="dlg-isi">
+      <label><input type="checkbox" id="atur-klip"> Simpan klip kejadian di server</label>
+      <label><input type="checkbox" id="atur-samar" checked> Pikselkan kepala di klip (disarankan)</label>
+      <label>Hapus klip setelah <input id="atur-hari" type="number" min="1" max="365" value="30"> hari</label>
+      <label class="setuju"><input type="checkbox" id="atur-ortu"> Orang tua siswa sudah menyetujui (wajib untuk menyimpan klip atau menampilkan wajah).</label>
+      <div class="baris"><button id="atur-simpan" type="button">Simpan pengaturan</button></div>
+      <p id="atur-pesan" role="status"></p>
+      <p class="catatan">Perubahan berlaku untuk sesi kamera berikutnya setelah semua kamera sekolah berhenti.</p>
+    </div>
+  </dialog>
+
   <script src="/static/app.js"></script>
 </body>
 </html>

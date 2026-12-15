@@ -1,16 +1,24 @@
-"""WebSocket /ws/kamera: browser mengirim frame JPEG, server menjalankan mesin SAHABAT dan mengirim status untuk layar.
+"""WebSocket kamera: browser (/ws/kamera), penghubung CCTV (/ws/penghubung), dan halaman guru (/ws/pantau).
 
-Aturan:
-- pesan pertama WAJIB JSON {"token": "..."} (token sesi guru); token tidak pernah ada di alamat URL (yang bisa tercatat di log);
-- Origin harus sama dengan Host (menolak halaman milik situs lain yang mencoba memakai sesi Anda);
-- kapasitas dibatasi (total dan per sekolah) supaya VPS tidak kewalahan; yang melebihi ditolak dengan pesan jelas;
-- sesi yang diam lebih dari IDLE_S ditutup; folder klip dipisah per sekolah dan retensinya mengikuti pengaturan sekolah.
+Aturan bersama:
+- pesan pertama WAJIB JSON berisi token; token tidak pernah ada di alamat URL (yang bisa tercatat di log);
+- halaman web (kamera dan pantau) harus punya Origin yang sama dengan Host (menolak situs lain yang mencoba memakai sesi Anda);
+  penghubung bukan browser, jadi SEBALIKNYA: sambungan yang membawa Origin ditolak;
+- kapasitas dibatasi (total dan per sekolah, dihitung per KAMERA) supaya VPS tidak kewalahan;
+- sesi yang diam lebih dari IDLE_S ditutup; folder klip dipisah per sekolah dan retensinya mengikuti pengaturan sekolah;
+- satu Riwayat per sekolah dipakai bersama semua kameranya (bukan satu per sesi).
+
+Protokol penghubung: pesan pertama {"token", "kamera": [{"id": 0-63, "nama": "..."}]}; jawaban {"ok", "diterima", "ditolak"};
+lalu tiap frame = 1 byte nomor kamera + JPEG, dan server membalas {"kamera": n, ...status} per frame (penghubung mengirim frame
+berikutnya setelah balasan, jadi tidak membanjiri server).
 """
 from __future__ import annotations
 
 import asyncio
 import json
+import secrets
 import threading
+import time
 import traceback
 from pathlib import Path
 from typing import Callable
@@ -21,14 +29,21 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
+from sahabat.types import SKELETON_EDGES
+
+from .hub import Hub
 from .sesi_kamera import SesiKamera, buat_riwayat
 from .store import Toko
 
 IDLE_S = 60.0
 TOKEN_TUNGGU_S = 10.0
+PERIKSA_SESI_S = 30.0
+MAKS_KAMERA_PENGHUBUNG = 8
 WEB_DIR = Path(__file__).resolve().parent / "web"
-KODE_DITOLAK = 4403
+KODE_DAFTAR_SALAH = 4400
 KODE_BELUM_MASUK = 4401
+KODE_DITOLAK = 4403
+KODE_DIGANTI = 4409
 KODE_PENUH = 4429
 
 CSP = ("default-src 'self'; connect-src 'self' ws: wss:; img-src 'self' data: blob:; media-src 'self' blob:; "
@@ -36,7 +51,7 @@ CSP = ("default-src 'self'; connect-src 'self' ws: wss:; img-src 'self' data: bl
 
 
 class Kapasitas:
-    """Batas jumlah sesi kamera yang berjalan bersamaan, total dan per sekolah."""
+    """Batas jumlah sesi kamera yang berjalan bersamaan, total dan per sekolah (satu kamera = satu sesi)."""
 
     def __init__(self, maks_total: int = 3, maks_sekolah: int = 2) -> None:
         self.maks_total, self.maks_sekolah = maks_total, maks_sekolah
@@ -63,14 +78,55 @@ class Kapasitas:
             return sum(self._per.values())
 
 
-def engine_nyata(riwayat):
+class RegistriRiwayat:
+    """Satu Riwayat per sekolah, dipakai bersama semua kamera sekolah itu dan ditutup saat kamera terakhirnya selesai.
+    Pengaturan sekolah (simpan klip, penyamaran, retensi) dibaca saat Riwayat dibuka; perubahan berlaku pada sesi berikutnya
+    setelah semua kamera sekolah itu berhenti."""
+
+    def __init__(self, data_dir: Path, toko: Toko, buat: Callable = buat_riwayat) -> None:
+        self.data_dir, self.toko, self._buat = Path(data_dir), toko, buat
+        self._ada: dict[int, list] = {}                # sekolah_id -> [riwayat, jumlah pemakai]
+        self._lock = threading.Lock()
+
+    def ambil(self, sekolah_id: int):
+        with self._lock:
+            entri = self._ada.get(sekolah_id)
+            if entri is None:
+                riwayat = self._buat(self.data_dir / "klip" / str(sekolah_id), self.toko.sekolah(sekolah_id))
+                riwayat.prune()
+                entri = self._ada[sekolah_id] = [riwayat, 0]
+            entri[1] += 1
+            return entri[0]
+
+    def lepas(self, sekolah_id: int) -> None:
+        with self._lock:
+            entri = self._ada.get(sekolah_id)
+            if entri is None:
+                return
+            entri[1] -= 1
+            if entri[1] <= 0:
+                del self._ada[sekolah_id]
+                close = getattr(entri[0], "close", None)
+                if callable(close):
+                    try:
+                        close()
+                    except Exception:
+                        pass
+
+    def jumlah(self) -> int:
+        with self._lock:
+            return len(self._ada)
+
+
+def engine_nyata(riwayat, kamera: tuple[str, str] = ("", "")):
     """Mesin sungguhan (model dan YOLO dimuat di sini, sehingga hanya terjadi saat ada sesi)."""
     from sahabat.config import Config
     from sahabat.engine import Engine
     from sahabat.pose import YoloPose
     from sahabat.profil_kamera import model_untuk
     models = model_untuk("dada")
-    return Engine(Config(), None, YoloPose(416), riwayat=riwayat, violence_model=models.violence, fall_model=models.fall)
+    return Engine(Config(), None, YoloPose(416), riwayat=riwayat, violence_model=models.violence, fall_model=models.fall,
+                  kamera=kamera)
 
 
 def _origin_sah(ws: WebSocket) -> bool:
@@ -80,10 +136,31 @@ def _origin_sah(ws: WebSocket) -> bool:
     return urlsplit(origin).netloc.lower() == (ws.headers.get("host") or "").lower()
 
 
+def _daftar_kamera_sah(nilai) -> list[tuple[int, str]] | None:
+    """Daftar kamera dari penghubung: id 0-63 unik, nama teks pendek tanpa karakter kontrol, paling banyak 8."""
+    if not isinstance(nilai, list) or not 1 <= len(nilai) <= MAKS_KAMERA_PENGHUBUNG:
+        return None
+    hasil, ids = [], set()
+    for item in nilai:
+        if not isinstance(item, dict):
+            return None
+        cid, nama = item.get("id"), item.get("nama")
+        if isinstance(cid, bool) or not isinstance(cid, int) or not 0 <= cid <= 63 or cid in ids:
+            return None
+        if not isinstance(nama, str) or not 1 <= len(nama.strip()) <= 40 or any(ord(c) < 32 for c in nama):
+            return None
+        ids.add(cid)
+        hasil.append((cid, nama.strip()))
+    return hasil
+
+
 def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callable = engine_nyata,
-                  kapasitas: Kapasitas | None = None) -> Kapasitas:
+                  kapasitas: Kapasitas | None = None, hub: Hub | None = None) -> Kapasitas:
     kapasitas = kapasitas or Kapasitas()
-    data_dir = Path(data_dir)
+    hub = hub or Hub()
+    registri = RegistriRiwayat(data_dir, toko)
+    penghubung_aktif: dict[int, WebSocket] = {}
+    app.state.hub, app.state.registri = hub, registri
 
     @app.middleware("http")
     async def kebijakan_halaman(request, call_next):
@@ -100,19 +177,40 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
     if WEB_DIR.is_dir():
         app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
 
+    async def terima_hello(ws: WebSocket) -> dict | None:
+        try:
+            awal = json.loads(await asyncio.wait_for(ws.receive_text(), TOKEN_TUNGGU_S))
+        except (asyncio.TimeoutError, ValueError, RuntimeError, KeyError):
+            return None
+        return awal if isinstance(awal, dict) else None
+
+    async def buka_sesi(sekolah_id: int, perangkat: dict, kamera: tuple[str, str]) -> SesiKamera:
+        """Riwayat bersama sekolah + mesin baru untuk kamera ini. Bila gagal, semuanya dikembalikan."""
+        riwayat = registri.ambil(sekolah_id)
+        try:
+            engine = await run_in_threadpool(buat_engine, riwayat, kamera)
+        except BaseException:
+            registri.lepas(sekolah_id)
+            raise
+        return SesiKamera(engine, riwayat, toko, perangkat, kamera=kamera)
+
+    def selesai_sesi(sekolah_id: int, sesi: SesiKamera) -> None:
+        """Pembukuan yang TIDAK boleh terlewat: sengaja tanpa await. Tugas penanganan WebSocket bisa dibatalkan di tengah blok
+        pembersihan (klien putus, server dimatikan); await di sini berarti kapasitas tidak pernah kembali sampai server hidup
+        ulang. Penghentian mesin berjalan di thread sendiri supaya tidak menunggu."""
+        kapasitas.lepas(sekolah_id)
+        registri.lepas(sekolah_id)
+        threading.Thread(target=sesi.tutup, name="tutup-sesi", daemon=True).start()
+
+    # ---------------------------------------------------------------- kamera dari browser
     @app.websocket("/ws/kamera")
     async def kamera(ws: WebSocket):
         if not _origin_sah(ws):
             await ws.close(code=KODE_DITOLAK)
             return
         await ws.accept()
-        try:
-            awal = json.loads(await asyncio.wait_for(ws.receive_text(), TOKEN_TUNGGU_S))
-            token = awal.get("token") if isinstance(awal, dict) else None
-        except (asyncio.TimeoutError, ValueError, RuntimeError, KeyError):
-            await ws.close(code=KODE_BELUM_MASUK)
-            return
-        pengguna = toko.pengguna_dari_token(token)
+        awal = await terima_hello(ws)
+        pengguna = toko.pengguna_dari_token(awal.get("token") if awal else None)
         if pengguna is None:
             await ws.send_json({"ok": False, "error": "Belum masuk atau sesi sudah habis."})
             await ws.close(code=KODE_BELUM_MASUK)
@@ -122,22 +220,24 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
             await ws.send_json({"ok": False, "error": "Server sedang penuh. Coba lagi beberapa menit lagi."})
             await ws.close(code=KODE_PENUH)
             return
-        sesi = None
+        sesi, kunci = None, f"browser:{secrets.token_hex(3)}"
         try:
             pengaturan = toko.sekolah(sekolah_id)
-            riwayat = buat_riwayat(data_dir / "klip" / str(sekolah_id), pengaturan)
-            riwayat.prune()
-            engine = await run_in_threadpool(buat_engine, riwayat)
-            sesi = SesiKamera(engine, riwayat, toko, toko.perangkat_browser(sekolah_id))
+            sesi = await buka_sesi(sekolah_id, toko.perangkat_browser(sekolah_id), ("", "Kamera browser"))
+            hub.kamera_muncul(sekolah_id, kunci, "Kamera browser", "browser")
+            hub.daftar_ack(sekolah_id, kunci, lambda sesi=sesi: run_in_threadpool(sesi.ack))
             await ws.send_json({"ok": True, "sekolah": pengaturan["nama"], "klip": pengaturan["unggah_klip"],
-                                "samarkan": pengaturan["samarkan_klip"]})
-            print(f"[kamera] sesi dimulai: sekolah {sekolah_id}, aktif {kapasitas.aktif()}", flush=True)
+                                "samarkan": pengaturan["samarkan_klip"], "tulang": [list(e) for e in SKELETON_EDGES],
+                                "kunci": kunci})
+            print(f"[kamera] sesi browser dimulai: sekolah {sekolah_id}, aktif {kapasitas.aktif()}", flush=True)
             while True:
                 pesan = await asyncio.wait_for(ws.receive(), IDLE_S)
                 if pesan["type"] == "websocket.disconnect":
                     break
                 if pesan.get("bytes") is not None:
-                    await ws.send_json(await run_in_threadpool(sesi.proses, pesan["bytes"]))
+                    status = await run_in_threadpool(sesi.proses, pesan["bytes"], True)       # True: sertakan kerangka
+                    hub.status(sekolah_id, kunci, status)
+                    await ws.send_json(status)
                 elif pesan.get("text"):
                     try:
                         isi = json.loads(pesan["text"])
@@ -158,10 +258,193 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
             except Exception:
                 pass                                      # sambungan sudah putus
         finally:
+            hub.kamera_hilang(sekolah_id, kunci)
             if sesi is not None:
-                await run_in_threadpool(sesi.tutup)
-                print(f"[kamera] sesi selesai: sekolah {sekolah_id}", flush=True)
-            kapasitas.lepas(sekolah_id)
+                selesai_sesi(sekolah_id, sesi)
+                print(f"[kamera] sesi browser selesai: sekolah {sekolah_id}", flush=True)
+            else:
+                kapasitas.lepas(sekolah_id)
+            try:
+                await ws.close()
+            except Exception:
+                pass
+
+    # ---------------------------------------------------------------- penghubung CCTV
+    @app.websocket("/ws/penghubung")
+    async def penghubung(ws: WebSocket):
+        if ws.headers.get("origin") is not None:          # penghubung bukan browser: halaman web mana pun tidak boleh memakainya
+            await ws.close(code=KODE_DITOLAK)
+            return
+        await ws.accept()
+        awal = await terima_hello(ws)
+        perangkat = toko.perangkat_dari_token(awal.get("token") if awal else None)
+        if perangkat is None:
+            await ws.send_json({"ok": False, "error": "Penghubung tidak dikenal atau sudah dicabut."})
+            await ws.close(code=KODE_BELUM_MASUK)
+            return
+        daftar = _daftar_kamera_sah(awal.get("kamera"))
+        if daftar is None:
+            await ws.send_json({"ok": False, "error": f"Daftar kamera tidak valid (1-{MAKS_KAMERA_PENGHUBUNG} kamera, id 0-63)."})
+            await ws.close(code=KODE_DAFTAR_SALAH)
+            return
+        sekolah_id, dev_id = perangkat["sekolah_id"], perangkat["id"]
+        lama = penghubung_aktif.get(dev_id)
+        penghubung_aktif[dev_id] = ws
+        if lama is not None:                              # sambungan lama yang menggantung (jaringan putus) digantikan
+            try:
+                await lama.close(code=KODE_DIGANTI)
+            except Exception:
+                pass
+        sesi_per: dict[int, SesiKamera] = {}
+        kunci_per: dict[int, str] = {}
+        antre: dict[int, asyncio.Queue] = {}
+        tugas: list[asyncio.Task] = []
+        kunci_kirim = asyncio.Lock()
+
+        async def kirim(data: dict) -> None:
+            async with kunci_kirim:
+                await ws.send_json(data)
+
+        async def kerja(cid: int) -> None:
+            sesi, kunci = sesi_per[cid], kunci_per[cid]
+            while True:
+                jpeg = await antre[cid].get()
+                try:
+                    status = await run_in_threadpool(sesi.proses, jpeg)
+                except Exception as exc:
+                    print(f"[penghubung] kamera {cid} sekolah {sekolah_id} gagal: {exc.__class__.__name__}: {exc}", flush=True)
+                    traceback.print_exc()
+                    await kirim({"kamera": cid, "ok": False, "error": f"Mesin deteksi gagal ({exc.__class__.__name__})."})
+                    return
+                hub.status(sekolah_id, kunci, status)
+                await kirim({"kamera": cid, **status})
+
+        try:
+            diterima, ditolak = [], []
+            for cid, nama in daftar:
+                if not kapasitas.ambil(sekolah_id):
+                    ditolak.append({"id": cid, "alasan": "Server sedang penuh."})
+                    continue
+                try:
+                    sesi_per[cid] = await buka_sesi(sekolah_id, perangkat, (f"cctv{cid}", nama))
+                except Exception as exc:
+                    kapasitas.lepas(sekolah_id)
+                    print(f"[penghubung] kamera {cid} sekolah {sekolah_id} gagal dibuka: {exc.__class__.__name__}: {exc}", flush=True)
+                    traceback.print_exc()
+                    ditolak.append({"id": cid, "alasan": f"Mesin deteksi gagal dimuat ({exc.__class__.__name__})."})
+                    continue
+                except BaseException:                      # dibatalkan saat mesin dibangun: tempat yang diambil harus kembali
+                    kapasitas.lepas(sekolah_id)
+                    raise
+                kunci_per[cid] = f"cctv:{dev_id}:{cid}"
+                antre[cid] = asyncio.Queue(maxsize=1)
+                hub.kamera_muncul(sekolah_id, kunci_per[cid], nama, "cctv")
+                hub.daftar_ack(sekolah_id, kunci_per[cid], lambda sesi=sesi_per[cid]: run_in_threadpool(sesi.ack))
+                diterima.append(cid)
+            await kirim({"ok": bool(diterima), "diterima": diterima, "ditolak": ditolak})
+            if not diterima:
+                await ws.close(code=KODE_PENUH)
+                return
+            print(f"[penghubung] tersambung: sekolah {sekolah_id}, kamera {diterima}, aktif {kapasitas.aktif()}", flush=True)
+            tugas = [asyncio.create_task(kerja(cid)) for cid in diterima]
+            while True:
+                pesan = await asyncio.wait_for(ws.receive(), IDLE_S)
+                if pesan["type"] == "websocket.disconnect":
+                    break
+                data = pesan.get("bytes")
+                if data is not None and len(data) > 1:
+                    q = antre.get(data[0])
+                    if q is not None:
+                        if q.full():
+                            q.get_nowait()                # hanya frame terbaru yang berguna
+                        q.put_nowait(bytes(data[1:]))
+                elif pesan.get("text"):
+                    try:
+                        isi = json.loads(pesan["text"])
+                    except ValueError:
+                        continue
+                    if isinstance(isi, dict) and isi.get("aksi") == "ack" and isi.get("kamera") in sesi_per:
+                        await kirim({"kamera": isi["kamera"], "ok": True,
+                                     "ack": await run_in_threadpool(sesi_per[isi["kamera"]].ack)})
+        except asyncio.TimeoutError:
+            pass
+        except WebSocketDisconnect:
+            pass
+        except Exception as exc:
+            print(f"[penghubung] sekolah {sekolah_id} gagal: {exc.__class__.__name__}: {exc}", flush=True)
+            traceback.print_exc()
+        finally:
+            for t in tugas:                                # dibatalkan saja; selesai sendiri di putaran berikutnya
+                t.cancel()
+            for cid, sesi in sesi_per.items():
+                hub.kamera_hilang(sekolah_id, kunci_per[cid])
+                selesai_sesi(sekolah_id, sesi)
+            if penghubung_aktif.get(dev_id) is ws:
+                del penghubung_aktif[dev_id]
+            if sesi_per:
+                print(f"[penghubung] selesai: sekolah {sekolah_id}, kamera {list(sesi_per)}", flush=True)
+            try:
+                await ws.close()
+            except Exception:
+                pass
+
+    # ---------------------------------------------------------------- halaman guru (pantau)
+    @app.websocket("/ws/pantau")
+    async def pantau(ws: WebSocket):
+        if not _origin_sah(ws):
+            await ws.close(code=KODE_DITOLAK)
+            return
+        await ws.accept()
+        awal = await terima_hello(ws)
+        token = awal.get("token") if awal else None
+        pengguna = toko.pengguna_dari_token(token)
+        if pengguna is None:
+            await ws.send_json({"tipe": "keluar", "error": "Belum masuk atau sesi sudah habis."})
+            await ws.close(code=KODE_BELUM_MASUK)
+            return
+        sekolah_id = pengguna["sekolah_id"]
+        antrean = hub.daftar_penonton(sekolah_id)
+
+        async def penyiar() -> None:
+            terakhir = time.monotonic()
+            await ws.send_json({"tipe": "daftar", "kamera": hub.snapshot(sekolah_id)})
+            while True:
+                try:
+                    pesan = await asyncio.wait_for(antrean.get(), PERIKSA_SESI_S)
+                except asyncio.TimeoutError:
+                    pesan = None
+                if time.monotonic() - terakhir >= PERIKSA_SESI_S:       # sesi yang habis atau dicabut tidak boleh terus menonton
+                    terakhir = time.monotonic()
+                    if toko.pengguna_dari_token(token) is None:
+                        await ws.send_json({"tipe": "keluar", "error": "Sesi sudah habis. Masuk lagi."})
+                        return
+                if pesan is not None:
+                    await ws.send_json(pesan)
+
+        async def pembaca() -> None:
+            while True:
+                pesan = await ws.receive()
+                if pesan["type"] == "websocket.disconnect":
+                    return
+                if not pesan.get("text"):
+                    continue
+                try:
+                    isi = json.loads(pesan["text"])
+                except ValueError:
+                    continue
+                if isinstance(isi, dict) and isi.get("aksi") == "ack" and isinstance(isi.get("kunci"), str):
+                    hasil = await hub.ack(sekolah_id, isi["kunci"])
+                    antrean.put_nowait({"tipe": "ack", "kunci": isi["kunci"], "ok": hasil is not None, "ditutup": bool(hasil)})
+
+        tugas = [asyncio.create_task(penyiar()), asyncio.create_task(pembaca())]
+        try:
+            await asyncio.wait(tugas, return_when=asyncio.FIRST_COMPLETED)
+        except Exception:
+            pass
+        finally:
+            for t in tugas:
+                t.cancel()
+            hub.lepas_penonton(sekolah_id, antrean)
             try:
                 await ws.close()
             except Exception:

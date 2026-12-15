@@ -22,7 +22,7 @@ class PoseKosong:
         return []
 
 
-def engine_tiruan(riwayat):
+def engine_tiruan(riwayat, kamera=("", "")):
     return Engine(Config(), None, PoseKosong(), riwayat=riwayat)
 
 
@@ -85,6 +85,7 @@ def test_non_json_first_message_is_refused(lingkungan):
     c, _, _ = lingkungan
     with c.websocket_connect("/ws/kamera", headers=ORIGIN) as ws:
         ws.send_text("bukan json")
+        assert ws.receive_json()["ok"] is False                 # dijelaskan, tidak hanya ditutup
         assert kode_tutup(ws) == KODE_BELUM_MASUK
 
 
@@ -93,6 +94,9 @@ def test_frames_become_status_and_ack_is_answered(lingkungan):
     with c.websocket_connect("/ws/kamera", headers=ORIGIN) as ws:
         ws.send_json({"token": token})
         hello = ws.receive_json()
+        assert hello.pop("kunci").startswith("browser:")                    # supaya halaman tidak memproses statusnya dua kali
+        tulang = hello.pop("tulang")                                       # sambungan titik tubuh untuk digambar di layar
+        assert len(tulang) == 12 and all(len(e) == 2 for e in tulang)
         assert hello == {"ok": True, "sekolah": "SMP 29", "klip": False, "samarkan": True}      # klip mati bawaan, kepala disamarkan
         ws.send_bytes(jpeg())
         status = ws.receive_json()
@@ -133,7 +137,7 @@ def test_a_failing_engine_tells_the_browser_why_logs_it_and_releases_the_slot(tm
     toko = Toko(tmp_path / "gagal.db")
     app = create_app(toko, kode_daftar=UNDANGAN)
 
-    def engine_rusak(riwayat):
+    def engine_rusak(riwayat, kamera=("", "")):
         raise OSError("model tidak bisa dimuat")
 
     kapasitas = pasang_kamera(app, toko, tmp_path, buat_engine=engine_rusak, kapasitas=Kapasitas(maks_total=1, maks_sekolah=1))
@@ -158,4 +162,4 @@ def test_a_normal_session_is_logged_start_and_end(lingkungan, capsys):
         assert ws.receive_json()["ok"] is True
     time.sleep(0.3)
     keluar = capsys.readouterr().out
-    assert "[kamera] sesi dimulai: sekolah 1" in keluar and "[kamera] sesi selesai: sekolah 1" in keluar
+    assert "[kamera] sesi browser dimulai: sekolah 1" in keluar and "[kamera] sesi browser selesai: sekolah 1" in keluar
