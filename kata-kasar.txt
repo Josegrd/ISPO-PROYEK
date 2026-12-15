@@ -1,12 +1,13 @@
-# Daftar kata kasar SAHABAT Sekolah. Satu kata per baris.
+# Daftar kata kasar SAHABAT Sekolah. Satu kata per baris, huruf a-z saja.
 # Baris berawalan # adalah catatan dan diabaikan.
-# Hanya 40 kata pertama yang diberikan ke pengenal ucapan sebagai petunjuk,
-# jadi kata yang paling penting ditaruh di atas. Ejaan lain = baris tersendiri.
+# Hanya 40 kata pertama yang diberikan ke pengenal ucapan sebagai petunjuk ejaan,
+# jadi blok "Inti" di bawah sengaja berisi 40 kata yang paling sering dan paling sulit dieja. Jangan disisipi.
+# Ejaan lain = baris tersendiri. Kata dobel diambil sekali.
 # Huruf yang dipanjangkan (anjiiir) dan akhiran pendek (-i, -e, -ne, -nya, -mu, -ku, -lah, -an)
-# sudah dikenali sendiri; tidak perlu ditulis.
+# sudah dikenali sendiri; tidak perlu ditulis. Pencocokan ketat: tidak ada pencocokan "mirip".
 # Perubahan berkas ini baru terbaca setelah aplikasi dinyalakan ulang.
 
-# --- Indonesia ---
+# --- Inti (40 kata pertama = petunjuk untuk pengenal ucapan) ---
 anjing
 anjir
 anjay
@@ -22,8 +23,6 @@ bego
 brengsek
 kampret
 sialan
-
-# --- Jawa ---
 asu
 jancok
 jancuk
@@ -31,8 +30,6 @@ dancok
 ndasmu
 raimu
 gathel
-
-# --- Inggris ---
 fuck
 fucking
 shit
@@ -40,8 +37,126 @@ bitch
 asshole
 bastard
 motherfucker
+pantek
+pukimak
+keparat
+bangke
+bacot
+jembut
+peler
+ngewe
+cuk
+jamput
+pussy
 
-# Kata di bawah ini juga kata biasa, jadi dimatikan.
+# --- Indonesia: umpatan dan hinaan ---
+anjim
+kimak
+puki
+bedebah
+laknat
+kunyuk
+sontoloyo
+bejat
+biadab
+mampus
+modar
+berengsek
+goblog
+gublok
+geblek
+bloon
+dungu
+idiot
+kehed
+ngehe
+taik
+telek
+jahanam
+
+# --- Indonesia: kata jorok dan seksual ---
+entot
+kentot
+kentu
+ngaceng
+sange
+ngocok
+colmek
+toket
+itil
+silit
+bokep
+porno
+mesum
+cabul
+bugil
+jablay
+lonte
+pelacur
+sundal
+pecun
+perek
+bispak
+jalang
+bencong
+
+# --- Jawa dan daerah lain ---
+dancuk
+diancuk
+diancok
+jancuki
+matane
+raine
+cocot
+bajindul
+
+# --- Inggris: umpatan ---
+fucker
+fucked
+fucks
+fuckin
+shitty
+shits
+bullshit
+bitches
+bastards
+assholes
+motherfucking
+dumbass
+jackass
+dipshit
+dickhead
+douche
+douchebag
+wanker
+bollocks
+bugger
+arsehole
+scumbag
+goddamn
+piss
+pissed
+twat
+
+# --- Inggris: jorok, seksual, dan hinaan ---
+cunt
+slut
+whore
+horny
+blowjob
+handjob
+dildo
+porn
+masturbate
+faggot
+fag
+retard
+retarded
+nigger
+nigga
+moron
+
+# Kata di bawah ini juga kata biasa atau terlalu sering salah kenal, jadi dimatikan.
 # Hapus tanda # di depannya untuk mengaktifkan.
 # matamu
 # babi
@@ -51,3 +166,29 @@ motherfucker
 # bodoh
 # dick
 # damn
+# cock
+# hell
+# crap
+# stupid
+# dumb
+# loser
+# jerk
+# suck
+# sucks
+# sex
+# seks
+# cum
+# hoe
+# homo
+# banci
+# cacat
+# autis
+# setan
+# iblis
+# kirik
+# sial
+# gila
+# sinting
+# prick
+# gembel
+# jangkrik

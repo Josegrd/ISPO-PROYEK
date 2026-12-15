@@ -38,7 +38,8 @@ def test_shipped_list_has_the_owner_examples_and_no_everyday_words():
     words = load_words(WORDS_PATH)
     assert {"anjir", "anjay", "asu", "kontol", "jancok", "fuck"} <= set(words)
     assert not {"babi", "monyet", "tai", "cok", "bodoh", "matamu"} & set(words)   # "matamu" juga berarti "mata kamu"
-    assert len(words) <= 40                                         # semuanya muat di petunjuk
+    from sahabat.config import Config
+    assert {"anjir", "anjay", "asu", "kontol", "jancok", "fuck"} <= set(words[:Config().words_prompt_limit])  # petunjuk memuat inti
 
 
 # ---- kata yang dipanjangkan atau diberi imbuhan (temuan uji pemilik proyek, 15 November 2026) ----
