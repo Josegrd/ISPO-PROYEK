@@ -86,6 +86,21 @@ yang diset di papan** (`target_ip`, port 5005 pada papan yang diamati). Diamati 
 - Bingkai 192 subcarrier terdiri dari tiga blok 64 (bagian sinyal yang berbeda) dengan tingkat derau sangat berbeda; blok ketiga paling berderau.
   Cara menghitung skor yang terbaik dipilih dari data berlabel (uji di bawah), bukan ditebak.
 
+## 3c. Tampil di aplikasi lokal (satu layar dengan kamera)
+Sensor yang sama (daftar dari `sensor tambah`) bisa tampil sebagai chip di aplikasi lokal, dengan teks dan warna yang sama dengan halaman cloud:
+```
+SAHABAT_SENSOR=1 .venv/bin/python -m sahabat        # Windows: set SAHABAT_SENSOR=1 lalu jalankan seperti biasa
+```
+- Hanya menampilkan; tidak membunyikan alarm dan tidak mengubah bar kamera.
+- Satu sensor hanya boleh dibaca satu program: jangan jalankan `penghubung jalan` dengan sensor yang sama bersamaan (yang kedua dilewati dengan pesan).
+- Jalur ujung ke ujung (paket UDP berformat RuView -> penghubung -> chip di halaman web) sudah diuji dengan pengirim SIMULASI, bukan papan asli:
+  tenang lalu gerak berubah dari "tenang" ke "ada gerakan". Itu membuktikan kode tampilannya, bukan kemampuan papan atau ambangnya.
+
+## 3d. Port USB papan: pilih yang mana
+ESP32-S3 punya dua port. Port **UART** (lewat chip penerjemah) dipakai log dan flash; membuka port ini dari program bisa mereset papan lewat DTR/RTS.
+Port **USB** bawaan chip (muncul sebagai "Espressif Device", `/dev/cu.usbmodem...`) tidak punya jalur reset lewat DTR/RTS. Firmware RuView mengirim CSI lewat
+WiFi (UDP), jadi papan harus tersambung WiFi dan `target_ip` papan harus alamat komputer ini; tanpa itu chip akan "tanpa data".
+
 ## 4. Uji sebelum dipercaya (wajib)
 ```
 .venv/bin/python -m penghubung sensor uji --detik 30 [--rekam uji.csv]

@@ -301,7 +301,7 @@ def _login_page(message: str = "") -> str:
             '<button type="submit">Buka layar</button></form></body></html>')
 
 
-def create_app(engine, listener=None, inputs=None, lan=None, kamera=None, mode=None) -> FastAPI:
+def create_app(engine, listener=None, inputs=None, lan=None, kamera=None, mode=None, sensor=None) -> FastAPI:
     kamera = kamera if kamera is not None else default_store()      # daftar kamera CCTV (data/kamera.json)
     if inputs is None and getattr(engine, "source", None) is not None:
         from .input_control import InputDevices
@@ -429,6 +429,8 @@ def create_app(engine, listener=None, inputs=None, lan=None, kamera=None, mode=N
                     await socket.close(code=1008)                  # kode diganti atau jaringan dimatikan
                     return
                 state = with_cctv(_state(engine, listener, inputs))
+                if sensor is not None:
+                    state["sensor"] = sensor.snapshot()          # chip sensor WiFi; tidak memengaruhi bar atau alarm
                 state["lokal"] = local
                 if local and lan is not None:
                     state["jaringan"] = {"hidup": lan.enabled, "penonton": lan.viewers}

@@ -281,6 +281,13 @@ button:focus-visible { outline: 0.5vh solid #ffd43b; outline-offset: 0.3vh; }
 #zone-save { background: var(--green); }
 #zone-message { min-height: 22px; margin: 10px 0 0 !important; font-size: 14px; }
 
+/* ---- Sensor WiFi ---- */
+#sensor-strip { position: fixed; left: 1vw; top: 9vh; z-index: 6; display: flex; gap: 6px; flex-wrap: wrap; }
+#sensor-strip .cip { padding: 0.6vh 1.2vw; border-radius: 999px; background: rgba(20, 20, 22, 0.78); color: #fff; font-size: 1.9vh; white-space: nowrap; cursor: help; }
+#sensor-strip .cip::before { content: "● "; color: #a0a0a0; }
+#sensor-strip .cip[data-sensor="tenang"]::before { color: #34c759; }
+#sensor-strip .cip[data-sensor="ada_gerak"]::before { color: #f2c46d; }
+
 /* ---- Video cadangan dan volume di dialog Perangkat ---- */
 .video-tools { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
 .video-tools button, #volume-test { font-size: 14px; padding: 8px 12px; border-radius: 8px; background: #303944; color: #fff; }

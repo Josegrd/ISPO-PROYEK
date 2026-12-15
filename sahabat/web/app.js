@@ -287,6 +287,7 @@
     $("words").disabled = w.status === "tidak_tersedia";
     $("words-notice").textContent = w.notice;
     $("words-notice").hidden = !w.notice;
+    renderSensor(m.sensor || []);
     flipped = !!m.flip;
     $("flip").textContent = "Balik kiri-kanan: " + (flipped ? "hidup" : "mati");
     document.body.classList.toggle("noticing", !!w.notice);
@@ -302,6 +303,23 @@
     refreshSound();
     if (lastNoticeSeq !== null && w.notice_seq > lastNoticeSeq) beep();   // sesudah refreshSound: sirene menang
     lastNoticeSeq = w.notice_seq;
+  }
+
+  // Sensor WiFi (ESP32 + esp-csi): satu chip per sensor. Menunjukkan GERAK di sekitar jalur sinyal, bukan orang diam dan bukan jatuh; tambahan
+  // bagi kamera, tidak pernah membunyikan alarm. Teks dan warna sama dengan versi cloud.
+  const SENSOR_TEKS = { belum_kalibrasi: "belum dikalibrasi", tenang: "tenang", ada_gerak: "ada gerakan", tanpa_data: "tanpa data" };
+  function renderSensor(daftar) {
+    const box = $("sensor-strip");
+    box.hidden = !daftar.length;
+    box.textContent = "";
+    for (const z of daftar) {
+      const c = document.createElement("span");
+      c.className = "cip";
+      c.dataset.sensor = z.tingkat;
+      c.textContent = `Wi-Fi ${z.nama}: ${SENSOR_TEKS[z.tingkat] || z.tingkat}` + (z.tingkat === "ada_gerak" ? ` · ${z.skor}σ` : "");
+      c.title = `Sensor WiFi: ${z.paket} paket/dtk, RSSI ${z.rssi}. Mendeteksi gerak di sekitar sinyal, bukan jatuh.`;
+      box.append(c);
+    }
   }
 
   // ---- sambungan ----

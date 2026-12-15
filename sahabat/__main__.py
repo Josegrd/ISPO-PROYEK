@@ -197,7 +197,11 @@ def main() -> int:
             pass
     from .server import build_mode
     mode = build_mode(cfg, engine)
-    app = create_app(engine, listener, lan=lan, mode=mode)
+    sensor = None
+    if os.environ.get("SAHABAT_SENSOR") == "1":          # sensor WiFi dari konfigurasi penghubung (python -m penghubung sensor tambah ...)
+        from .sensor_lokal import SensorLokal
+        sensor = SensorLokal.dari_konfigurasi()
+    app = create_app(engine, listener, lan=lan, mode=mode, sensor=sensor)
     lan.app = app
     if cfg.cctv_enabled:
         print("Menyalakan Mode CCTV...")
@@ -236,6 +240,8 @@ def main() -> int:
         server.run(sockets=[sock])
     finally:
         lan.stop()
+        if sensor is not None:
+            sensor.tutup()
         if listener is not None:
             listener.stop()
         engine.stop()
