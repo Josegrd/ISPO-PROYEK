@@ -1,0 +1,88 @@
+# Setup ESP32-S3 (sensor WiFi RuView) dari nol, langkah demi langkah
+
+Hasil akhir: papan ESP32-S3 membaca sinyal WiFi di ruangan, dan statusnya ("tenang" / "ada gerakan", plus deteksi RuView) tampil sebagai chip di halaman
+SAHABAT (lokal dan cloud). Sensor ini **hanya indikator**: tidak mendeteksi jatuh dan tidak membunyikan alarm.
+
+Dibuktikan pada papan ESP32-S3 (revisi v0.2, flash 16 MB) dengan firmware RuView v0.8.16, Mac, dan WiFi `Djuara.id` (2,4 GHz). ESP32 biasa dan ESP32-C3 tidak didukung.
+
+## Yang dibutuhkan
+- 1 papan ESP32-S3 yang punya **dua** port USB: satu berlabel **COM/UART** (lewat chip penerjemah) dan satu berlabel **USB** (bawaan chip). Pakai **COM** untuk flash.
+- **Kabel USB data yang baik.** Ini sumber masalah terbesar kami: kabel yang hanya "mengisi daya" atau putus-nyambung membuat papan tampak mati atau hilang. Kalau papan
+  tidak muncul, ganti kabel dulu sebelum menyimpulkan papannya rusak.
+- Komputer yang akan menjalankan **penghubung** dan ada di WiFi yang sama dengan papan (Mac ini sekarang; nanti sebaiknya komputer sekolah yang selalu menyala).
+- Nama dan kata sandi WiFi 2,4 GHz. Kata sandi **diketik sendiri di terminal**, jangan dikirim ke siapa pun.
+
+Alat dan firmware sudah disiapkan di `data/esp32/` (tidak masuk git): `venv` (esptool), `8mb/` dan `4mb/` (firmware RuView v0.8.16, checksum cocok), `provision.py`.
+Tanyakan ukuran flash papan Anda dengan langkah 2; papan 16 MB memakai folder `8mb`.
+
+## Langkah 1: colok papan dan cari port-nya
+Colok kabel ke port **COM**. Lalu:
+```
+ls /dev/cu.*
+```
+Muncul nama baru, misalnya `/dev/cu.usbmodem5D4F1418111`. Itulah `PORT` di bawah. Kalau tidak muncul apa pun: ganti kabel, lalu coba port Mac lain.
+
+## Langkah 2: periksa papan (hanya membaca)
+```
+cd /Users/user/Projects/djuara/olimpiade/ISPO-PROYEK/data/esp32
+./venv/bin/esptool --chip esp32s3 -p PORT flash-id
+```
+Harus tampil `Chip type: ESP32-S3` dan ukuran flash. Kalau gagal "Failed to connect": tahan tombol **BOOT**, tekan sebentar **RST**, lepas BOOT, lalu ulangi.
+
+## Langkah 3: pasang firmware RuView (menimpa isi papan)
+```
+cd 8mb
+../venv/bin/esptool --chip esp32s3 -p PORT -b 460800 write-flash --flash-mode dio --flash-size 8MB \
+  0x0 bootloader.bin 0x8000 partition-table.bin 0xf000 ota_data_initial.bin 0x20000 esp32-csi-node.bin
+```
+Tunggu sampai `Hash of data verified.` Jangan cabut kabel selama menulis. Kalau terputus di tengah, ulangi dari awal.
+
+## Langkah 4: beri WiFi dan alamat komputer
+```
+cd ..
+./venv/bin/python provision.py --port PORT --chip esp32s3 --ssid "Djuara.id" --target-ip ALAMAT_KOMPUTER --target-port 5005 --node-id 1
+```
+- Skrip akan menanyakan kata sandi WiFi secara tersembunyi: ketik sendiri.
+- `ALAMAT_KOMPUTER` = alamat IP komputer penghubung di WiFi yang sama (Mac: `ipconfig getifaddr en0`; saat ini 192.168.100.37). Papan mengirim datanya ke alamat ini, jadi
+  **kalau komputer pindah atau ganti alamat, ulangi langkah ini**. Sebaiknya reservasi alamat komputer di router (DHCP statis).
+
+## Langkah 5: pastikan papan mengirim data
+Cabut-colok papan (atau tekan RST), tunggu sekitar 20 detik. Lalu cari alamat papan di WiFi:
+```
+arp -an | grep -i "MAC_PAPAN"
+```
+(`MAC_PAPAN` dicetak di awal langkah 4 sebagai "Board MAC".) Tes cepat ada tidaknya data:
+```
+/Users/user/Projects/djuara/olimpiade/ISPO-PROYEK/.venv/bin/python -m penghubung sensor tambah --nama "Papan 1" --port udp:5005@ALAMAT_PAPAN
+/Users/user/Projects/djuara/olimpiade/ISPO-PROYEK/.venv/bin/python -m penghubung sensor live --detik 15
+```
+Harus tampil `paket/dtk` sekitar 30. Kalau 0: papan belum bergabung ke WiFi (SSID atau sandi salah, atau bukan 2,4 GHz), `ALAMAT_KOMPUTER` salah, atau program lain memakai
+port UDP 5005 (hanya satu program boleh: hentikan penghubung atau SAHABAT lain dulu).
+
+## Langkah 6: hubungkan ke web
+Penghubung yang sama dengan CCTV (`python -m penghubung jalan`) otomatis membawa sensor ke halaman cloud, dan `SAHABAT_SENSOR=1 python -m sahabat` menampilkannya di aplikasi
+lokal. Chip muncul di baris atas; klik untuk grafik. Awalnya "belum dikalibrasi" (abu-abu): itu wajar.
+
+## Langkah 7: kalibrasi dan uji (supaya angkanya berarti)
+Hentikan penghubung dan SAHABAT dulu (port 5005 harus bebas). Lalu, di terminal Anda:
+```
+.venv/bin/python -m penghubung sensor kalibrasi --detik 30        # ruangan kosong atau duduk tanpa bergerak
+.venv/bin/python -m penghubung sensor uji --detik 30 --mentah /tmp/uji-baru.npz   # diam, jalan, jalan, diam; ikuti aba-aba di layar
+```
+Hasil uji berisi dua blok: skor buatan kita dan deteksi bawaan RuView. Lolos hanya bila AUC ≥ 0,85 dan p < 0,01 di kedua putaran. Kalau tidak lolos, geser papan atau
+router (1-1,5 m di atas lantai, antena bebas, jauh dari logam, tidak di dalam tanah atau air) lalu ulangi. Jangan dipakai sebagai dasar keputusan sebelum lolos.
+
+## Kalau macet
+| Gejala | Penyebab dan jalan keluar |
+|---|---|
+| Papan tidak muncul di `ls /dev/cu.*`, atau sempat muncul lalu hilang | Ganti kabel (paling sering), pindah port Mac, colok langsung tanpa hub |
+| `Failed to connect to ESP32-S3` | Port yang salah (pakai COM), atau tahan BOOT lalu tekan RST |
+| Port muncul tetapi `No serial data received` | Papan masih berjalan dan tidak mau di-reset dari port USB bawaan: pindah ke port COM |
+| `paket/dtk` 0 | Lihat langkah 5 |
+| `Address already in use` pada port 5005 | Ada program lain (penghubung, SAHABAT, server RuView) yang sedang membaca; hentikan dulu |
+| Chip "tanpa data" | Papan berhenti mengirim: periksa daya, WiFi, dan alamat komputer |
+
+## Jangan lakukan
+- Jangan membuka port serial papan dari program lain saat papan jalan. Itu bisa me-reset papan.
+- Jangan mengirim kata sandi WiFi lewat chat atau menyimpannya di berkas yang masuk git.
+- Jangan mengklaim "mendeteksi jatuh dengan WiFi" di laporan tanpa hasil uji yang mendukung.

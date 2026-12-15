@@ -1,5 +1,7 @@
 # Sensor WiFi (ESP32-S3 + esp-csi): alur, pemasangan, dan cara mengujinya
 
+> **Baru mulai?** Ikuti panduan awal-sampai-akhir di [docs/SETUP-ESP32.md](../docs/SETUP-ESP32.md) (flash firmware RuView, WiFi, hubungkan ke web, kalibrasi). Dokumen ini lebih teknis.
+
 Sensor ini **menambah** kamera dengan satu parameter lain: seberapa besar sinyal WiFi di ruangan bergoyang karena ada gerakan. Ia
 **tidak mendeteksi jatuh**, tidak mendeteksi orang yang diam sempurna, dan **tidak pernah membunyikan alarm**. Nilainya baru dipercaya setelah
 lolos uji di ruangan Anda sendiri (lihat bagian 4).
