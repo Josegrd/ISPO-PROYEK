@@ -162,17 +162,9 @@
 
   // Sensor WiFi (ESP32 + esp-csi): satu chip per sensor. Menunjukkan GERAK di sekitar jalur sinyal, bukan orang diam dan bukan jatuh; tambahan
   // bagi kamera, tidak pernah membunyikan alarm. Data lebih dari 5 detik tanpa pembaruan ditandai "tanpa data".
-  const TEKS_SENSOR = { belum_kalibrasi: "belum dikalibrasi", tenang: "tenang", ada_gerak: "ada gerakan", tanpa_data: "tanpa data" };
+  // Chip dan grafik dikerjakan sahabat/web/sensor.js (dipakai bersama aplikasi lokal): klik chip untuk grafik skor beberapa menit terakhir.
   function renderSensor() {
-    const box = $("sensor-strip"); box.textContent = "";
-    box.hidden = !sensorWifi.size;
-    for (const z of sensorWifi.values()) {
-      const basi = Date.now() - z.terima > 5000;
-      const tingkat = basi ? "tanpa_data" : z.tingkat;
-      const c = node("span", `Wi-Fi ${z.nama}: ${TEKS_SENSOR[tingkat] || tingkat}` + (tingkat === "ada_gerak" ? ` · ${z.skor}σ` : ""), "cip");
-      c.dataset.sensor = tingkat; c.title = `Sensor WiFi: ${z.paket} paket/dtk, RSSI ${z.rssi}. Mendeteksi gerak di sekitar sinyal, bukan jatuh.`;
-      box.append(c);
-    }
+    SahabatSensor.masuk([...sensorWifi.entries()].map(([kunci, z]) => ({ ...z, kunci })));
   }
   setInterval(() => { if (sensorWifi.size) renderSensor(); }, 2000);
 

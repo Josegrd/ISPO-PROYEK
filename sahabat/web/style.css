@@ -283,7 +283,13 @@ button:focus-visible { outline: 0.5vh solid #ffd43b; outline-offset: 0.3vh; }
 
 /* ---- Sensor WiFi ---- */
 #sensor-strip { position: fixed; left: 1vw; top: 9vh; z-index: 6; display: flex; gap: 6px; flex-wrap: wrap; }
-#sensor-strip .cip { padding: 0.6vh 1.2vw; border-radius: 999px; background: rgba(20, 20, 22, 0.78); color: #fff; font-size: 1.9vh; white-space: nowrap; cursor: help; }
+#sensor-strip .cip { padding: 0.6vh 1.2vw; border-radius: 999px; background: rgba(20, 20, 22, 0.78); color: #fff; font-size: 1.9vh; white-space: nowrap; cursor: pointer; border: 0; }
+#sensor-dialog { width: min(780px, 95vw); border: 1px solid #536174; border-radius: 16px; padding: 20px 24px; background: #17212e; color: #fff; box-shadow: 0 20px 70px #0009; font-size: 16px; }
+#sensor-dialog::backdrop { background: #000b; }
+#sensor-dialog button { font-size: 15px; padding: 10px 16px; border-radius: 8px; background: #303944; color: #fff; }
+#sensor-dialog canvas { width: 100%; height: auto; border-radius: 8px; }
+#sensor-status { font-size: 20px; font-weight: 700; margin: 10px 0 2px; }
+#sensor-dialog .catatan { color: #b7c7da; font-size: 14px; line-height: 1.45; }
 #sensor-strip .cip::before { content: "● "; color: #a0a0a0; }
 #sensor-strip .cip[data-sensor="tenang"]::before { color: #34c759; }
 #sensor-strip .cip[data-sensor="ada_gerak"]::before { color: #f2c46d; }

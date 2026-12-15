@@ -31,7 +31,7 @@ from .rekam_suara import SUARA_DIR, baca_info
 from .store import Toko
 
 WEB_LOKAL = Path(sahabat.__file__).resolve().parent / "web"
-SKRIP_LOKAL = ("history.js", "inspeksi.js", "inspeksi-hitung.js", "ai.js")
+SKRIP_LOKAL = ("history.js", "inspeksi.js", "inspeksi-hitung.js", "ai.js", "sensor.js")
 BLOK_CSS = (("/* ---- Riwayat kejadian dan klip bukti ---- */", "/* ---- Zona pantau ---- */"),
             ("/* ---- Pemutar inspeksi klip (Riwayat) ---- */", "/* ---- Panel pendapat kedua AI ---- */"),
             ("/* ---- Panel pendapat kedua AI ---- */", None))          # None = sampai akhir berkas

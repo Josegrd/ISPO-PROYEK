@@ -236,3 +236,8 @@ dialog::backdrop { background: #000b; }
 #grid-kembali { position: fixed; z-index: 7; left: var(--pinggir); bottom: calc(var(--bar-h) + 14px); font-size: var(--f-kecil); padding: 8px 18px; border-radius: 999px; background: rgba(20, 20, 22, 0.88); }
 #strip .cip { cursor: pointer; border: 0; color: inherit; font: inherit; }
 .kartu-cctv button { margin-top: 8px; }
+
+/* ---- grafik sensor WiFi (sensor.js, dipakai bersama aplikasi lokal) ---- */
+#sensor-strip .cip { cursor: pointer; border: 0; color: inherit; font: inherit; }
+#sensor-dialog canvas { display: block; width: 100%; height: auto; border-radius: 8px; margin: 8px 0; }
+#sensor-status { font-size: 20px; font-weight: 700; margin: 6px 0 2px; }
