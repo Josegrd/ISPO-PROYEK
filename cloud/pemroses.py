@@ -32,7 +32,7 @@ from starlette.concurrency import run_in_threadpool
 from sahabat.types import SKELETON_EDGES
 
 from .hub import Hub
-from .sesi_kamera import SesiKamera, buat_riwayat
+from .sesi_kamera import SesiKamera, buat_riwayat, catat_kata_kasar
 from .store import Toko
 
 IDLE_S = 60.0
@@ -165,6 +165,8 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
         hub.pada_alarm = app.state.pemberi.beritahu            # alarm -> WhatsApp (bila token Fonnte dan nomor sekolah diatur)
     registri = RegistriRiwayat(data_dir, toko)
     penghubung_aktif: dict[int, WebSocket] = {}
+    sesi_aktif: dict[tuple[int, str], SesiKamera] = {}        # (sekolah, kunci kamera di Riwayat) -> sesi yang sedang berjalan
+    kata_terakhir: dict[tuple[int, str], float] = {}
     app.state.hub, app.state.registri = hub, registri
 
     @app.middleware("http")
@@ -200,7 +202,9 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
         ai = getattr(app.state, "ai_cloud", None)
         if ai is not None:
             engine.ai = ai.untuk(sekolah_id, riwayat)          # anotasi saja; aktif hanya bila admin sekolah menyalakannya
-        return SesiKamera(engine, riwayat, toko, perangkat, kamera=kamera)
+        sesi = SesiKamera(engine, riwayat, toko, perangkat, kamera=kamera)
+        sesi_aktif[(sekolah_id, kamera[0])] = sesi
+        return sesi
 
     def selesai_sesi(sekolah_id: int, sesi: SesiKamera) -> None:
         """Pembukuan yang TIDAK boleh terlewat: sengaja tanpa await. Tugas penanganan WebSocket bisa dibatalkan di tengah blok
@@ -208,7 +212,34 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
         ulang. Penghentian mesin berjalan di thread sendiri supaya tidak menunggu."""
         kapasitas.lepas(sekolah_id)
         registri.lepas(sekolah_id)
+        if sesi_aktif.get((sekolah_id, sesi.kamera[0])) is sesi:
+            del sesi_aktif[(sekolah_id, sesi.kamera[0])]
         threading.Thread(target=sesi.tutup, name="tutup-sesi", daemon=True).start()
+
+    def catat_kata(sekolah_id: int, kamera_kunci: str, nama: str, notice: str) -> None:
+        """Kata kasar -> Riwayat (jalan di thread pool; tidak pernah melempar galat). Satu entri per kamera tiap 30 detik, supaya
+        satu percakapan kasar tidak membanjiri Riwayat. Memakai sesi kamera yang sedang berjalan (klipnya ikut), atau Riwayat
+        sekolah langsung (tanpa klip) bila mikrofon dipakai tanpa kamera."""
+        try:
+            sekarang = time.monotonic()
+            kunci = (sekolah_id, kamera_kunci)
+            if sekarang - kata_terakhir.get(kunci, -1e9) < 30.0:
+                return
+            kata_terakhir[kunci] = sekarang
+            teks = notice.split(": ", 1)[-1][:80]
+            sesi = sesi_aktif.get(kunci)
+            if sesi is not None:
+                sesi.catat_kata(teks)
+                return
+            riwayat = registri.ambil(sekolah_id)
+            try:
+                catat_kata_kasar(riwayat, sekarang, kamera_kunci, nama, teks)
+            finally:
+                registri.lepas(sekolah_id)
+        except Exception as exc:
+            print(f"[kata] gagal dicatat di Riwayat: {exc.__class__.__name__}", flush=True)
+
+    app.state.catat_kata = catat_kata
 
     # ---------------------------------------------------------------- kamera dari browser
     @app.websocket("/ws/kamera")
@@ -353,8 +384,12 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
                 hub.daftar_ack(sekolah_id, kunci_per[cid], lambda sesi=sesi_per[cid]: run_in_threadpool(sesi.ack))
                 diterima.append(cid)
                 if cid in minta_audio and mulai_audio is not None:
-                    kunci_k = kunci_per[cid]
-                    h = mulai_audio(sekolah_id, nama, lambda teks, k=kunci_k, n=nama: hub.kata(sekolah_id, k, n, teks))
+                    kunci_k, loop = kunci_per[cid], asyncio.get_running_loop()
+
+                    def pada_kata(teks, k=kunci_k, n=nama, rk=f"cctv{dev_id}-{cid}"):
+                        hub.kata(sekolah_id, k, n, teks)
+                        loop.run_in_executor(None, catat_kata, sekolah_id, rk, n, teks)     # ke Riwayat, di luar event loop
+                    h = mulai_audio(sekolah_id, nama, pada_kata)
                     if h is not None:
                         audio_per[cid] = h
             await kirim({"ok": bool(diterima), "diterima": diterima, "ditolak": ditolak, "audio": sorted(audio_per)})

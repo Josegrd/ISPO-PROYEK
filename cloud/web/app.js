@@ -64,10 +64,25 @@
     layar("utama");
     hubungkanPantau();
     muatRingkasRiwayat(); clearInterval(timerRiwayat); timerRiwayat = setInterval(muatRingkasRiwayat, 20000);
+    perbaruiAi(); clearInterval(timerAi); timerAi = setInterval(perbaruiAi, 120000);
     perbaruiTampilan();
   }
 
+  // Penanda status AI di baris atas: aktif / mati / butuh klip / belum dipasang di server, beserta sisa kuota hari ini.
+  async function perbaruiAi() {
+    const chip = $("ai-chip");
+    const r = await api("/api/sekolah");
+    if (r.status !== 200) { chip.hidden = true; return; }
+    const d = r.data; let teks, status;
+    if (!d.ai_tersedia) { teks = "AI: belum dipasang di server"; status = "mati"; }
+    else if (!d.unggah_klip) { teks = "AI: mati (nyalakan Simpan klip)"; status = "mati"; }
+    else if (!d.ai_aktif) { teks = "AI: dimatikan admin"; status = "mati"; }
+    else { teks = "AI: aktif" + (d.ai_kuota ? " · sisa " + d.ai_kuota.sisa + "/" + d.ai_kuota.maks + " hari ini" : ""); status = d.ai_kuota && d.ai_kuota.sisa === 0 ? "habis" : "hidup"; }
+    chip.textContent = teks; chip.dataset.status = status; chip.hidden = false;
+  }
+
   function keluar(beritahu = true) {
+    clearInterval(timerAi); $("ai-chip").hidden = true;
     hentikan(); bongkarSuara();
     if (wsPantau) { try { wsPantau.close(); } catch (e) { /* sudah tertutup */ } wsPantau = null; }
     if (beritahu && token) api("/api/keluar", {}).catch(() => {});
@@ -465,7 +480,7 @@
   // Riwayat memakai history.js dan inspeksi.js lokal. Skrip itu menunggu dua peristiwa dari halaman: jumlah kejadian (untuk lencana dan
   // tombolnya) dan daftar kamera (untuk saringan). Keduanya dihitung dari /api/riwayat.
   window.SahabatLokasiKlip = "di server";
-  let timerRiwayat = null;
+  let timerAi = null, timerRiwayat = null;
   async function muatRingkasRiwayat() {
     const r = await api("/api/riwayat");
     if (r.status !== 200 || !r.data.ok) return;
@@ -495,6 +510,7 @@
     $("ai-pesan").textContent = r.status === 200 ? (r.data.ai_aktif ? "AI aktif." : "AI dimatikan.") : (r.data.error || "Gagal menyimpan.");
     if (r.status === 200) { $("ai-ortu").checked = false; $("ai-aktif").checked = !!r.data.ai_aktif; if (!$("atur-klip").checked && r.data.ai_aktif) $("atur-klip").checked = true; }
     else if ($("ai-aktif").checked) $("ai-aktif").checked = false;
+    perbaruiAi();
   }
 
   function daftarNomor() { return $("wa-nomor").value.split(/[\n,;]+/).map((s) => s.trim()).filter(Boolean); }
@@ -518,7 +534,7 @@
     const r = await api("/api/sekolah/pengaturan", { unggah_klip: $("atur-klip").checked, samarkan_klip: $("atur-samar").checked,
       retensi_hari: parseInt($("atur-hari").value, 10), setuju_orang_tua: $("atur-ortu").checked });
     $("atur-pesan").textContent = r.status === 200 ? "Tersimpan." : (r.data.error || "Gagal menyimpan.");
-    if (r.status === 200) $("atur-ortu").checked = false;
+    if (r.status === 200) { $("atur-ortu").checked = false; $("ai-aktif").checked = !!r.data.ai_aktif; perbaruiAi(); }
   }
 
   function tutupDialog(ev) { const id = ev.currentTarget.dataset.tutup; $(id).close(); }

@@ -15,6 +15,7 @@ import asyncio
 import json
 import queue
 import threading
+import time
 from pathlib import Path
 from typing import Callable
 
@@ -267,6 +268,15 @@ def pasang_suara(app: FastAPI, toko: Toko, buat_pengenal: Callable[[], object] =
                     if s.notice_seq != seq:
                         seq = s.notice_seq
                         await ws.send_json({"tipe": "kata", "teks": s.notice, "seq": s.notice_seq})
+                        catat = getattr(app.state, "catat_kata", None)
+                        if catat is not None:                   # ke Riwayat (dengan klip kamera browser bila sedang jalan)
+                            asyncio.get_running_loop().run_in_executor(None, catat, sekolah_id, "", "Kamera browser", s.notice)
+                        pemberi = getattr(app.state, "pemberi", None)
+                        if pemberi is not None:                # teks kata tidak ikut: hanya jenis, sumber, dan waktu
+                            try:
+                                pemberi.beritahu(sekolah_id, "kata_kasar", "Mikrofon browser", time.time())
+                            except Exception:
+                                pass
                     await asyncio.sleep(PERIKSA_S)
 
             async def terima() -> None:

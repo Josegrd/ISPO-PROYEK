@@ -87,6 +87,11 @@ class Hub:
         """Peringatan kata kasar (SUDAH tersensor) dari audio satu kamera, ke halaman guru sekolah itu saja."""
         if kunci in self._kamera.get(sekolah_id, {}):
             self._kirim(sekolah_id, {"tipe": "kata", "kunci": kunci, "nama": nama, "teks": teks})
+            if self.pada_alarm is not None:
+                try:
+                    self.pada_alarm(sekolah_id, "kata_kasar", nama, time.time())
+                except Exception:                              # pemberi kabar tidak boleh mengganggu penyiaran
+                    pass
 
     def status(self, sekolah_id: int, kunci: str, status: dict) -> None:
         """Pembaruan dari satu kamera. Diteruskan bila ada perubahan penting, atau sudah lewat `jeda_s`."""

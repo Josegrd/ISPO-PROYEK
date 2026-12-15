@@ -313,3 +313,110 @@ def test_the_audio_test_command_lists_every_camera_and_fails_if_any_has_no_sound
     keluar = []
     kode = cli.perintah_uji_audio(None, tampil=keluar.append, periksa=lambda url: (url.endswith("/a"), "pesan"))
     assert kode == 1 and any("0: A: OK" in b for b in keluar) and any("1: B: GAGAL" in b for b in keluar)
+
+
+# ------------------------------------------------------------------------------------------ kata kasar di Riwayat (dengan klip yang bisa diputar ulang)
+def _tunggu(kondisi, batas_s=8.0):
+    mulai = time.monotonic()
+    while not kondisi() and time.monotonic() - mulai < batas_s:
+        time.sleep(0.05)
+    return kondisi()
+
+
+def test_cctv_swearing_becomes_a_history_entry_with_only_the_censored_word(tmp_path):
+    with server(tmp_path) as (base, app, _):
+        guru, token = guru_dan_relay(base)
+        konfig = {"server": base, "token": token, "kamera": [{"id": 0, "nama": "Kelas 7A", "url": RAHASIA_URL, "audio": True}]}
+
+        async def jalan():
+            henti = asyncio.Event()
+            relay = asyncio.create_task(inti.jalankan(konfig, buka_sumber=SumberGambar, henti=henti, log=lambda *_: None, buka_audio=MikTiruan))
+            mulai = time.monotonic()
+            while time.monotonic() - mulai < 25:
+                r = app.state.registri.ambil(1)
+                try:
+                    if any(k["jenis"] == "kata_kasar" for k in r.list()):
+                        break
+                finally:
+                    app.state.registri.lepas(1)
+                await asyncio.sleep(0.1)
+            henti.set()
+            await asyncio.wait_for(relay, 10)
+
+        asyncio.run(jalan())
+        r = app.state.registri.ambil(1)
+        try:
+            item = next(k for k in r.list() if k["jenis"] == "kata_kasar")
+        finally:
+            app.state.registri.lepas(1)
+        assert item["kamera"] == "cctv1-0" and item["kamera_nama"] == "Kelas 7A" and item["sumber"] == "suara"
+        assert item["catatan"] == "Terdengar: a*u" and "asu" not in repr(item)
+
+
+def test_browser_microphone_swearing_is_logged_too(tmp_path):
+    from fastapi.testclient import TestClient
+    from cloud.suara import pasang_suara
+    from .test_suara_cloud import ORIGIN, siap, terima_sampai, umpan
+    kata = tmp_path / "kata.txt"
+    kata.write_text("asu\n", encoding="utf-8")
+    toko = Toko(tmp_path / "mik.db")
+    app = create_app(toko, kode_daftar=UNDANGAN)
+    pasang_kamera(app, toko, tmp_path, buat_engine=engine_tiruan, kapasitas=Kapasitas(2, 2))
+    pasang_suara(app, toko, buat_pengenal=PengenalTiruan, words_path=kata)
+    with TestClient(app) as c:
+        c.post("/api/daftar", json={"sekolah": "S", "email": "a@b.id", "sandi": SANDI, "undangan": UNDANGAN})
+        tok = c.post("/api/masuk", json={"email": "a@b.id", "sandi": SANDI}).json()["token"]
+        with c.websocket_connect("/ws/suara", headers=ORIGIN) as ws:
+            ws.send_json({"token": tok})
+            siap(ws, ws.receive_json())
+            umpan(ws, UCAPAN)
+            terima_sampai(ws, "kata")
+
+        def ada():
+            r = app.state.registri.ambil(1)
+            try:
+                return [k for k in r.list() if k["jenis"] == "kata_kasar"]
+            finally:
+                app.state.registri.lepas(1)
+        assert _tunggu(lambda: ada() and ada()[0]["catatan"])                 # entri ditulis dulu, catatan menyusul sesaat kemudian
+        assert ada()[0]["catatan"] == "Terdengar: a*u"
+    toko.tutup()
+
+
+def test_a_swear_entry_gets_a_playable_clip_when_the_school_stores_clips(tmp_path):
+    from cloud.sesi_kamera import SesiKamera
+    from sahabat.riwayat import Riwayat
+    toko = Toko(tmp_path / "k.db")
+    toko.daftar_sekolah("S", "a@b.id", SANDI)
+    r = Riwayat(tmp_path / "klip" / "1", keep_clips=True, before_s=1.0, after_s=0.5, background=False, free_bytes=lambda _: 10 ** 12)
+    jam = [0.0]
+    sesi = SesiKamera(object(), r, toko, {"id": 1, "sekolah_id": 1, "nama": "P"}, clock=lambda: jam[0], kamera=("cctv1-0", "Kelas 7A"))
+    import cv2
+    ok, buf = cv2.imencode(".jpg", np.full((90, 160, 3), 80, np.uint8))
+    for i in range(25):
+        jam[0] = i * 0.1
+        r.frame(jam[0], buf.tobytes(), kamera="cctv1-0", overlay={"orang": [], "ukuran": [160, 90]})
+        if i == 12:
+            sesi.catat_kata("a*u")
+    r.close()
+    item = r.list()[0]
+    assert item["jenis"] == "kata_kasar" and item["klip"] is True
+    info = r.clip_info(item["id"])
+    assert info is not None and len(info["waktu"]) > 5 and r.clip_frame(item["id"], 0)[:2] == b"\xff\xd8"      # bisa diputar ulang
+    toko.tutup()
+
+
+def test_swear_entries_are_limited_to_one_per_camera_every_thirty_seconds(tmp_path):
+    from cloud.pemroses import pasang_kamera as pasang
+    toko = Toko(tmp_path / "b.db")
+    app = create_app(toko, kode_daftar=UNDANGAN)
+    pasang(app, toko, tmp_path, buat_engine=engine_tiruan, kapasitas=Kapasitas(2, 2))
+    toko.daftar_sekolah("S", "a@b.id", SANDI)
+    for _ in range(5):
+        app.state.catat_kata(1, "cctv1-0", "Kelas 7A", "KATA KASAR TERDENGAR: a*u")
+    r = app.state.registri.ambil(1)
+    try:
+        assert len([k for k in r.list() if k["jenis"] == "kata_kasar"]) == 1
+    finally:
+        app.state.registri.lepas(1)
+    toko.tutup()

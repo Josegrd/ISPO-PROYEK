@@ -25,7 +25,7 @@ SESI_S = 12 * 3600
 PAIRING_S = 600
 KODE_HURUF = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"      # tanpa 0/O/1/I supaya mudah dibaca dari layar
 KODE_PANJANG = 8
-JENIS = ("jatuh", "kekerasan")
+JENIS = ("jatuh", "kekerasan", "kata_kasar")
 TANDA = ("", "benar", "keliru", "tindak")
 PERAN = ("admin", "guru")
 _ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
@@ -276,9 +276,12 @@ class Toko:
                                          or not 1 <= retensi_hari <= 365):
             raise CloudError("Retensi harus 1 sampai 365 hari.")
         with self._lock:
+            klip_baru = unggah_klip is True and not self._db.execute("SELECT unggah_klip FROM sekolah WHERE id = ?", (sekolah_id,)).fetchone()[0]
             for kolom, nilai in (("unggah_klip", unggah_klip), ("samarkan_klip", samarkan_klip), ("retensi_hari", retensi_hari)):
                 if nilai is not None:
                     self._db.execute(f"UPDATE sekolah SET {kolom} = ? WHERE id = ?", (int(nilai), sekolah_id))
+            if klip_baru:                                    # persetujuan orang tua (menyebut AI) baru saja diberikan: AI ikut menyala
+                self._db.execute("UPDATE sekolah SET ai_aktif = 1 WHERE id = ?", (sekolah_id,))
             if unggah_klip is False:                         # AI memakai frame klip: tanpa klip, AI ikut mati
                 self._db.execute("UPDATE sekolah SET ai_aktif = 0 WHERE id = ?", (sekolah_id,))
         return self.sekolah(sekolah_id)

@@ -4,9 +4,9 @@
   "use strict";
   const $ = (id) => document.getElementById(id);
   const dialog = $("history-dialog");
-  const JENIS = { jatuh: "Jatuh", kekerasan: "Indikasi kekerasan" };
+  const JENIS = { jatuh: "Jatuh", kekerasan: "Indikasi kekerasan", kata_kasar: "Kata kasar" };
   const MODE = { full: "seluruh badan", upper: "setengah badan" };
-  const SUMBER = { model: "kamera", aturan: "kamera", keluar_gambar: "kamera (keluar gambar)" };
+  const SUMBER = { model: "kamera", aturan: "kamera", keluar_gambar: "kamera (keluar gambar)", suara: "mikrofon (suara tidak direkam)" };
   const EKSTRA = { ruview: "RuView", suara: "suara" };
   // "aturan+ruview+suara" -> "kamera + RuView + suara"; "ruview" saja = hanya sensor WiFi, kamera tidak setuju
   function sumberLabel(s) {

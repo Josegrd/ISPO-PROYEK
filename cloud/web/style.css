@@ -87,6 +87,10 @@ body:not([data-layar="masuk"]) #masuk { display: none; }
 #btn-kata[data-status="memuat"]::before { color: #f2c46d; }
 #meter { display: inline-block; width: 70px; height: 8px; border-radius: 99px; background: rgba(20, 20, 22, 0.78); overflow: hidden; }
 #meter i { display: block; height: 100%; width: 0; background: #34c759; transition: width 0.08s linear; }
+#ai-chip { padding: 6px 14px; border-radius: 999px; background: rgba(20, 20, 22, 0.78); font-size: var(--f-kecil); white-space: nowrap; }
+#ai-chip::before { content: "● "; color: var(--gray); }
+#ai-chip[data-status="hidup"]::before { color: #34c759; }
+#ai-chip[data-status="habis"]::before { color: #f2c46d; }
 #dot { color: var(--green); }
 body[data-bar="kamera_terputus"] #dot { color: var(--gray); }
 #info:empty { display: none; }

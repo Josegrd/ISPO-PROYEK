@@ -59,6 +59,15 @@ def buat_riwayat(folder: Path, pengaturan: dict) -> Riwayat:
                  keep_days=float(pengaturan["retensi_hari"]))
 
 
+def catat_kata_kasar(riwayat: Riwayat, t: float, kamera: str, nama: str, teks: str):
+    """Kata kasar sebagai kejadian Riwayat: hanya waktu, kamera, dan kata yang SUDAH tersensor (mis. 'a*u'). Suara tidak direkam.
+    Klip videonya (detik sebelum dan sesudah) ada bila sekolah menyalakan Simpan klip, jadi guru bisa memutar ulang momennya."""
+    rec = riwayat.event(t, "kata_kasar", "none", [], "suara", kamera=kamera, kamera_nama=nama)
+    if rec is not None and teks:
+        riwayat.set_tindak(rec.id, None, ("Terdengar: " + teks)[:200])
+    return rec
+
+
 class SesiKamera:
     def __init__(self, engine, riwayat: Riwayat, toko: Toko, perangkat: dict, clock=time.monotonic,
                  kamera: tuple[str, str] = ("", "Browser")) -> None:
@@ -114,6 +123,10 @@ class SesiKamera:
                                                            "sumber": str(rec.get("sumber", ""))[:80]})
             except CloudError:
                 pass                               # kejadian yang tidak lolos validasi tidak boleh menghentikan penilaian
+
+    def catat_kata(self, teks: str):
+        """Kata kasar yang terdengar dari mikrofon kamera ini, pada waktu mesin sekarang (sama dengan waktu frame klip)."""
+        return catat_kata_kasar(self.riwayat, self._clock(), self.kamera[0], self.kamera[1], teks)
 
     def ack(self) -> bool:
         return bool(self.engine.acknowledge())

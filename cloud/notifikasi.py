@@ -1,7 +1,8 @@
-"""Notifikasi WhatsApp lewat Fonnte saat ada alarm jatuh atau indikasi kekerasan.
+"""Notifikasi WhatsApp lewat Fonnte ke guru saat ada alarm jatuh, indikasi kekerasan, atau kata kasar.
 
 Aturan (privasi dan keandalan):
-- isi pesan HANYA jenis kejadian, nama kamera, waktu, dan tautan ke situs; tanpa gambar, tanpa nama siswa;
+- isi pesan HANYA jenis kejadian, nama kamera/sumber suara, waktu, dan tautan ke situs; tanpa gambar, tanpa nama siswa,
+  dan tanpa kata yang diucapkan;
 - token Fonnte hanya dari variabel lingkungan SAHABAT_FONNTE_TOKEN: tidak pernah disimpan di basis data, tidak pernah dicetak;
 - pengiriman lewat antrean di thread sendiri: deteksi tidak pernah menunggu internet, dan galat pengiriman tidak pernah mengganggu alarm;
 - satu pesan per kamera dan jenis dalam `jeda_s` (bawaan 60 dtk), supaya satu kejadian panjang tidak menyepam WhatsApp guru;
@@ -24,7 +25,8 @@ from zoneinfo import ZoneInfo
 from .store import Toko
 
 URL_FONNTE = "https://api.fonnte.com/send"
-JENIS_TEKS = {"jatuh": "JATUH", "kekerasan": "INDIKASI KEKERASAN"}
+JENIS_TEKS = {"jatuh": "JATUH terdeteksi", "kekerasan": "INDIKASI KEKERASAN terdeteksi", "kata_kasar": "KATA KASAR terdengar"}
+JEDA_KALI = {"kata_kasar": 2}          # kata kasar lebih sering berulang: jeda dua kali lipat
 ZONA = ZoneInfo("Asia/Jakarta")
 MAKS_ANTREAN = 50
 
@@ -64,8 +66,8 @@ class Pemberi:
     @staticmethod
     def pesan(jenis: str, kamera_nama: str, waktu: float, url_situs: str = "") -> str:
         jam = datetime.fromtimestamp(waktu, ZONA).strftime("%H:%M:%S, %d-%m-%Y")
-        baris = ["🚨 *SAHABAT Sekolah*", f"{JENIS_TEKS.get(jenis, jenis.upper())} terdeteksi",
-                 f"Kamera: {(kamera_nama or 'Kamera').strip()[:60]}", f"Waktu: {jam} WIB"]
+        baris = ["🚨 *SAHABAT Sekolah*", JENIS_TEKS.get(jenis, jenis.upper()),
+                 f"{'Sumber' if jenis == 'kata_kasar' else 'Kamera'}: {(kamera_nama or 'Kamera').strip()[:60]}", f"Waktu: {jam} WIB"]
         baris.append(f"Segera periksa: {url_situs}" if url_situs else "Segera periksa di halaman SAHABAT.")
         return "\n".join(baris)
 
@@ -78,7 +80,7 @@ class Pemberi:
             if not wa["aktif"] or not wa["nomor"]:
                 return False
             kunci, sekarang = (sekolah_id, kamera_nama, jenis), self._clock()
-            if sekarang - self._terakhir.get(kunci, -1e12) < self.jeda_s:
+            if sekarang - self._terakhir.get(kunci, -1e12) < self.jeda_s * JEDA_KALI.get(jenis, 1):
                 return False
             self._terakhir[kunci] = sekarang
             self._antre.put_nowait((wa["nomor"], self.pesan(jenis, kamera_nama, waktu, self.url_situs)))

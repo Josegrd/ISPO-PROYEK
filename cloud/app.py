@@ -220,7 +220,9 @@ def create_app(toko: Toko, kode_daftar: str | None = None, percaya_proxy: bool =
         p = pengguna_dari(request)
         if p is None:
             return _err("Belum masuk.", 401)
-        return {"ok": True, **toko.sekolah(p["sekolah_id"]), "ai_tersedia": app.state.ai_cloud is not None}
+        ai = app.state.ai_cloud
+        kuota = None if ai is None else {"maks": ai.batas.maks_sekolah, "sisa": max(0, ai.batas.maks_sekolah - ai.batas.terpakai(p["sekolah_id"]))}
+        return {"ok": True, **toko.sekolah(p["sekolah_id"]), "ai_tersedia": ai is not None, "ai_kuota": kuota}
 
     @app.post("/api/sekolah/ai")
     async def sekolah_ai(request: Request):

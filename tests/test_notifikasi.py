@@ -203,3 +203,56 @@ def test_everything_needs_a_login_and_without_the_gateway_it_says_so(tmp_path):
         assert c.get("/api/sekolah/wa", headers=head).json()["tersedia"] is False
         assert c.post("/api/sekolah/wa/tes", headers=head).status_code == 503
     t.tutup()
+
+
+# ------------------------------------------------------------------------------------------ kata kasar
+def test_a_swear_word_alert_goes_to_the_teachers_without_the_word_itself_and_with_a_longer_quiet_period(toko):
+    kirim, jam = Pengirim(), Jam()
+    p = pemberi(toko, kirim, jam)
+    assert p.beritahu(1, "kata_kasar", "Kelas 7A", 1_700_000_000.0)
+    p.tunggu_selesai()
+    pesan = kirim.panggilan[0][2]
+    assert "KATA KASAR terdengar" in pesan and "Sumber: Kelas 7A" in pesan and "WIB" in pesan
+    jam.t += 61
+    assert not p.beritahu(1, "kata_kasar", "Kelas 7A", 2.0)                 # kata kasar: jeda 2 menit
+    jam.t += 60
+    assert p.beritahu(1, "kata_kasar", "Kelas 7A", 3.0)
+    p.tunggu_selesai()
+
+
+def test_cctv_audio_words_reach_the_notifier_through_the_hub():
+    bunyi = []
+    hub = Hub(pada_alarm=lambda *a: bunyi.append(a[:3]))
+    hub.kamera_muncul(1, "cctv:1:0", "Kelas 7A", "cctv")
+    hub.kata(1, "cctv:1:0", "Kelas 7A", "KATA KASAR TERDENGAR: a*u")
+    hub.kata(1, "cctv:9:9", "Hantu", "x")                                   # kamera yang tidak ada: tidak ada notifikasi
+    assert bunyi == [(1, "kata_kasar", "Kelas 7A")]
+
+
+def test_browser_microphone_words_reach_the_notifier(tmp_path):
+    import time as waktu
+    from starlette.websockets import WebSocketDisconnect
+    from cloud.pemroses import Kapasitas
+    from cloud.suara import pasang_suara
+    from .test_suara_cloud import ORIGIN, UCAPAN, PengenalTiruan, siap, terima_sampai, umpan
+    kata = tmp_path / "kata.txt"
+    kata.write_text("asu\n", encoding="utf-8")
+    t = Toko(tmp_path / "mik.db")
+    kirim = Pengirim()
+    app = create_app(t, kode_daftar=UNDANGAN, pemberi=pemberi(t, kirim))
+    pasang_suara(app, t, buat_pengenal=lambda: PengenalTiruan(), kapasitas=Kapasitas(2, 1), words_path=kata)
+    with TestClient(app) as c:
+        c.post("/api/daftar", json={"sekolah": "S", "email": "a@b.id", "sandi": SANDI, "undangan": UNDANGAN})
+        token = c.post("/api/masuk", json={"email": "a@b.id", "sandi": SANDI}).json()["token"]
+        t.atur_wa(1, ["081234567890"], True)
+        with c.websocket_connect("/ws/suara", headers=ORIGIN) as ws:
+            ws.send_json({"token": token})
+            siap(ws, ws.receive_json())
+            umpan(ws, UCAPAN)
+            terima_sampai(ws, "kata")
+    mulai = waktu.monotonic()
+    while not kirim.panggilan and waktu.monotonic() - mulai < 5:
+        waktu.sleep(0.05)
+    assert kirim.panggilan and "KATA KASAR terdengar" in kirim.panggilan[0][2] and "Mikrofon browser" in kirim.panggilan[0][2]
+    assert "asu" not in kirim.panggilan[0][2].lower().replace("sumber", "")
+    t.tutup()

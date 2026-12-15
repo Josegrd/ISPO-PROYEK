@@ -43,6 +43,7 @@
     <div id="atas">
     <div id="top-row">
       <div id="chip"><span id="dot">●</span> <span id="fps">0</span> FPS · <span id="people">0</span> orang</div>
+      <span id="ai-chip" hidden title="Status pendapat kedua AI">AI</span>
       <button id="btn-kamera" type="button">Kamera</button>
       <button id="history" type="button" hidden>Riwayat <span id="history-count" hidden>0</span></button>
       <button id="btn-kata" type="button" data-status="mati" title="Peringatan kata kasar dari mikrofon perangkat ini">Kata kasar: MATI</button>
@@ -160,10 +161,10 @@
   <dialog id="dlg-atur" aria-labelledby="dlg-atur-judul">
     <div class="dlg-kepala"><h2 id="dlg-atur-judul">Pengaturan sekolah</h2><button type="button" class="tutup" data-tutup="dlg-atur">Tutup</button></div>
     <div class="dlg-isi">
-      <label><input type="checkbox" id="atur-klip"> Simpan klip kejadian di server</label>
+      <label><input type="checkbox" id="atur-klip"> Simpan klip kejadian di server (pendapat kedua AI ikut menyala)</label>
       <label><input type="checkbox" id="atur-samar" checked> Pikselkan kepala di klip (disarankan)</label>
       <label>Hapus klip setelah <input id="atur-hari" type="number" min="1" max="365" value="30"> hari</label>
-      <label class="setuju"><input type="checkbox" id="atur-ortu"> Orang tua siswa sudah menyetujui (wajib untuk menyimpan klip atau menampilkan wajah).</label>
+      <label class="setuju"><input type="checkbox" id="atur-ortu"> Orang tua siswa sudah menyetujui (wajib untuk menyimpan klip, menampilkan wajah, dan mengirim gambar berkepala terpikselkan ke penyedia AI).</label>
       <div class="baris"><button id="atur-simpan" type="button">Simpan pengaturan</button></div>
       <p id="atur-pesan" role="status"></p>
       <h3>Pendapat kedua AI (opsional)</h3>
@@ -173,7 +174,7 @@
       <div class="baris"><button id="ai-simpan" type="button">Simpan pengaturan AI</button></div>
       <p id="ai-pesan" role="status"></p>
       <h3>Notifikasi WhatsApp</h3>
-      <p class="catatan">Saat alarm jatuh atau indikasi kekerasan berbunyi, pesan singkat dikirim ke nomor ini lewat Fonnte (jenis kejadian, nama kamera, dan waktu saja: tanpa gambar dan tanpa nama siswa). Satu pesan per kamera tiap menit.</p>
+      <p class="catatan">Otomatis saat ada alarm jatuh, indikasi kekerasan (bully), atau kata kasar terdengar, pesan singkat dikirim ke nomor guru ini lewat Fonnte (jenis kejadian, kamera atau sumber suara, dan waktu saja: tanpa gambar, tanpa nama siswa, tanpa kata yang diucapkan). Satu pesan per kamera dan jenis tiap menit (kata kasar tiap 2 menit).</p>
       <label><input type="checkbox" id="wa-aktif" checked> Kirim notifikasi alarm ke WhatsApp</label>
       <label>Nomor penerima (maks. 5, satu per baris)
         <textarea id="wa-nomor" rows="3" inputmode="tel" placeholder="081234567890" autocomplete="off"></textarea></label>

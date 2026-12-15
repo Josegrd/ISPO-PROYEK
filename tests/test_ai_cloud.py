@@ -260,3 +260,30 @@ def test_the_ai_endpoint_needs_login_an_admin_a_valid_body_and_a_server_key(tmp_
         r = c.post("/api/sekolah/ai", json={"aktif": True, "setuju_orang_tua": True}, headers=head)
         assert r.status_code == 503 and "kunci" in r.json()["error"]
     t.tutup()
+
+
+# ------------------------------------------------------------------------------------------ AI otomatis bersama klip
+def test_ai_switches_on_automatically_when_clips_are_first_enabled_but_an_explicit_off_is_respected(klien):
+    c, head = klien
+    assert c.get("/api/sekolah", headers=head).json()["ai_aktif"] is False
+    r = c.post("/api/sekolah/pengaturan", json={"unggah_klip": True, "setuju_orang_tua": True}, headers=head).json()
+    assert r["ai_aktif"] is True                                            # persetujuan yang menyebut AI sudah diberikan
+    c.post("/api/sekolah/ai", json={"aktif": False}, headers=head)
+    c.post("/api/sekolah/pengaturan", json={"unggah_klip": True, "retensi_hari": 14}, headers=head)       # simpan ulang, klip sudah hidup
+    assert c.get("/api/sekolah", headers=head).json()["ai_aktif"] is False  # pilihan "mati" admin tidak ditimpa
+
+
+def test_the_school_status_reports_the_remaining_quota_for_the_indicator(klien):
+    c, head = klien
+    d = c.get("/api/sekolah", headers=head).json()
+    assert d["ai_tersedia"] is True and d["ai_kuota"] == {"maks": 30, "sisa": 30}
+
+
+def test_without_a_server_key_the_indicator_data_says_so(tmp_path):
+    t = Toko(tmp_path / "n.db")
+    with TestClient(create_app(t, kode_daftar=UNDANGAN)) as c:
+        c.post("/api/daftar", json={"sekolah": "S", "email": "a@b.id", "sandi": SANDI, "undangan": UNDANGAN})
+        head = {"Authorization": "Bearer " + c.post("/api/masuk", json={"email": "a@b.id", "sandi": SANDI}).json()["token"]}
+        d = c.get("/api/sekolah", headers=head).json()
+        assert d["ai_tersedia"] is False and d["ai_kuota"] is None
+    t.tutup()
