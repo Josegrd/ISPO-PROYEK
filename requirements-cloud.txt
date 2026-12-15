@@ -1,0 +1,6 @@
+# Paket layanan cloud SAHABAT (python -m cloud). Tanpa torch, OpenCV, atau model: layanan ini hanya akun, pairing, dan kejadian.
+# Versi sama dengan requirements.lock supaya perilakunya sama dengan yang diuji.
+fastapi==0.162.5
+starlette==1.10.0
+pydantic==2.14.3
+uvicorn==0.54.0

@@ -1,0 +1,207 @@
+"""Layanan HTTP cloud SAHABAT: akun, pairing perangkat, dan kejadian. Lapisan data ada di cloud/store.py.
+
+Keamanan yang sengaja dipasang sejak awal (layanan ini menghadap internet dan kelak menerima gambar anak sekolah):
+- pendaftaran sekolah butuh KODE UNDANGAN dari pemilik layanan; tanpa kode terpasang pendaftaran ditutup;
+- semua titik masuk tanpa login dibatasi lajunya per alamat (masuk, daftar, pairing);
+- isi permintaan dibatasi ukurannya, dan jawaban tidak pernah di-cache;
+- pesan galat tidak membedakan "email tidak ada" dari "sandi salah";
+- sekolah tidak pernah dikirim lewat permintaan: selalu diambil dari token.
+"""
+from __future__ import annotations
+
+import hmac
+import time
+from collections import defaultdict, deque
+from typing import Callable
+
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+
+from .store import PAIRING_S, CloudError, Toko
+
+MAKS_ISI_BYTE = 64 * 1024
+
+
+class Pembatas:
+    """Jendela geser sederhana: paling banyak `maks` kejadian per `detik` untuk tiap kunci."""
+
+    def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
+        self._clock = clock
+        self._hits: dict[str, deque[float]] = defaultdict(deque)
+
+    def boleh(self, kunci: str, maks: int, detik: float) -> bool:
+        now = self._clock()
+        q = self._hits[kunci]
+        while q and now - q[0] > detik:
+            q.popleft()
+        if len(q) >= maks:
+            return False
+        q.append(now)
+        if len(self._hits) > 10_000:                      # kunci lama dibuang supaya memori tidak membengkak
+            for k in [k for k, v in self._hits.items() if not v or now - v[-1] > detik]:
+                del self._hits[k]
+        return True
+
+
+def _err(pesan: str, status: int = 400) -> JSONResponse:
+    return JSONResponse({"ok": False, "error": pesan}, status_code=status)
+
+
+def create_app(toko: Toko, kode_daftar: str | None = None, percaya_proxy: bool = False,
+               pembatas: Pembatas | None = None) -> FastAPI:
+    """percaya_proxy: baca alamat klien dari X-Forwarded-For (HANYA bila di belakang proxy Anda sendiri)."""
+    app = FastAPI(title="SAHABAT Cloud", docs_url=None, redoc_url=None, openapi_url=None)
+    batas = pembatas or Pembatas()
+
+    def alamat(request: Request) -> str:
+        if percaya_proxy:
+            maju = request.headers.get("x-forwarded-for", "")
+            if maju:
+                return maju.split(",")[-1].strip()[:64]          # entri terakhir = yang ditambahkan proxy kita
+        return request.client.host if request.client else "?"
+
+    @app.middleware("http")
+    async def pengaman(request: Request, call_next):
+        try:
+            if int(request.headers.get("content-length", "0")) > MAKS_ISI_BYTE:
+                return _err("Isi permintaan terlalu besar.", 413)
+        except ValueError:
+            return _err("Content-Length tidak valid.", 400)
+        response = await call_next(request)
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        return response
+
+    async def isi(request: Request) -> dict:
+        try:
+            body = await request.json()
+        except ValueError:
+            return {}
+        return body if isinstance(body, dict) else {}
+
+    def token_dari(request: Request) -> str:
+        auth = request.headers.get("authorization", "")
+        return auth[7:].strip() if auth.lower().startswith("bearer ") else ""
+
+    def pengguna_dari(request: Request) -> dict | None:
+        return toko.pengguna_dari_token(token_dari(request))
+
+    def perangkat_dari(request: Request) -> dict | None:
+        return toko.perangkat_dari_token(token_dari(request))
+
+    @app.post("/api/daftar")
+    async def daftar(request: Request):
+        if not kode_daftar:
+            return _err("Pendaftaran sedang ditutup.", 403)
+        if not batas.boleh("daftar:" + alamat(request), 5, 3600):
+            return _err("Terlalu banyak percobaan. Coba lagi nanti.", 429)
+        body = await isi(request)
+        undangan = body.get("undangan")
+        if not isinstance(undangan, str) or not hmac.compare_digest(undangan.encode(), kode_daftar.encode()):
+            return _err("Kode undangan salah.", 403)
+        try:
+            toko.daftar_sekolah(body.get("sekolah"), body.get("email"), body.get("sandi"))
+        except CloudError as exc:
+            return _err(str(exc))
+        return JSONResponse({"ok": True}, status_code=201)
+
+    @app.post("/api/masuk")
+    async def masuk(request: Request):
+        body = await isi(request)
+        email = str(body.get("email", "")).strip().lower()[:254]
+        if not (batas.boleh("masuk-ip:" + alamat(request), 20, 600) and batas.boleh("masuk-akun:" + email, 8, 600)):
+            return _err("Terlalu banyak percobaan. Coba lagi nanti.", 429)
+        token = toko.masuk(email, body.get("sandi"))
+        if token is None:
+            return _err("Email atau kata sandi salah.", 401)
+        return {"ok": True, "token": token}
+
+    @app.post("/api/keluar")
+    async def keluar(request: Request):
+        toko.keluar(token_dari(request))
+        return {"ok": True}
+
+    @app.get("/api/saya")
+    async def saya(request: Request):
+        p = pengguna_dari(request)
+        if p is None:
+            return _err("Belum masuk.", 401)
+        return {"ok": True, "email": p["email"], "peran": p["peran"], "sekolah": p["sekolah"]}
+
+    @app.post("/api/pairing/mulai")
+    async def pairing_mulai(request: Request):
+        if not batas.boleh("pairing-mulai:" + alamat(request), 10, 600):
+            return _err("Terlalu banyak percobaan. Coba lagi nanti.", 429)
+        body = await isi(request)
+        try:
+            kode, rahasia = toko.pairing_mulai(body.get("nama", ""))
+        except CloudError as exc:
+            return _err(str(exc))
+        return {"ok": True, "kode": kode, "rahasia": rahasia, "berlaku_s": PAIRING_S}
+
+    @app.post("/api/pairing/klaim")
+    async def pairing_klaim(request: Request):
+        p = pengguna_dari(request)
+        if p is None:
+            return _err("Belum masuk.", 401)
+        if not batas.boleh(f"klaim:{p['id']}", 5, 60):          # menebak kode orang lain harus mahal
+            return _err("Terlalu banyak percobaan. Coba lagi sebentar.", 429)
+        body = await isi(request)
+        try:
+            nama = toko.pairing_klaim(p, body.get("kode"))
+        except CloudError as exc:
+            return _err(str(exc), 404)
+        return {"ok": True, "perangkat": nama}
+
+    @app.post("/api/pairing/cek")
+    async def pairing_cek(request: Request):
+        body = await isi(request)
+        kode = str(body.get("kode", ""))[:32]
+        if not batas.boleh("cek:" + kode, 60, 600):
+            return _err("Terlalu banyak percobaan.", 429)
+        try:
+            hasil = toko.pairing_cek(kode, body.get("rahasia"))
+        except CloudError as exc:
+            return _err(str(exc), 403)
+        return {"ok": True, **hasil}
+
+    @app.post("/api/agen/kejadian")
+    async def agen_kejadian(request: Request):
+        dev = perangkat_dari(request)
+        if dev is None:
+            return _err("Perangkat tidak dikenal atau sudah dicabut.", 401)
+        if not batas.boleh(f"kejadian:{dev['id']}", 120, 60):
+            return _err("Terlalu banyak kejadian dalam semenit.", 429)
+        try:
+            baru = toko.simpan_kejadian(dev, await isi(request))
+        except CloudError as exc:
+            return _err(str(exc))
+        return {"ok": True, "baru": baru}
+
+    @app.get("/api/kejadian")
+    async def kejadian(request: Request, limit: int = 100):
+        p = pengguna_dari(request)
+        if p is None:
+            return _err("Belum masuk.", 401)
+        return {"ok": True, "kejadian": toko.daftar_kejadian(p["sekolah_id"], limit)}
+
+    @app.get("/api/perangkat")
+    async def perangkat(request: Request):
+        p = pengguna_dari(request)
+        if p is None:
+            return _err("Belum masuk.", 401)
+        return {"ok": True, "perangkat": toko.daftar_perangkat(p["sekolah_id"])}
+
+    @app.post("/api/perangkat/{perangkat_id}/cabut")
+    async def cabut(perangkat_id: int, request: Request):
+        p = pengguna_dari(request)
+        if p is None:
+            return _err("Belum masuk.", 401)
+        if p["peran"] != "admin":
+            return _err("Hanya admin sekolah yang boleh mencabut perangkat.", 403)
+        if not toko.cabut_perangkat(p["sekolah_id"], perangkat_id):
+            return _err("Perangkat tidak ditemukan.", 404)
+        return {"ok": True}
+
+    return app
