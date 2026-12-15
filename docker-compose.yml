@@ -51,7 +51,7 @@ services:
     container_name: sahabat-ruview         # nama tetap: Caddy memanggilnya dengan nama ini
     restart: unless-stopped
     environment:
-      RUVIEW_API_TOKEN: ${SAHABAT_RUVIEW_TOKEN:?isi SAHABAT_RUVIEW_TOKEN di .env (openssl rand -hex 32)}
+      RUVIEW_API_TOKEN: ${SAHABAT_RUVIEW_TOKEN:-}     # wajib hanya bila layanan ini dijalankan (make up-ruview memeriksanya); kontainer berhenti bila kosong
       CSI_SOURCE: esp32
       RUVIEW_UDP_INSECURE_LAN: "true"      # aman di sini: tidak ada port yang dipublikasikan, hanya kontainer di sahabat-network yang bisa mengirim UDP
       SENSING_ALLOWED_HOSTS: ${SAHABAT_RUVIEW_HOST:-}   # nama domain dasbor, mis. ruview.ispo.osaosi.id (tanpa ini dasbor menjawab 421)

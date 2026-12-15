@@ -23,6 +23,7 @@ up: undangan ## jalankan layanan di 127.0.0.1:8800 (tanpa proxy)
 	$(COMPOSE) up -d --build cloud
 
 up-ruview: ## dasbor RuView di server (setelah up-caddy; butuh SAHABAT_RUVIEW_TOKEN dan baris SAHABAT_RUVIEW_* di .env; lihat cloud/DEPLOY.md)
+	@grep -Eq '^SAHABAT_RUVIEW_TOKEN=.{32,}' .env || { echo 'Isi SAHABAT_RUVIEW_TOKEN di .env dulu (minimal 32 karakter, mis. dari: openssl rand -hex 32). Lihat cloud/DEPLOY.md.'; exit 1; }
 	$(COMPOSE) --profile ruview up -d ruview cloud
 	@docker network connect sahabat-network $(CADDY) 2>/dev/null || true
 
