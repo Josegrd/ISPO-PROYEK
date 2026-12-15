@@ -1,0 +1,5 @@
+# Paket program penghubung CCTV (python -m penghubung). Hanya tiga paket: tanpa torch, YOLO, atau scikit-learn, jadi cukup untuk PC lama.
+# Versi sama dengan requirements.lock.
+opencv-python-headless==5.0.0.93
+numpy==2.5.4
+websockets==17.4
