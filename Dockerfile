@@ -5,7 +5,8 @@
 # jangan dipetakan ke antarmuka publik, taruh di belakang proxy HTTPS (lihat docker-compose.yml).
 
 FROM python:3.12-slim AS dasar
-ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PIP_NO_CACHE_DIR=1 \
+# PIP_DEFAULT_TIMEOUT/PIP_RETRIES: koneksi VPS ke files.pythonhosted.org kadang lambat; bawaan pip (15 dtk, 5 kali) tidak cukup.
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PIP_DEFAULT_TIMEOUT=120 PIP_RETRIES=8 \
     HOME=/data SAHABAT_CLOUD_HOST=0.0.0.0 SAHABAT_CLOUD_PORT=8800 SAHABAT_CLOUD_DB=/data/cloud.db \
     SAHABAT_CLOUD_PROXY=1 YOLO_CONFIG_DIR=/data/ultralytics
 RUN useradd --system --uid 10001 --home-dir /data --shell /usr/sbin/nologin sahabat \
@@ -19,7 +20,7 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
 # ---- ringan: hanya fastapi dan uvicorn ----
 FROM dasar AS ringan
 COPY requirements-cloud.txt .
-RUN pip install -r requirements-cloud.txt
+RUN --mount=type=cache,target=/root/.cache/pip pip install -r requirements-cloud.txt
 COPY cloud ./cloud
 USER sahabat
 CMD ["python", "-m", "cloud"]
@@ -28,10 +29,14 @@ CMD ["python", "-m", "cloud"]
 FROM dasar AS penuh
 RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 libglib2.0-0 \
     && rm -rf /var/lib/apt/lists/*
+# torch hanya dari indeks CPU PyTorch (tanpa paket CUDA). Lapisan sendiri: bila langkah berikutnya gagal, torch (±200 MB)
+# tidak diunduh ulang. Satu indeks saja: tidak ada jalan bagi torch versi CUDA (beberapa GB) untuk ikut terpasang.
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install --index-url https://download.pytorch.org/whl/cpu torch==2.15.0 torchvision==0.29.2
 COPY requirements.lock .
-# torch hanya dari indeks CPU PyTorch (tanpa paket CUDA); sisanya dari PyPI; OpenCV versi headless (tanpa libGL)
-RUN pip install --index-url https://download.pytorch.org/whl/cpu torch==2.15.0 torchvision==0.29.2 \
-    && grep -v -E '^(torch|torchvision|opencv-python)==' requirements.lock > /tmp/sisa.txt \
+# sisanya dari PyPI; OpenCV versi headless (tanpa libGL)
+RUN --mount=type=cache,target=/root/.cache/pip \
+    grep -v -E '^(torch|torchvision|opencv-python)==' requirements.lock > /tmp/sisa.txt \
     && pip install -r /tmp/sisa.txt opencv-python-headless==5.0.0.93 && rm /tmp/sisa.txt
 COPY sahabat ./sahabat
 COPY cloud ./cloud
