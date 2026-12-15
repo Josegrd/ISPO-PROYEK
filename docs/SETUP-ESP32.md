@@ -83,6 +83,18 @@ Penghubung tetap satu-satunya pembaca papan dan meneruskan salinan paketnya ke d
 Semua port dasbor hanya di `127.0.0.1`. Untuk dasbor di server cloud, lihat bagian "Dasbor RuView di server" di `cloud/DEPLOY.md`.
 Catatan: perintah `docker compose` memakai plugin Compose; bila tidak ada, jalankan `docker-compose -f docker-compose.ruview-lokal.yml up -d`.
 
+## Langkah 9 (opsional): ukur seberapa cocok RuView dengan kamera
+Hentikan penghubung dan SAHABAT, lalu jalankan protokol berpandu 5 fase (kosong, diam, jalan, kosong, jalan) di ruangan yang sama dengan papan dan kamera:
+```
+.venv/bin/python -m latih.korelasi_ruview --detik-per-fase 90
+```
+Kamera menghitung orang (YOLO) sementara paket RuView dicatat bersamaan. Hasilnya AUC tiap sinyal RuView menurut aba-aba dan menurut kamera (0,5 = setara tebakan) dan persen detik
+"ada orang" per fase. Yang disimpan hanya angka di `data/korelasi/`; tidak ada gambar. Tanpa kamera: tambahkan `--tanpa-kamera` (aba-aba saja sebagai label).
+
+## Sensor WiFi itu opsional
+SAHABAT berjalan penuh tanpa papan ESP32: kamera, alarm, Riwayat, dan notifikasi tidak bergantung padanya. Chip sensor hanya muncul bila penghubung melaporkan sensor,
+dan dasbor RuView hanya bila admin server menyalakannya. Sekolah yang tidak punya papan tidak perlu melakukan apa pun.
+
 ## Kalau macet
 | Gejala | Penyebab dan jalan keluar |
 |---|---|
