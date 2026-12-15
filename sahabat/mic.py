@@ -90,4 +90,16 @@ class _SoundDeviceMic:
 
 def open_mic(device: int | str | None, rate: int = 16000) -> Mic:
     """Membuka mikrofon; None = perangkat masukan bawaan Windows. OSError bila tidak ada, ImportError bila pustakanya tidak ada."""
+    if isinstance(device, str) and device.startswith("kamera:"):       # audio dari kamera CCTV (RTSP)
+        from .kamera import IPCAM_PREFIX, default_store
+        from .mic_kamera import KAMERA_PREFIX, KameraMic
+        store = default_store()
+        cam_id = device[len(KAMERA_PREFIX):]
+        stream = store.resolve(IPCAM_PREFIX + cam_id)
+        if stream is None:
+            raise OSError("Kamera untuk mikrofon ini tidak ada lagi di daftar Kamera.")
+        if stream.galat:
+            raise OSError(stream.galat)
+        item = store.get_public(cam_id) or {}
+        return KameraMic(stream.url, "Audio kamera: " + item.get("nama", cam_id), rate)
     return _SoundDeviceMic(device, rate)

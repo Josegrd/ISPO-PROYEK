@@ -391,6 +391,12 @@ class KameraStore:
             self._retry_unreadable()
             return [{"id": IPCAM_PREFIX + it["id"], "name": it["nama"]} for it in self._items]
 
+    def audio_catalog(self) -> list[dict]:
+        """Kamera jaringan (RTSP/HTTP) yang audionya bisa dipakai sebagai mikrofon: "kamera:<id>"."""
+        with self._lock:
+            return [{"id": "kamera:" + it["id"], "name": "Audio kamera: " + it["nama"]}
+                    for it in self._items if it["jenis"] in ("merek", "alamat")]
+
     def form_stream(self, data: dict) -> Stream:
         """Stream dari isi formulir tanpa menyimpan (Tes sambungan). Sandi kosong + id = pakai sandi tersimpan."""
         with self._lock:

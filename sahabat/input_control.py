@@ -51,6 +51,8 @@ class InputDevices:
                 result[field] = [{"id": d["id"], "name": d["name"]} for d in discover()]
             except Exception as exc:
                 result["errors"].append(str(exc))
+        if self.kamera is not None:         # audio kamera CCTV ikut jadi pilihan mikrofon
+            result["microphones"] += self.kamera.audio_catalog()
         result.update(self.status())
         return result
 
@@ -74,6 +76,13 @@ class InputDevices:
                 if name == "camera" and isinstance(value, str) and value.startswith(IPCAM_PREFIX):
                     if self.kamera is None or value not in {d["id"] for d in self.kamera.catalog()}:
                         raise ValueError("Perangkat pilihan tidak ditemukan. Tekan Cari ulang.")
+                    changes[name] = value
+                    continue
+                if name == "microphone" and isinstance(value, str) and value.startswith("kamera:"):
+                    if self.kamera is None or value not in {d["id"] for d in self.kamera.audio_catalog()}:
+                        raise ValueError("Kamera untuk mikrofon ini tidak ditemukan. Tekan Cari ulang.")
+                    if self.listener is None:
+                        raise ValueError("Pendengar mikrofon tidak tersedia pada sesi ini.")
                     changes[name] = value
                     continue
                 if value is not None and (not isinstance(value, str) or value not in {d["id"] for d in catalog()}):
