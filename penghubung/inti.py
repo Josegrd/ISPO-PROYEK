@@ -15,6 +15,7 @@ satu, paling banyak dua frame sekaligus yang belum dijawab server (jadi tidak me
 from __future__ import annotations
 
 import asyncio
+import collections
 import json
 import os
 import re
@@ -33,17 +34,26 @@ MAKS_KAMERA = 8
 MAKS_SENSOR = 4
 MAKS_ID = 63
 def _fps_dari_env(env=None) -> float:
-    """Laju kirim gambar per kamera (2-15 fps). Satu frame ±41 KB: 5 fps ≈ 1,7 Mbps, 12 fps ≈ 4 Mbps, 15 fps ≈ 5 Mbps unggah per kamera."""
+    """Laju kirim gambar per kamera (2-15 fps). Satu frame ±33 KB (mutu 60): 5 fps ≈ 1,3 Mbps, 10 fps ≈ 2,7 Mbps, 15 fps ≈ 4 Mbps unggah per kamera."""
     try:
-        return min(15.0, max(2.0, float((env if env is not None else os.environ).get("SAHABAT_PENGHUBUNG_FPS", "12"))))
+        return min(15.0, max(2.0, float((env if env is not None else os.environ).get("SAHABAT_PENGHUBUNG_FPS", "15"))))
     except ValueError:
-        return 12.0
+        return 15.0
 
 
-JEDA_FRAME_S = 1 / _fps_dari_env()  # bawaan 12 gambar per detik per kamera; naikkan untuk gerak lebih halus bila unggahan sekolah cukup
+JEDA_FRAME_S = 1 / _fps_dari_env()  # bawaan 15 (sebanyak yang dihasilkan kamera); turunkan bila unggahan sekolah tidak cukup
+LAPOR_S = 30.0                      # selang baris statistik kirim per kamera
 MAKS_TERTUNDA = 2                   # frame yang boleh terkirim tanpa jawaban: jarak jauh ke server tidak lagi membatasi laju
 LEBAR_KIRIM = 640
-MUTU_JPEG = 70
+def _mutu_dari_env(env=None) -> int:
+    """Mutu JPEG 40-90 (SAHABAT_PENGHUBUNG_MUTU). 60 bawaan: ±20% lebih ringan dari 70 dengan selisih yang nyaris tak terlihat di 640 px."""
+    try:
+        return min(90, max(40, int((env if env is not None else os.environ).get("SAHABAT_PENGHUBUNG_MUTU", "60"))))
+    except ValueError:
+        return 60
+
+
+MUTU_JPEG = _mutu_dari_env()
 TUNGGU_BALASAN_S = 5.0
 BACKOFF_S = (2, 5, 10, 30)
 KODE_BELUM_MASUK, KODE_DIGANTI, KODE_PENUH = 4401, 4409, 4429
@@ -247,6 +257,11 @@ class SumberKamera:
         got = self._sumber.read()
         return None if got is None else got[1]
 
+    def baca_baru(self, sejak: float | None):
+        """(cap waktu, frame) bila ada frame yang BELUM dikirim (cap waktu beda dari `sejak`), selain itu None: tiap frame kamera dikirim sekali."""
+        got = self._sumber.read()
+        return None if got is None or got[0] == sejak else got
+
     def galat(self) -> str:
         return self._sumber.error
 
@@ -332,6 +347,8 @@ async def _sesi(konfig: dict, sumber: dict, henti: asyncio.Event, log, buka_audi
             + (f". Sensor WiFi: {', '.join(sn.nama for sn in sensors.values())}" if sensors else ""))
         balasan = {c: asyncio.Event() for c in diterima}
         tertunda = {c: 0 for c in diterima}
+        waktu_kirim = {c: collections.deque(maxlen=8) for c in diterima}     # saat tiap frame dikirim, untuk mengukur waktu jawab
+        statistik = {c: {"kirim": 0, "byte": 0, "rtt": 0.0, "jawab": 0, "tunda_maks": 0} for c in diterima}
         alarm: dict[int, int] = {}
         nama = {k["id"]: k["nama"] for k in konfig["kamera"]}
 
@@ -358,25 +375,43 @@ async def _sesi(konfig: dict, sumber: dict, henti: asyncio.Event, log, buka_audi
                 alarm[cid] = d.get("alarm_seq", alarm.get(cid, 0))
                 if "ack" not in d:
                     tertunda[cid] = max(0, tertunda[cid] - 1)
+                    if waktu_kirim[cid]:
+                        statistik[cid]["rtt"] += time.monotonic() - waktu_kirim[cid].popleft()
+                        statistik[cid]["jawab"] += 1
                 balasan[cid].set()
 
         async def pengirim(cid: int) -> None:
+            sumber_c, cap_terakhir, kirim_terakhir = sumber[cid], None, 0.0
             while True:
-                mulai = time.monotonic()
                 while tertunda[cid] >= MAKS_TERTUNDA:             # sudah ada dua frame di jalan: tunggu satu jawaban
                     balasan[cid].clear()
                     try:
                         await asyncio.wait_for(balasan[cid].wait(), TUNGGU_BALASAN_S)
                     except asyncio.TimeoutError:
                         tertunda[cid] = 0                         # jawaban hilang (server menjatuhkan frame): lanjut saja
-                frame = sumber[cid].baca()
+                if hasattr(sumber_c, "baca_baru"):                # kamera nyata: kirim tiap frame BARU (irama rata, tanpa kembar)
+                    got = sumber_c.baca_baru(cap_terakhir)
+                    if got is None:
+                        await asyncio.sleep(0.004)
+                        continue
+                    cap_terakhir, frame = got
+                else:
+                    frame = sumber_c.baca()
                 jpeg = kodekan(frame) if frame is not None else None
                 if jpeg is None:                                  # kamera belum tersambung: coba lagi sebentar
                     await asyncio.sleep(0.5)
                     continue
+                sisa = JEDA_FRAME_S - (time.monotonic() - kirim_terakhir)
+                if sisa > 0 and hasattr(sumber_c, "baca_baru"):
+                    continue                                      # belum waktunya (batas laju); frame terbaru dipakai di putaran berikutnya
+                kirim_terakhir = time.monotonic()
                 tertunda[cid] += 1
+                waktu_kirim[cid].append(kirim_terakhir)
+                statistik[cid]["kirim"] += 1
+                statistik[cid]["byte"] += len(jpeg)
                 await ws.send(bytes([cid]) + jpeg)
-                await asyncio.sleep(max(0.0, JEDA_FRAME_S - (time.monotonic() - mulai)))
+                if not hasattr(sumber_c, "baca_baru"):
+                    await asyncio.sleep(max(0.0, JEDA_FRAME_S - (time.monotonic() - kirim_terakhir)))
 
         alamat = {k["id"]: k["url"] for k in konfig["kamera"]}
         audio_ok = [c for c in jawab.get("audio", []) if c in sumber]
@@ -428,7 +463,18 @@ async def _sesi(konfig: dict, sumber: dict, henti: asyncio.Event, log, buka_audi
                 await ws.send(json.dumps({"detak": 1}))
                 await asyncio.sleep(15.0)
 
-        tugas = [asyncio.create_task(penerima())] + ([asyncio.create_task(pengirim_detak())] if not diterima and not sensors else [])
+        async def pelapor() -> None:
+            """Tiap 30 dtk satu baris per kamera: laju kirim, beban unggah, dan waktu jawab server. Untuk menilai kelancaran di jaringan sekolah."""
+            while True:
+                await asyncio.sleep(LAPOR_S)
+                for cid, s in statistik.items():
+                    rtt = f"{s['rtt'] / s['jawab'] * 1000:.0f} ms" if s["jawab"] else "-"
+                    log(f"Kamera {nama.get(cid, cid)}: {s['kirim'] / LAPOR_S:.1f} gambar/dtk, {s['byte'] / LAPOR_S / 1024:.0f} KB/dtk "
+                        f"(~{s['byte'] * 8 / LAPOR_S / 1e6:.1f} Mbps), waktu jawab server {rtt}")
+                    s.update(kirim=0, byte=0, rtt=0.0, jawab=0)
+
+        tugas = [asyncio.create_task(penerima())] + ([asyncio.create_task(pengirim_detak())] if not diterima and not sensors else []) \
+            + ([asyncio.create_task(pelapor())] if diterima else [])
         tugas = tugas + [asyncio.create_task(pengirim(c)) for c in diterima] \
             + [asyncio.create_task(pengirim_audio(c)) for c in audio_ok] + ([asyncio.create_task(pengirim_sensor())] if sensors else [])
         penunggu = asyncio.create_task(henti.wait())

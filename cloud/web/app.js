@@ -229,7 +229,7 @@
         const el = node("div", undefined, "kartu-cctv"), kanvas = node("canvas", undefined, "cuplikan");
         kanvas.hidden = true; kanvas.setAttribute("aria-label", "Cuplikan kamera dengan kerangka");
         k = { el, h3: node("h3"), teks: node("div", undefined, "teks"), rinci: node("div", undefined, "rinci"), kanvas, ambil: false,
-              ws: null, kerangka: null, tulang: [], terakhir: 0, menggambar: false, menunggu: null };
+              ws: null, kerangka: null, tulang: [], terakhir: 0, menggambar: false, antre: [] };
         el.append(kanvas, k.h3, k.teks, k.rinci);
         el.addEventListener("click", () => el.classList.toggle("besar"));
         kartuGrid.set(kunci, k); g.append(el);
@@ -269,20 +269,31 @@
         return;
       }
       k.terakhir = Date.now();
-      if (k.menggambar) { k.menunggu = ev.data; return; }
-      k.menggambar = true;
-      for (let blob = ev.data; blob; blob = k.menunggu) {
-        k.menunggu = null;
-        try { const bmp = await createImageBitmap(blob); gambarKartu(k, bmp); bmp.close(); } catch (e) { /* frame rusak: dilewati */ }
-      }
-      k.menggambar = false;
+      k.antre.push({ blob: ev.data, t: performance.now() });
+      if (k.antre.length > 30) k.antre.shift();                   // tab di latar: jangan menumpuk
     };
     ws.onclose = () => { if (k.ws === ws) k.ws = null; };       // kelolaSiaran membukanya lagi bila grid masih terlihat
   }
 
+  // Penyangga jitter: frame diputar TUNDA_MS setelah tiba, jadi selang antar-gambar yang tidak rata di jaringan tidak terlihat sebagai gerak tersendat.
+  // Tiap putaran layar hanya frame paling baru yang sudah "matang" yang digambar; yang lebih lama dilewati.
+  const TUNDA_MS = 150;
+  function putarSiaran(sekarang) {
+    for (const k of kartuGrid.values()) {
+      if (!k.ws || k.menggambar || !k.antre.length) continue;
+      let pilih = null;
+      while (k.antre.length && k.antre[0].t + TUNDA_MS <= sekarang) pilih = k.antre.shift();
+      if (!pilih) continue;
+      k.menggambar = true;
+      createImageBitmap(pilih.blob).then((bmp) => { gambarKartu(k, bmp); bmp.close(); }).catch(() => { /* frame rusak: dilewati */ }).finally(() => { k.menggambar = false; });
+    }
+    requestAnimationFrame(putarSiaran);
+  }
+  requestAnimationFrame(putarSiaran);
+
   function tutupSiaran(k) {
     if (k.ws) { const w = k.ws; k.ws = null; try { w.close(); } catch (e) { /* sudah tertutup */ } }
-    k.kerangka = null;
+    k.kerangka = null; k.antre.length = 0;
   }
 
   function kelolaSiaran() {

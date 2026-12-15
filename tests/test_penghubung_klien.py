@@ -331,10 +331,33 @@ def test_frames_are_shrunk_to_640_wide_jpeg():
     assert gambar.shape[:2] == (360, 640) and len(jpeg) < 100_000
 
 
-def test_laju_kirim_dari_lingkungan_dibatasi_2_sampai_15_fps():
-    from penghubung.inti import _fps_dari_env
-    assert _fps_dari_env({}) == 12.0
+def test_laju_kirim_dan_mutu_dari_lingkungan_dibatasi():
+    from penghubung.inti import _fps_dari_env, _mutu_dari_env
+    assert _fps_dari_env({}) == 15.0
     assert _fps_dari_env({"SAHABAT_PENGHUBUNG_FPS": "8"}) == 8.0
     assert _fps_dari_env({"SAHABAT_PENGHUBUNG_FPS": "100"}) == 15.0
     assert _fps_dari_env({"SAHABAT_PENGHUBUNG_FPS": "0"}) == 2.0
-    assert _fps_dari_env({"SAHABAT_PENGHUBUNG_FPS": "cepat"}) == 12.0
+    assert _fps_dari_env({"SAHABAT_PENGHUBUNG_FPS": "cepat"}) == 15.0
+    assert _mutu_dari_env({}) == 60
+    assert _mutu_dari_env({"SAHABAT_PENGHUBUNG_MUTU": "95"}) == 90 and _mutu_dari_env({"SAHABAT_PENGHUBUNG_MUTU": "1"}) == 40
+    assert _mutu_dari_env({"SAHABAT_PENGHUBUNG_MUTU": "x"}) == 60
+
+
+def test_baca_baru_hanya_mengembalikan_frame_yang_belum_dikirim(monkeypatch):
+    import sys, types
+    from penghubung.inti import SumberKamera
+
+    class VS:
+        def __init__(self, url): self.got, self.error = None, ""
+        def start(self): pass
+        def read(self): return self.got
+        def stop(self): pass
+    modul = types.ModuleType("sahabat.source"); modul.VideoSource = VS
+    monkeypatch.setitem(sys.modules, "sahabat.source", modul)
+    s = SumberKamera("rtsp://x")
+    assert s.baca_baru(None) is None                                       # kamera belum mengirim apa pun
+    s._sumber.got = (1.0, "frame1")
+    assert s.baca_baru(None) == (1.0, "frame1")
+    assert s.baca_baru(1.0) is None                                        # frame yang sama tidak dikirim dua kali
+    s._sumber.got = (1.066, "frame2")
+    assert s.baca_baru(1.0) == (1.066, "frame2")

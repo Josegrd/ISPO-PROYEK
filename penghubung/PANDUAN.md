@@ -166,13 +166,16 @@ Sensor gerak berbasis sinyal WiFi sebagai tambahan kamera: alur, pemasangan, tam
 
 
 ## Kelancaran gambar dan beban unggahan
-Gambar CCTV di halaman web mengalir sebagai siaran (bukan cuplikan per detik). Laju kirim diatur dengan `SAHABAT_PENGHUBUNG_FPS` (2-15, bawaan 12):
+Gambar CCTV di halaman web mengalir sebagai siaran (bukan cuplikan per detik). Penghubung mengirim **tiap frame baru** dari kamera (irama rata) selaju
+`SAHABAT_PENGHUBUNG_FPS` (2-15, bawaan 15) dengan mutu JPEG `SAHABAT_PENGHUBUNG_MUTU` (40-90, bawaan 60). Satu frame ±33 KB pada 640 px:
 
-| Laju | Unggahan dari sekolah per kamera (satu frame ±41 KB, 640 px) |
+| Laju | Unggahan dari sekolah per kamera |
 |---|---|
-| 5 fps | ±1,7 Mbps |
-| 12 fps (bawaan) | ±4 Mbps |
-| 15 fps | ±5 Mbps |
+| 5 fps | ±1,3 Mbps |
+| 10 fps | ±2,7 Mbps |
+| 15 fps (bawaan) | ±4 Mbps |
 
-Tiga kamera pada 12 fps butuh ±12 Mbps unggah. Bila WiFi atau paket internet sekolah tidak cukup, turunkan lajunya (mis. `SAHABAT_PENGHUBUNG_FPS=6`): deteksi tetap bekerja, hanya gerakan di layar kurang halus.
+Tiga kamera pada 15 fps butuh ±12 Mbps unggah. Bila unggahan sekolah tidak cukup, turunkan laju (`SAHABAT_PENGHUBUNG_FPS=8`) atau mutu
+(`SAHABAT_PENGHUBUNG_MUTU=50`): deteksi tetap bekerja, hanya gerakan di layar kurang halus. Tiap 30 detik penghubung mencetak satu baris per kamera
+(gambar/dtk terkirim, Mbps, waktu jawab server): bila "gambar/dtk" jauh di bawah laju kamera atau waktu jawab di atas ±300 ms, jaringan yang jadi penyempit.
 Gambar tidak melewati penyedia pihak ketiga: penghubung -> server sekolah (ispo.osaosi.id) -> halaman guru.
