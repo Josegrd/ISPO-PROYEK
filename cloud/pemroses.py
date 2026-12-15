@@ -197,6 +197,9 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
         except BaseException:
             registri.lepas(sekolah_id)
             raise
+        ai = getattr(app.state, "ai_cloud", None)
+        if ai is not None:
+            engine.ai = ai.untuk(sekolah_id, riwayat)          # anotasi saja; aktif hanya bila admin sekolah menyalakannya
         return SesiKamera(engine, riwayat, toko, perangkat, kamera=kamera)
 
     def selesai_sesi(sekolah_id: int, sesi: SesiKamera) -> None:

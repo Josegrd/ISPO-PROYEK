@@ -120,6 +120,12 @@ class SesiKamera:
 
     def tutup(self) -> None:
         """Hanya menghentikan mesin. Riwayat milik sekolah dan dikelola pemanggil (dipakai bersama oleh banyak sesi)."""
+        ai = getattr(self.engine, "ai", None)
+        if ai is not None:
+            try:
+                ai.tutup()                                 # pekerja AI sesi ini tidak boleh tertinggal
+            except Exception:
+                pass
         fn = getattr(self.engine, "stop", None)
         if callable(fn):
             try:

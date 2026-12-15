@@ -171,7 +171,8 @@ def test_browser_device_is_created_once_and_its_token_is_unusable(toko):
 def test_school_settings_validate_types_and_ranges(toko):
     guru = masuk(toko)
     sid = guru["sekolah_id"]
-    assert toko.sekolah(sid) == {"id": sid, "nama": "SMP 29", "unggah_klip": False, "samarkan_klip": True, "retensi_hari": 30}
+    assert toko.sekolah(sid) == {"id": sid, "nama": "SMP 29", "unggah_klip": False, "samarkan_klip": True, "retensi_hari": 30,
+                                "ai_aktif": False}
     assert toko.atur_sekolah(sid, retensi_hari=90)["retensi_hari"] == 90
     for buruk in ({"unggah_klip": 1}, {"samarkan_klip": "ya"}, {"retensi_hari": 0}, {"retensi_hari": 366}, {"retensi_hari": 1.5}):
         with pytest.raises(CloudError):

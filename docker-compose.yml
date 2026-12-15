@@ -16,6 +16,11 @@ services:
     environment:
       SAHABAT_CLOUD_UNDANGAN_FILE: /run/secrets/undangan
       SAHABAT_FONNTE_TOKEN: ${SAHABAT_FONNTE_TOKEN:-}          # dari berkas .env di samping compose (tidak masuk git); kosong = WhatsApp mati
+      SAHABAT_AI_KEY: ${SAHABAT_AI_KEY:-}                      # kunci API penyedia AI (pendapat kedua); kosong = AI mati
+      SAHABAT_AI_MODEL: ${SAHABAT_AI_MODEL:-}                  # kosong = bawaan (claude-haiku-5-5)
+      SAHABAT_AI_URL: ${SAHABAT_AI_URL:-}                      # kosong = https://ai.sumopod.com/v1
+      SAHABAT_AI_BATAS_SEKOLAH: ${SAHABAT_AI_BATAS_SEKOLAH:-30}  # panggilan AI per sekolah per hari
+      SAHABAT_AI_BATAS_TOTAL: ${SAHABAT_AI_BATAS_TOTAL:-100}     # panggilan AI seluruh server per hari
       SAHABAT_CLOUD_URL_PUBLIK: ${SAHABAT_CLOUD_URL_PUBLIK:-}  # mis. https://ispo.osaosi.id: tautan di pesan WhatsApp
     secrets: [undangan]
     networks: [sahabat-network]            # jaringan sendiri: tidak berbagi jaringan dengan proyek lain di VPS

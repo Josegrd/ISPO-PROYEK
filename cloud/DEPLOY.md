@@ -210,6 +210,18 @@ Saat alarm jatuh atau indikasi kekerasan berbunyi, server mengirim pesan singkat
 - Satu pesan per kamera dan jenis tiap 60 detik; pengiriman di thread terpisah, jadi internet putus tidak mengganggu deteksi.
 - Perangkat WhatsApp di dashboard Fonnte harus berstatus *connect*; kuota pesan mengikuti paket Fonnte pemilik layanan.
 
+## Pendapat kedua AI
+Mati sampai dua hal terpenuhi: kunci API ada di server, dan admin sekolah menyalakannya.
+1. Isi `SAHABAT_AI_KEY=` di `.env` VPS (kunci BARU khusus server; `chmod 600 .env`), lalu `make up-caddy`. Batas biaya: `SAHABAT_AI_BATAS_SEKOLAH`
+   (bawaan 30 panggilan/hari/sekolah) dan `SAHABAT_AI_BATAS_TOTAL` (bawaan 100/hari seluruh server). Model: `SAHABAT_AI_MODEL`.
+2. Admin sekolah: Pengaturan → nyalakan **Simpan klip** (dengan persetujuan orang tua) → **Pendapat kedua AI** → centang persetujuan → simpan.
+- **Hanya anotasi:** alarm tetap berbunyi seketika; AI tidak pernah meredamnya (tidak ada jalur kode untuk itu di cloud). Pendapatnya tampil
+  di Riwayat ("AI: bukan kekerasan (0.9)"), untuk ditimbang guru.
+- Yang dikirim ke penyedia AI: sampai 6 gambar per kejadian, **kepala dipikselkan** dulu; gambar yang kepalanya tak bisa dipastikan atau tanpa
+  orang terdeteksi tidak dikirim. Tubuh dan pakaian tetap terlihat, jadi persetujuan orang tua tetap wajib.
+- Mematikan Simpan klip otomatis mematikan AI. Kuota habis = tidak ada gambar yang keluar.
+- Kegagalan AI (galat, lambat, kuota) tidak mengubah alarm sama sekali; tiga galat beruntun menghentikan AI sementara 5 menit.
+
 ## Yang belum ada (jangan dijanjikan)
 Menonton klip lewat dasbor (klip tersimpan di `/var/lib/sahabat-cloud/klip/<id sekolah>/` tetapi belum ada halaman untuk
 membukanya), notifikasi, penghubung untuk CCTV, dan unggah audio.

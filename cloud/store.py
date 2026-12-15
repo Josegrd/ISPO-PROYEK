@@ -116,6 +116,8 @@ class Toko:
         with self._lock:
             self._db.executescript(SKEMA)
             kolom = {r["name"] for r in self._db.execute("PRAGMA table_info(sekolah)")}
+            if "ai_aktif" not in kolom:                      # pendapat kedua AI: mati sampai admin menyalakannya
+                self._db.execute("ALTER TABLE sekolah ADD COLUMN ai_aktif INTEGER NOT NULL DEFAULT 0")
             if "wa_nomor" not in kolom:                      # basis data dari versi sebelum notifikasi WhatsApp
                 self._db.execute("ALTER TABLE sekolah ADD COLUMN wa_nomor TEXT NOT NULL DEFAULT ''")
                 self._db.execute("ALTER TABLE sekolah ADD COLUMN wa_aktif INTEGER NOT NULL DEFAULT 1")
@@ -250,13 +252,20 @@ class Toko:
     # ---- pengaturan sekolah dan perangkat browser ----
     def sekolah(self, sekolah_id: int) -> dict:
         with self._lock:
-            row = self._db.execute("SELECT id, nama, unggah_klip, samarkan_klip, retensi_hari FROM sekolah WHERE id = ?",
+            row = self._db.execute("SELECT id, nama, unggah_klip, samarkan_klip, retensi_hari, ai_aktif FROM sekolah WHERE id = ?",
                                    (sekolah_id,)).fetchone()
         if not row:
             raise CloudError("Sekolah tidak ditemukan.")
         d = dict(row)
-        d["unggah_klip"], d["samarkan_klip"] = bool(d["unggah_klip"]), bool(d["samarkan_klip"])
+        d["unggah_klip"], d["samarkan_klip"], d["ai_aktif"] = bool(d["unggah_klip"]), bool(d["samarkan_klip"]), bool(d["ai_aktif"])
         return d
+
+    def atur_ai(self, sekolah_id: int, aktif: bool) -> dict:
+        if not isinstance(aktif, bool):
+            raise CloudError("aktif harus true atau false.")
+        with self._lock:
+            self._db.execute("UPDATE sekolah SET ai_aktif = ? WHERE id = ?", (int(aktif), sekolah_id))
+        return self.sekolah(sekolah_id)
 
     def atur_sekolah(self, sekolah_id: int, unggah_klip=None, samarkan_klip=None, retensi_hari=None) -> dict:
         """Hanya bidang yang diberikan yang diubah. Nilai harus bool/bilangan bulat yang sah."""
@@ -270,6 +279,8 @@ class Toko:
             for kolom, nilai in (("unggah_klip", unggah_klip), ("samarkan_klip", samarkan_klip), ("retensi_hari", retensi_hari)):
                 if nilai is not None:
                     self._db.execute(f"UPDATE sekolah SET {kolom} = ? WHERE id = ?", (int(nilai), sekolah_id))
+            if unggah_klip is False:                         # AI memakai frame klip: tanpa klip, AI ikut mati
+                self._db.execute("UPDATE sekolah SET ai_aktif = 0 WHERE id = ?", (sekolah_id,))
         return self.sekolah(sekolah_id)
 
     # ---- notifikasi WhatsApp (token Fonnte ada di env server, bukan di sini; di sini hanya nomor penerima) ----

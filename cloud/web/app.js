@@ -478,7 +478,9 @@
 
   async function bukaAtur() {
     const r = await api("/api/sekolah");
-    if (r.status === 200) { $("atur-klip").checked = !!r.data.unggah_klip; $("atur-samar").checked = !!r.data.samarkan_klip; $("atur-hari").value = r.data.retensi_hari; }
+    if (r.status === 200) { $("atur-klip").checked = !!r.data.unggah_klip; $("atur-samar").checked = !!r.data.samarkan_klip; $("atur-hari").value = r.data.retensi_hari;
+      $("ai-aktif").checked = !!r.data.ai_aktif; $("ai-ortu").checked = false; $("ai-aktif").disabled = !r.data.ai_tersedia;
+      $("ai-pesan").textContent = r.data.ai_tersedia ? "" : "Kunci AI belum dipasang di server, jadi fitur ini belum bisa dinyalakan."; }
     $("atur-pesan").textContent = ""; $("wa-pesan").textContent = "";
     const w = await api("/api/sekolah/wa");
     if (w.status === 200) {
@@ -486,6 +488,13 @@
       if (!w.data.tersedia) $("wa-pesan").textContent = "Token Fonnte belum dipasang di server, jadi pesan belum bisa terkirim.";
     }
     buka("dlg-atur");
+  }
+
+  async function simpanAi() {
+    const r = await api("/api/sekolah/ai", { aktif: $("ai-aktif").checked, setuju_orang_tua: $("ai-ortu").checked });
+    $("ai-pesan").textContent = r.status === 200 ? (r.data.ai_aktif ? "AI aktif." : "AI dimatikan.") : (r.data.error || "Gagal menyimpan.");
+    if (r.status === 200) { $("ai-ortu").checked = false; $("ai-aktif").checked = !!r.data.ai_aktif; if (!$("atur-klip").checked && r.data.ai_aktif) $("atur-klip").checked = true; }
+    else if ($("ai-aktif").checked) $("ai-aktif").checked = false;
   }
 
   function daftarNomor() { return $("wa-nomor").value.split(/[\n,;]+/).map((s) => s.trim()).filter(Boolean); }
@@ -524,6 +533,7 @@
   $("btn-henti").addEventListener("click", hentikan);
   $("btn-atur").addEventListener("click", bukaAtur);
   $("atur-simpan").addEventListener("click", simpanAtur);
+  $("ai-simpan").addEventListener("click", simpanAi);
   $("wa-simpan").addEventListener("click", simpanWa);
   $("wa-tes").addEventListener("click", tesWa);
   $("btn-pairing").addEventListener("click", hubungkanPenghubung);

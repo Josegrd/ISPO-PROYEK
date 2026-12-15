@@ -166,6 +166,12 @@
       <label class="setuju"><input type="checkbox" id="atur-ortu"> Orang tua siswa sudah menyetujui (wajib untuk menyimpan klip atau menampilkan wajah).</label>
       <div class="baris"><button id="atur-simpan" type="button">Simpan pengaturan</button></div>
       <p id="atur-pesan" role="status"></p>
+      <h3>Pendapat kedua AI (opsional)</h3>
+      <p class="catatan">Saat indikasi kekerasan terdeteksi, beberapa gambar kejadian dikirim ke penyedia AI pihak ketiga untuk dimintai pendapat. Kepala semua orang di gambar dipikselkan lebih dulu, dan gambar yang kepalanya tidak bisa dipastikan tidak dikirim. AI <strong>tidak pernah meredam alarm</strong>: alarm tetap berbunyi seketika, pendapat AI hanya dicatat di Riwayat. Butuh Simpan klip aktif.</p>
+      <label><input type="checkbox" id="ai-aktif"> Aktifkan pendapat kedua AI</label>
+      <label class="setuju"><input type="checkbox" id="ai-ortu"> Orang tua siswa sudah menyetujui gambar (kepala terpikselkan) dikirim ke penyedia AI.</label>
+      <div class="baris"><button id="ai-simpan" type="button">Simpan pengaturan AI</button></div>
+      <p id="ai-pesan" role="status"></p>
       <h3>Notifikasi WhatsApp</h3>
       <p class="catatan">Saat alarm jatuh atau indikasi kekerasan berbunyi, pesan singkat dikirim ke nomor ini lewat Fonnte (jenis kejadian, nama kamera, dan waktu saja: tanpa gambar dan tanpa nama siswa). Satu pesan per kamera tiap menit.</p>
       <label><input type="checkbox" id="wa-aktif" checked> Kirim notifikasi alarm ke WhatsApp</label>

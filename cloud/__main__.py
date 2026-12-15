@@ -40,7 +40,9 @@ def bangun(env=None):
     if not existed and hasattr(os, "chmod"):
         os.chmod(db, 0o600)                    # basis data memuat hash sandi dan data kejadian anak sekolah
     from .notifikasi import Pemberi                         # token Fonnte hanya dari env; tanpa token, notifikasi WhatsApp mati
-    app = create_app(toko, kode_daftar=kode, percaya_proxy=env.get("SAHABAT_CLOUD_PROXY") == "1", pemberi=Pemberi.dari_env(toko, env))
+    from .ai_cloud import AiCloud                           # kunci AI hanya dari env; tanpa kunci, AI mati
+    app = create_app(toko, kode_daftar=kode, percaya_proxy=env.get("SAHABAT_CLOUD_PROXY") == "1", pemberi=Pemberi.dari_env(toko, env),
+                     ai_cloud=AiCloud.dari_env(toko, env))
     if env.get("SAHABAT_CLOUD_PEMROSES") == "1":           # kamera lewat browser: butuh paket penuh (requirements.lock)
         from .pemroses import Kapasitas, pasang_kamera
         pasang_kamera(app, toko, db.parent, kapasitas=Kapasitas(int(env.get("SAHABAT_CLOUD_MAKS_KAMERA", "3")),

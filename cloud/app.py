@@ -50,10 +50,11 @@ def _err(pesan: str, status: int = 400) -> JSONResponse:
 
 
 def create_app(toko: Toko, kode_daftar: str | None = None, percaya_proxy: bool = False,
-               pembatas: Pembatas | None = None, pemberi=None) -> FastAPI:
+               pembatas: Pembatas | None = None, pemberi=None, ai_cloud=None) -> FastAPI:
     """percaya_proxy: baca alamat klien dari X-Forwarded-For (HANYA bila di belakang proxy Anda sendiri)."""
     app = FastAPI(title="SAHABAT Cloud", docs_url=None, redoc_url=None, openapi_url=None)
     batas = pembatas or Pembatas()
+    app.state.ai_cloud = ai_cloud                             # cloud.ai_cloud.AiCloud atau None (kunci AI belum dipasang)
     app.state.pemberi = pemberi                               # cloud.notifikasi.Pemberi atau None (WhatsApp belum dipasang)
 
     def alamat(request: Request) -> str:
@@ -219,7 +220,29 @@ def create_app(toko: Toko, kode_daftar: str | None = None, percaya_proxy: bool =
         p = pengguna_dari(request)
         if p is None:
             return _err("Belum masuk.", 401)
-        return {"ok": True, **toko.sekolah(p["sekolah_id"])}
+        return {"ok": True, **toko.sekolah(p["sekolah_id"]), "ai_tersedia": app.state.ai_cloud is not None}
+
+    @app.post("/api/sekolah/ai")
+    async def sekolah_ai(request: Request):
+        """Hanya admin. Menyalakan pendapat kedua AI: gambar (kepala sudah dipikselkan) dikirim ke penyedia AI pihak ketiga, jadi
+        butuh pernyataan persetujuan orang tua, dan butuh Simpan klip aktif (AI memakai frame klip). AI hanya mencatat pendapat."""
+        p = pengguna_dari(request)
+        if p is None:
+            return _err("Belum masuk.", 401)
+        if p["peran"] != "admin":
+            return _err("Hanya admin sekolah yang boleh mengubah pengaturan.", 403)
+        body = await isi(request)
+        aktif = body.get("aktif")
+        if not isinstance(aktif, bool):
+            return _err("aktif harus true atau false.")
+        if aktif:
+            if app.state.ai_cloud is None:
+                return _err("AI belum dipasang di server (kunci API belum diatur).", 503)
+            if body.get("setuju_orang_tua") is not True:
+                return _err("Mengirim gambar ke penyedia AI butuh pernyataan bahwa orang tua siswa sudah menyetujui.", 400)
+            if not toko.sekolah(p["sekolah_id"])["unggah_klip"]:
+                return _err("Nyalakan Simpan klip dulu: AI memakai frame klip kejadian.", 400)
+        return {"ok": True, **toko.atur_ai(p["sekolah_id"], aktif), "ai_tersedia": app.state.ai_cloud is not None}
 
     @app.post("/api/sekolah/pengaturan")
     async def sekolah_atur(request: Request):
