@@ -98,10 +98,15 @@ Kamera muncul di halaman SAHABAT (Kamera → CCTV sekolah) dan alarmnya berbunyi
 internet putus. Hentikan dengan Ctrl+C.
 
 ### Menyala otomatis saat komputer hidup
-- **Windows (Task Scheduler):** buat tugas baru → *Trigger: At startup* → *Action: Start a program* `C:\...\.venv\Scripts\python.exe` dengan
-  argumen `-m penghubung jalan`, *Start in* = folder proyek; centang *Run whether user is logged on or not*.
-- **Linux (systemd):** `/etc/systemd/system/sahabat-penghubung.service` dengan `ExecStart=/folder/proyek/.venv/bin/python -m penghubung jalan`,
-  `WorkingDirectory=/folder/proyek`, `Restart=always`, `User=` pengguna biasa (bukan root); lalu `sudo systemctl enable --now sahabat-penghubung`.
+Satu perintah untuk Windows, Mac, dan Linux (tanpa hak admin, dipasang untuk akun yang sedang dipakai):
+```
+python -m penghubung otomatis pasang     # menyala sekarang dan setiap kali masuk akun; hidup lagi 10 detik setelah berhenti
+python -m penghubung otomatis status     # terpasang atau belum, sedang menyala atau tidak
+python -m penghubung otomatis hapus      # berhenti menyala sendiri
+```
+Jalankan dengan Python yang sama yang dipakai untuk `jalan` (di Windows: `runtime\python\python.exe`), karena alamat Python itu yang dicatat.
+Catatan kegiatan ada di `penghubung.log` di folder data Penyambung (`~/.sahabat-penghubung`). Pasang **sesudah** pairing berhasil.
+Windows dan Linux: pembuatan perintahnya diuji otomatis, tetapi pemasangan sungguhan baru dicoba di macOS.
 
 ---
 
