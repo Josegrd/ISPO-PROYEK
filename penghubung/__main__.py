@@ -256,6 +256,8 @@ def perintah_sensor(args, tampil=print, buat=None, tidur=time.sleep) -> int:
         if aksi == "uji":
             fase = [("diam", 0), ("jalan", 0), ("jalan", 1), ("diam", 1)]
             putaran = [{"diam": [], "jalan": []}, {"diam": [], "jalan": []}]
+            putaran_rv = [{"diam": [], "jalan": []}, {"diam": [], "jalan": []}]          # energi gerak bawaan RuView, bila papan mengirim paket vitals
+            hadir_rv = {"diam": [0, 0], "jalan": [0, 0]}                                  # [detik 'ada orang' menurut RuView, jumlah detik]
             tampil(f"UJI JALAN-LAWAN-DIAM: 4 fase x {int(args.detik)} detik, dua putaran bergantian. Tidak perlu kalibrasi.")
             for n, (jenis, r) in enumerate(fase, 1):
                 tampil(f"\nFASE {n}/4: " + ("DIAM. Keluar dari ruangan atau duduk tanpa bergerak." if jenis == "diam" else "JALAN. Berjalan pelan mondar-mandir di ruangan, tanpa berhenti."))
@@ -263,8 +265,14 @@ def perintah_sensor(args, tampil=print, buat=None, tidur=time.sleep) -> int:
                 tidur(5)
                 sensor.label = jenis
                 sensor.kosongkan_turbulensi()
+                if hasattr(sensor, "kosongkan_rv"):
+                    sensor.kosongkan_rv()
                 _tunggu(args.detik, tampil, tidur, "…sisa")
                 putaran[r][jenis] = sensor.ambil_turbulensi()
+                rv = sensor.ambil_rv() if hasattr(sensor, "ambil_rv") else []
+                putaran_rv[r][jenis] = [v["energi"] for v in rv]
+                hadir_rv[jenis][0] += sum(v["hadir"] for v in rv)
+                hadir_rv[jenis][1] += len(rv)
             kosong = [f"{j} (putaran {n})" for n, r in enumerate(putaran, 1) for j in ("diam", "jalan") if not r[j]]
             if kosong:
                 tampil("\nGAGAL: tidak ada data pada fase " + ", ".join(kosong) + ". Hasil tidak dihitung; periksa aliran data lalu ulangi.")
@@ -276,7 +284,17 @@ def perintah_sensor(args, tampil=print, buat=None, tidur=time.sleep) -> int:
             tampil("\nHASIL")
             for n, h in enumerate(hasil["putaran"], 1):
                 tampil(f"  Putaran {n}: diam {h['rata_diam']:.4f} (n={h['n_diam']})  jalan {h['rata_jalan']:.4f} (n={h['n_jalan']})  AUC {h['auc']:.2f}  p {h['p']:.4f}")
-            tampil("KESIMPULAN: " + ("layak dicoba lebih lanjut (gerak terpisah dari diam di kedua putaran)." if hasil["layak"]
+            if all(putaran_rv[r][j] for r in (0, 1) for j in ("diam", "jalan")):
+                hasil_rv = csi.nilai_uji(putaran_rv)
+                tampil("\nDETEKSI BAWAAN RUVIEW (energi gerak dari paket vitals papan)")
+                for n, h in enumerate(hasil_rv["putaran"], 1):
+                    tampil(f"  Putaran {n}: diam {h['rata_diam']:.2f} (n={h['n_diam']})  jalan {h['rata_jalan']:.2f} (n={h['n_jalan']})  AUC {h['auc']:.2f}  p {h['p']:.4f}")
+                tampil("  'Ada orang' menurut RuView: " + ", ".join(f"{j} {a}/{n} dtk" for j, (a, n) in hadir_rv.items() if n)
+                       + ". Saat DIAM (ruangan tanpa orang atau orang diam) idealnya mendekati 0 untuk ruangan kosong.")
+                tampil("  RuView: " + ("layak dicoba lebih lanjut." if hasil_rv["layak"] else "BELUM layak sebagai penanda gerak."))
+            else:
+                tampil("\n(Tidak ada paket vitals RuView selama uji: papan tidak mengirimnya atau bukan firmware RuView; hanya skor kita yang dinilai.)")
+            tampil("KESIMPULAN (skor turbulensi buatan kita): " + ("layak dicoba lebih lanjut (gerak terpisah dari diam di kedua putaran)." if hasil["layak"]
                                      else "BELUM layak: gerak tidak terpisah jelas dari diam, atau arahnya tidak konsisten. Ubah posisi papan atau sumber sinyal, lalu ulangi; jangan dipakai sebagai alarm."))
             return 0 if hasil["layak"] else 2
     finally:

@@ -380,7 +380,7 @@
       } else if (d.tipe === "hilang") {
         sumber.delete(d.kunci); alarmTerakhir.delete(d.kunci);
       } else if (d.tipe === "sensor") {
-        sensorWifi.set(d.kunci, { nama: d.nama, tingkat: d.tingkat, skor: d.skor, paket: d.paket, rssi: d.rssi, terima: Date.now() });
+        sensorWifi.set(d.kunci, { nama: d.nama, tingkat: d.tingkat, skor: d.skor, paket: d.paket, rssi: d.rssi, rv: d.rv || null, terima: Date.now() });
       } else if (d.tipe === "sensor_hilang") {
         sensorWifi.delete(d.kunci);
       } else if (d.tipe === "terlewat") {

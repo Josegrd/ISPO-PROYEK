@@ -27,7 +27,7 @@ def konfig(*cfg):
 
 def test_membaca_sensor_dari_konfigurasi_penghubung_dan_meringkasnya():
     s = SensorLokal.dari_konfigurasi(konfig({"id": 0, "nama": "Papan 1", "port": "udp:5005@1.2.3.4"}), lambda c: SensorTiruan(c["nama"]), log=lambda t: None)
-    assert s.snapshot() == [{"id": 0, "nama": "Papan 1", "tingkat": "tenang", "skor": 5.2, "paket": 37, "rssi": -47}]
+    assert s.snapshot() == [{"id": 0, "nama": "Papan 1", "tingkat": "tenang", "skor": 5.2, "paket": 37, "rssi": -47, "rv": None}]
 
 
 def test_tanpa_sensor_atau_semua_gagal_hasilnya_none_dan_pesan_tidak_membocorkan_apa_pun():

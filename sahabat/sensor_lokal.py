@@ -40,7 +40,8 @@ class SensorLokal:
         out = []
         for sid, sn in self._sensors.items():
             r = sn.status()
-            out.append({"id": sid, "nama": sn.nama, "tingkat": r["tingkat"], "skor": r["skor"], "paket": r["paket"], "rssi": r["rssi"]})
+            out.append({"id": sid, "nama": sn.nama, "tingkat": r["tingkat"], "skor": r["skor"], "paket": r["paket"], "rssi": r["rssi"],
+                        "rv": r.get("rv")})
         return out
 
     def tutup(self) -> None:

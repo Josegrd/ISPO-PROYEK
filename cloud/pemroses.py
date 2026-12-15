@@ -190,6 +190,24 @@ def _daftar_sensor_sah(nilai) -> dict[int, str] | None:
     return hasil
 
 
+def _rv_sah(rv) -> dict | None:
+    """Deteksi bawaan firmware RuView yang dilaporkan penghubung: hanya bentuk dan rentang yang masuk akal; selain itu None (ringkasan sensor tetap diterima)."""
+    if not isinstance(rv, dict):
+        return None
+    for k in ("hadir", "jatuh", "gerak"):
+        if not isinstance(rv.get(k), bool):
+            return None
+    angka = {}
+    for k, (rendah, tinggi) in {"orang": (0, 20), "napas": (0, 100), "detak": (0, 250), "energi": (0, 1e6), "skor_hadir": (0, 1e6), "rssi": (-127, 0)}.items():
+        v = rv.get(k)
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not v == v or abs(v) == float("inf"):
+            return None
+        angka[k] = max(rendah, min(tinggi, v))
+    return {"hadir": rv["hadir"], "jatuh": rv["jatuh"], "gerak": rv["gerak"], "orang": int(angka["orang"]), "napas": round(float(angka["napas"]), 1),
+            "detak": round(float(angka["detak"]), 1), "energi": round(float(angka["energi"]), 2), "skor_hadir": round(float(angka["skor_hadir"]), 2),
+            "rssi": int(angka["rssi"])}
+
+
 def _ringkas_sensor_sah(item, sah: dict[int, str]) -> tuple[int, dict] | None:
     """Satu ringkasan per detik dari penghubung; hanya sensor yang didaftarkan dan nilai yang masuk akal yang diterima."""
     if not isinstance(item, dict):
@@ -203,7 +221,7 @@ def _ringkas_sensor_sah(item, sah: dict[int, str]) -> tuple[int, dict] | None:
     if not all(v == v and abs(v) != float("inf") for v in (skor, paket, rssi)):
         return None
     return sid, {"tingkat": item["tingkat"], "skor": round(max(-99.0, min(99.0, float(skor))), 2),
-                 "paket": int(max(0, min(10000, paket))), "rssi": int(max(-127, min(0, rssi)))}
+                 "paket": int(max(0, min(10000, paket))), "rssi": int(max(-127, min(0, rssi))), "rv": _rv_sah(item.get("rv"))}
 
 
 def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callable = engine_nyata,

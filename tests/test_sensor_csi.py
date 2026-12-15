@@ -254,7 +254,7 @@ def test_the_server_only_accepts_sane_sensor_lists_and_summaries():
         assert _daftar_sensor_sah(buruk) is None
     sah = {0: "Kelas"}
     ok = _ringkas_sensor_sah({"id": 0, "tingkat": "ada_gerak", "skor": 5.2, "paket": 31, "rssi": -50}, sah)
-    assert ok == (0, {"tingkat": "ada_gerak", "skor": 5.2, "paket": 31, "rssi": -50})
+    assert ok == (0, {"tingkat": "ada_gerak", "skor": 5.2, "paket": 31, "rssi": -50, "rv": None})
     for buruk in ({"id": 1, "tingkat": "tenang", "skor": 0, "paket": 1, "rssi": -1}, {"id": 0, "tingkat": "menyala", "skor": 0, "paket": 1, "rssi": -1},
                   {"id": 0, "tingkat": "tenang", "skor": "x", "paket": 1, "rssi": -1}, {"id": 0, "tingkat": "tenang", "skor": float("nan"), "paket": 1, "rssi": -1},
                   {"id": 0, "tingkat": "tenang", "skor": True, "paket": 1, "rssi": -1}, "bukan dict"):
@@ -633,3 +633,65 @@ def test_an_empty_phase_never_produces_a_verdict(folder):
     keluar = []
     assert cli.perintah_sensor(argumen("uji"), tampil=keluar.append, buat=lambda cfg: Sebagian(cfg), tidur=lambda s: None) == 1
     assert any("GAGAL: tidak ada data pada fase" in b for b in keluar) and not any("KESIMPULAN" in b for b in keluar)
+
+
+# ------------------------------------------------------------------------ deteksi bawaan RuView (paket vitals)
+def paket_vitals(flags=0b101, napas=1850, detak=630000, rssi=-52, orang=1, energi=6.85, skor=6.85, magic=0xC5110002, panjang=32):
+    import struct
+    d = struct.pack("<IBBHIbB2xffII", magic, 1, flags, napas, detak, rssi, orang, energi, skor, 123456, 0)
+    return d[:panjang] if panjang <= 32 else d + b"\0" * (panjang - 32)
+
+
+def test_parse_vitals_membaca_tata_letak_firmware():
+    from penghubung.csi import parse_vitals
+    v = parse_vitals(paket_vitals())
+    assert v == {"node": 1, "hadir": True, "jatuh": False, "gerak": True, "orang": 1, "napas": 18.5, "detak": 63.0, "rssi": -52,
+                 "energi": 6.85, "skor_hadir": 6.85}
+    assert parse_vitals(paket_vitals(flags=0b010))["jatuh"] is True and parse_vitals(paket_vitals(flags=0))["hadir"] is False
+
+
+def test_parse_vitals_menolak_paket_lain_atau_tak_masuk_akal():
+    from penghubung.csi import parse_vitals
+    assert parse_vitals(paket_vitals(magic=0xC5110001)) is None
+    assert parse_vitals(paket_vitals(panjang=31)) is None and parse_vitals(paket_vitals(panjang=33)) is None
+    assert parse_vitals(paket_vitals(orang=200)) is None
+    assert parse_vitals(paket_vitals(energi=float("nan"))) is None and parse_vitals(b"") is None
+
+
+def test_sensor_menyimpan_vitals_terbaru_dan_menganggapnya_basi_setelah_lima_detik():
+    jam = [100.0]
+    s = Sensor("Papan", "udp:5005@1.2.3.4", clock=lambda: jam[0])
+    assert s.status()["rv"] is None
+    s.terima_datagram(paket_vitals())
+    assert s.status()["rv"]["hadir"] is True and s.paket_lain == 0
+    jam[0] += 4.9
+    assert s.status()["rv"] is not None
+    jam[0] += 0.2
+    assert s.status()["rv"] is None                                          # papan berhenti mengirim: deteksinya tidak boleh tampak masih hidup
+
+
+def test_jenis_paket_lain_tetap_dihitung_dan_tidak_memengaruhi_rv():
+    s = Sensor("Papan", "udp:5005@1.2.3.4")
+    s.terima_datagram(paket_vitals(magic=0xC5110006, panjang=60) if False else b"\x06\x00\x11\xc5" + b"\0" * 56)
+    assert s.paket_lain == 1 and s.status()["rv"] is None
+
+
+def test_server_memvalidasi_rv_dan_tetap_menerima_ringkasan_bila_rv_buruk():
+    from cloud.pemroses import _ringkas_sensor_sah
+    dasar = {"id": 0, "tingkat": "tenang", "skor": 1.0, "paket": 30, "rssi": -50}
+    bagus = {"hadir": True, "jatuh": False, "gerak": True, "orang": 2, "napas": 18.5, "detak": 63.0, "energi": 6.8, "skor_hadir": 6.8, "rssi": -52}
+    assert _ringkas_sensor_sah({**dasar, "rv": bagus}, {0: "K"})[1]["rv"] == bagus
+    for buruk in ("x", {**bagus, "hadir": 1}, {**bagus, "orang": float("nan")}, {**bagus, "napas": "18"}, {"hadir": True}):
+        sah = _ringkas_sensor_sah({**dasar, "rv": buruk}, {0: "K"})
+        assert sah is not None and sah[1]["rv"] is None
+    kelewatan = _ringkas_sensor_sah({**dasar, "rv": {**bagus, "napas": 9999, "orang": 99, "detak": -5}}, {0: "K"})[1]["rv"]
+    assert kelewatan["napas"] == 100.0 and kelewatan["orang"] == 20 and kelewatan["detak"] == 0.0
+
+
+def test_riwayat_rv_terkumpul_untuk_uji_dan_dapat_dikosongkan():
+    s = Sensor("Papan", "udp:5005@1.2.3.4")
+    for e in (1.0, 5.5, 9.0):
+        s.terima_datagram(paket_vitals(energi=e))
+    assert [v["energi"] for v in s.ambil_rv()] == [1.0, 5.5, 9.0]
+    s.kosongkan_rv()
+    assert s.ambil_rv() == []

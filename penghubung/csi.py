@@ -76,6 +76,25 @@ def parse_csi(baris: str, t: float) -> Paket | None:
 
 MAGIC_ADR018 = 0xC5110001
 HEADER_ADR018 = 20
+MAGIC_VITALS = 0xC5110002              # paket "vitals" 32 byte hasil olahan DI DALAM papan (firmware RuView, edge_processing.h)
+PANJANG_VITALS = 32
+RV_BASI_S = 5.0                        # tanpa paket vitals lebih lama dari ini: deteksi RuView dianggap tidak ada
+
+
+def parse_vitals(data: bytes) -> dict | None:
+    """Paket vitals firmware RuView -> kehadiran, jatuh, gerak, jumlah orang, napas, detak, energi gerak. None bila bukan paket ini, tidak utuh,
+    atau berisi angka tak masuk akal. Tata letak (little-endian): magic u32, node u8, flags u8 (bit0 hadir, bit1 jatuh, bit2 gerak), napas u16
+    (BPM x100), detak u32 (BPM x10000), rssi i8, orang u8, cadangan 2, energi f32, skor kehadiran f32, waktu-boot-ms u32, cadangan u32.
+    Ini ESTIMASI firmware dan belum divalidasi di proyek ini: napas dan detak dari WiFi bukan data medis."""
+    if len(data) != PANJANG_VITALS or struct.unpack_from("<I", data, 0)[0] != MAGIC_VITALS:
+        return None
+    node, bendera, napas, detak, rssi, orang = struct.unpack_from("<BBHIbB", data, 4)
+    energi, skor, _waktu = struct.unpack_from("<ffI", data, 16)
+    if not (np.isfinite(energi) and np.isfinite(skor)) or orang > 20:
+        return None
+    return {"node": int(node), "hadir": bool(bendera & 1), "jatuh": bool(bendera & 2), "gerak": bool(bendera & 4),
+            "orang": int(orang), "napas": round(napas / 100.0, 1), "detak": round(detak / 10000.0, 1), "rssi": int(rssi),
+            "energi": round(float(energi), 2), "skor_hadir": round(float(skor), 2)}
 
 
 def parse_adr018(data: bytes, t: float) -> Paket | None:
@@ -179,6 +198,9 @@ class Sensor:
         self._rekam = Path(rekam) if rekam else None
         self.galat = ""
         self.paket_total = self.baris_tak_dikenal = self.paket_lain = self.paket_asing = 0
+        self._rv: dict | None = None                       # vitals terbaru dari papan (jalur UDP firmware RuView saja)
+        self._rv_t = -1e9
+        self._riwayat_rv: list[dict] = []                  # semua vitals sejak dikosongkan (untuk uji jalan-lawan-diam)
         self._kunci = threading.Lock()
         self._henti = threading.Event()
         self._thread: threading.Thread | None = None
@@ -255,6 +277,7 @@ class Sensor:
         with self._kunci:
             r = dict(self._ringkas)
             lama = self._clock() - self._terakhir_paket
+            r["rv"] = dict(self._rv) if self._rv is not None and self._clock() - self._rv_t <= RV_BASI_S else None
         if lama > TANPA_DATA_S:
             r["tingkat"], r["paket"] = "tanpa_data", 0
         return r
@@ -271,6 +294,14 @@ class Sensor:
     def ambil_turbulensi(self) -> list[float]:
         with self._kunci:
             return list(self._riwayat_turb)
+
+    def ambil_rv(self) -> list[dict]:
+        with self._kunci:
+            return list(self._riwayat_rv)
+
+    def kosongkan_rv(self) -> None:
+        with self._kunci:
+            self._riwayat_rv.clear()
 
     def kosongkan_turbulensi(self) -> None:
         with self._kunci:
@@ -289,6 +320,23 @@ class Sensor:
         if self._thread is not None:
             self._thread.join(timeout=3.0)
             self._thread = None
+
+    def terima_datagram(self, data: bytes) -> None:
+        """Satu datagram UDP dari papan RuView: bingkai CSI (dinilai oleh perhitungan kita), paket vitals (deteksi bawaan papan), atau jenis lain (dihitung)."""
+        p = parse_adr018(data, self._clock())
+        if p is not None:
+            self._terima(p, p.t)
+            return
+        v = parse_vitals(data)
+        if v is not None:
+            with self._kunci:
+                self._rv, self._rv_t = v, self._clock()
+                self._riwayat_rv.append(v)
+                if len(self._riwayat_rv) > 7200:
+                    del self._riwayat_rv[:3600]
+            return
+        self.paket_lain += 1
+        self.tik()
 
     def _baca_udp(self) -> None:
         try:
@@ -317,12 +365,7 @@ class Sensor:
                     if dari and asal[0] != dari:
                         self.paket_asing += 1                        # bukan dari papan yang dimaksud: diabaikan
                         continue
-                    p = parse_adr018(data, self._clock())
-                    if p is None:
-                        self.paket_lain += 1                         # jenis paket lain firmware (vitals dsb.)
-                        self.tik()
-                        continue
-                    self._terima(p, p.t)
+                    self.terima_datagram(data)
             except OSError as exc:
                 self.galat = _pesan(exc)
             finally:

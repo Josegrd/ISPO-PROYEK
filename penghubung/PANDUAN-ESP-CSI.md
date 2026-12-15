@@ -101,6 +101,17 @@ ESP32-S3 punya dua port. Port **UART** (lewat chip penerjemah) dipakai log dan f
 Port **USB** bawaan chip (muncul sebagai "Espressif Device", `/dev/cu.usbmodem...`) tidak punya jalur reset lewat DTR/RTS. Firmware RuView mengirim CSI lewat
 WiFi (UDP), jadi papan harus tersambung WiFi dan `target_ip` papan harus alamat komputer ini; tanpa itu chip akan "tanpa data".
 
+## 3e. Deteksi bawaan RuView (paket vitals) di web
+Firmware RuView mengolah CSI di dalam papan dan mengirim paket "vitals" 32 byte (penanda `0xC5110002`, ±1 per detik): kehadiran, jumlah orang, gerak,
+energi gerak, napas, detak, dan bendera jatuh. Penghubung membacanya sebagai `rv` dan menampilkannya di chip ("RuView: kosong/ada orang") dan di panel
+sensor (klik chip; ada grafik energi gerak) berdampingan dengan skor turbulensi buatan kita. Format dibaca dari `edge_processing.h` firmware v0.8.16 dan
+dicocokkan dengan paket nyata dari papan.
+- Semua ini **estimasi firmware, belum divalidasi di proyek ini.** Pada papan uji, RuView melaporkan "orang 0" sekaligus napas 28/menit dan detak 70/menit:
+  angka napas dan detak tidak bermakna tanpa orang dan bukan data medis. Jumlah orang dan bendera jatuh bisa keliru.
+- Tidak ada yang membunyikan alarm atau mengubah status kamera.
+- `sensor uji` kini juga menilai energi gerak RuView pada fase diam lawan jalan (AUC, nilai p, dan detik "ada orang"), supaya kedua penilai bisa dibandingkan.
+- Hanya jalur UDP firmware RuView yang membawa paket vitals; jalur serial esp-csi tidak.
+
 ## 4. Uji sebelum dipercaya (wajib)
 ```
 .venv/bin/python -m penghubung sensor uji --detik 30 [--rekam uji.csv]

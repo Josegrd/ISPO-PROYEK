@@ -455,7 +455,8 @@ async def _sesi(konfig: dict, sumber: dict, henti: asyncio.Event, log, buka_audi
                 ringkas = []
                 for sid, sn in sensors.items():
                     r = sn.status()
-                    ringkas.append({"id": sid, "nama": sn.nama, "tingkat": r["tingkat"], "skor": r["skor"], "paket": r["paket"], "rssi": r["rssi"]})
+                    ringkas.append({"id": sid, "nama": sn.nama, "tingkat": r["tingkat"], "skor": r["skor"], "paket": r["paket"], "rssi": r["rssi"],
+                                "rv": r.get("rv")})
                 await ws.send(json.dumps({"sensor": ringkas}))
                 await asyncio.sleep(1.0)
 
