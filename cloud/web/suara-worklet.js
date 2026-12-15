@@ -20,7 +20,12 @@ class Pcm16 extends AudioWorkletProcessor {
         this.jumlah = 0; this.isi = 0;
         this.blok[this.n] = v < 0 ? v * 32768 : v * 32767;
         this.n += 1;
-        if (this.n === this.blok.length) { this.port.postMessage(this.blok.buffer.slice(0)); this.n = 0; }
+        if (this.n === this.blok.length) {
+          let jml = 0;
+          for (let k = 0; k < this.blok.length; k++) { const x = this.blok[k] / 32768; jml += x * x; }
+          this.port.postMessage({ pcm: this.blok.buffer.slice(0), rms: Math.sqrt(jml / this.blok.length) });
+          this.n = 0;
+        }
       }
     }
     return true;

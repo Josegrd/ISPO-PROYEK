@@ -37,6 +37,8 @@ MUTU_JPEG = 70
 TUNGGU_BALASAN_S = 5.0
 BACKOFF_S = (2, 5, 10, 30)
 KODE_BELUM_MASUK, KODE_DIGANTI, KODE_PENUH = 4401, 4409, 4429
+BIT_AUDIO = 0x40                      # byte pertama pesan biner: 0x40|id = blok suara PCM 16 kHz mono int16; id saja = gambar JPEG
+JEDA_BUKA_AUDIO_S = (5, 15, 60)
 _LOKAL = ("localhost", "127.0.0.1", "::1")
 
 
@@ -111,8 +113,9 @@ def _nama_sah(nama) -> str:
     return nama.strip()
 
 
-def tambah_kamera(data: dict, nama: str, url: str) -> int:
-    """Menambah kamera dan mengembalikan nomornya (terkecil yang kosong, 0-63; paling banyak 8 kamera)."""
+def tambah_kamera(data: dict, nama: str, url: str, audio: bool = False) -> int:
+    """Menambah kamera dan mengembalikan nomornya (terkecil yang kosong, 0-63; paling banyak 8 kamera).
+    audio=True: suara kamera ikut dikirim untuk peringatan kata kasar (pilihan sekolah; mikrofon kamera harus menyala)."""
     nama = _nama_sah(nama)
     if not isinstance(url, str) or not url.strip() or any(ord(c) < 32 for c in url):
         raise PenghubungError("Alamat kamera kosong atau tidak valid.")
@@ -120,7 +123,7 @@ def tambah_kamera(data: dict, nama: str, url: str) -> int:
         raise PenghubungError(f"Satu penghubung paling banyak {MAKS_KAMERA} kamera.")
     dipakai = {k["id"] for k in data["kamera"]}
     nomor = next(i for i in range(MAKS_ID + 1) if i not in dipakai)
-    data["kamera"].append({"id": nomor, "nama": nama, "url": url.strip()})
+    data["kamera"].append({"id": nomor, "nama": nama, "url": url.strip(), **({"audio": True} if audio else {})})
     return nomor
 
 
@@ -206,6 +209,41 @@ class SumberKamera:
         self._sumber.stop()
 
 
+def buka_audio_nyata(url: str, nama: str):
+    """Pembaca audio RTSP (PyAV). Melempar OSError dengan pesan jelas bila kamera tidak punya jalur audio atau paket 'av' belum terpasang."""
+    try:
+        from sahabat.mic_kamera import KameraMic
+        return KameraMic(url, nama)
+    except ImportError:
+        raise OSError("Paket 'av' belum terpasang. Jalankan: pip install av") from None
+
+
+def periksa_audio(url: str, buka=buka_audio_nyata, detik: float = 4.0, now=time.monotonic) -> tuple[bool, str]:
+    """Membuka jalur audio kamera beberapa detik dan melaporkan apakah suaranya benar-benar masuk. (ok, pesan)."""
+    try:
+        mic = buka(url, "uji")
+    except Exception as exc:
+        return False, str(exc)[:200] or exc.__class__.__name__
+    puncak, n = 0.0, 0
+    try:
+        mulai = now()
+        while now() - mulai < detik:
+            blok = mic.read()
+            if blok is None:
+                continue
+            n += 1
+            puncak = max(puncak, float(np.max(np.abs(blok.astype(np.float32)))) / 32768.0)
+    except OSError as exc:
+        return False, str(exc)[:200] or "audio kamera putus"
+    finally:
+        mic.close()
+    if n == 0:
+        return False, "Jalur audio ada tetapi tidak ada suara yang masuk."
+    if puncak < 0.002:
+        return True, "Jalur audio ada tetapi HENING: volume mikrofon kamera mungkin 0 atau mikrofon tidak terpasang. Bicara dekat kamera, lalu uji lagi."
+    return True, f"Audio OK (suara tertangkap, puncak {puncak * 100:.0f}%)."
+
+
 def kodekan(frame: np.ndarray) -> bytes | None:
     if frame.shape[1] > LEBAR_KIRIM:
         frame = cv2.resize(frame, (LEBAR_KIRIM, round(frame.shape[0] * LEBAR_KIRIM / frame.shape[1])))
@@ -218,10 +256,11 @@ def alamat_ws(server: str) -> str:
     return ("wss://" if server.startswith("https://") else "ws://") + server.split("://", 1)[1] + "/ws/penghubung"
 
 
-async def _sesi(konfig: dict, sumber: dict, henti: asyncio.Event, log) -> None:
+async def _sesi(konfig: dict, sumber: dict, henti: asyncio.Event, log, buka_audio=buka_audio_nyata) -> None:
     async with websockets.connect(alamat_ws(konfig["server"]), max_size=2 ** 20, open_timeout=15,
                                   ping_interval=20, ping_timeout=20) as ws:
-        await ws.send(json.dumps({"token": konfig["token"], "kamera": [{"id": k["id"], "nama": k["nama"]} for k in konfig["kamera"]]}))
+        await ws.send(json.dumps({"token": konfig["token"], "kamera": [
+            {"id": k["id"], "nama": k["nama"], **({"audio": True} if k.get("audio") else {})} for k in konfig["kamera"]]}))
         jawab = json.loads(await asyncio.wait_for(ws.recv(), 30))
         if not jawab.get("ok") and not jawab.get("ditolak"):
             raise Berhenti(jawab.get("error") or "Server menolak penghubung ini.")
@@ -265,7 +304,42 @@ async def _sesi(konfig: dict, sumber: dict, henti: asyncio.Event, log) -> None:
                     pass
                 await asyncio.sleep(max(0.0, JEDA_FRAME_S - (time.monotonic() - mulai)))
 
-        tugas = [asyncio.create_task(penerima())] + [asyncio.create_task(pengirim(c)) for c in diterima]
+        alamat = {k["id"]: k["url"] for k in konfig["kamera"]}
+        audio_ok = [c for c in jawab.get("audio", []) if c in sumber]
+        if any(k.get("audio") for k in konfig["kamera"]) and not audio_ok:
+            log("Audio kamera diminta, tetapi server belum menyalakan fitur audio atau sedang penuh. Gambar tetap berjalan.")
+
+        async def pengirim_audio(cid: int) -> None:
+            """Membaca audio kamera dan mengirim blok 0,1 detik; membuka ulang sendiri bila kamera/jaringan bermasalah."""
+            loop, mic, gagal = asyncio.get_running_loop(), None, 0
+            try:
+                while True:
+                    if mic is None:
+                        try:
+                            mic = await loop.run_in_executor(None, buka_audio, alamat[cid], nama.get(cid, str(cid)))
+                            log(f"Audio kamera {nama.get(cid, cid)} aktif.")
+                            gagal = 0
+                        except Exception as exc:
+                            tunggu = JEDA_BUKA_AUDIO_S[min(gagal, len(JEDA_BUKA_AUDIO_S) - 1)]
+                            gagal += 1
+                            log(f"Audio kamera {nama.get(cid, cid)} belum bisa dibuka: {str(exc)[:160] or exc.__class__.__name__}. Coba lagi {tunggu} dtk.")
+                            await asyncio.sleep(tunggu)
+                            continue
+                    try:
+                        blok = await loop.run_in_executor(None, mic.read)
+                    except OSError as exc:
+                        log(f"Audio kamera {nama.get(cid, cid)} terputus: {str(exc)[:160]}. Membuka ulang.")
+                        mic.close(); mic = None
+                        await asyncio.sleep(JEDA_BUKA_AUDIO_S[0])
+                        continue
+                    if blok is not None:
+                        await ws.send(bytes([BIT_AUDIO | cid]) + blok.astype("<i2").tobytes())
+            finally:
+                if mic is not None:
+                    mic.close()
+
+        tugas = [asyncio.create_task(penerima())] + [asyncio.create_task(pengirim(c)) for c in diterima] \
+            + [asyncio.create_task(pengirim_audio(c)) for c in audio_ok]
         penunggu = asyncio.create_task(henti.wait())
         try:
             selesai, _ = await asyncio.wait([*tugas, penunggu], return_when=asyncio.FIRST_COMPLETED)
@@ -279,7 +353,7 @@ async def _sesi(konfig: dict, sumber: dict, henti: asyncio.Event, log) -> None:
 
 
 async def jalankan(konfig: dict, buka_sumber=SumberKamera, henti: asyncio.Event | None = None, log=print,
-                   backoff=BACKOFF_S) -> None:
+                   backoff=BACKOFF_S, buka_audio=buka_audio_nyata) -> None:
     """Menjalankan penghubung sampai `henti` di-set, menyambung ulang sendiri bila jaringan putus."""
     henti = henti or asyncio.Event()
     if not konfig.get("token"):
@@ -291,7 +365,7 @@ async def jalankan(konfig: dict, buka_sumber=SumberKamera, henti: asyncio.Event 
     try:
         while not henti.is_set():
             try:
-                await _sesi(konfig, sumber, henti, log)
+                await _sesi(konfig, sumber, henti, log, buka_audio)
                 gagal = 0
             except Berhenti:
                 raise

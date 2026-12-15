@@ -118,17 +118,85 @@ class PengenalBersama:
             return self._pengenal.transcribe(audio, prompt)
 
 
-def whisper_nyata():
-    """Whisper base dari models/whisper-base (dimuat saat sesi suara pertama)."""
-    from sahabat.speech import MODEL_DIR, WhisperRecognizer
+TARGET_PUNCAK = 0.5                  # ucapan diperkeras sampai persentil-99 amplitudonya setara ini (−6 dBFS)
+MAKS_PENGUATAN = 40.0               # paling banyak +32 dB; sinyal yang hampir hening tidak dikerasi jadi derau
+LANTAI_SINYAL = 1e-4
+AMBANG_VAD = 0.4                    # penyaring suara internal Whisper: bawaan 0,5 membuang ucapan pelan; 0,25 menambah salah-alarm (diukur)
+LEBAR_BEAM = 3
+
+
+def normalkan(audio: np.ndarray) -> np.ndarray:
+    """Ucapan pelan (pembicara jauh dari mikrofon) diperkeras ke level yang nyaman bagi Whisper. Tanpa efek pada ucapan yang sudah keras."""
+    audio = np.asarray(audio, dtype=np.float32)
+    puncak = float(np.percentile(np.abs(audio), 99)) if audio.size else 0.0
+    if puncak < LANTAI_SINYAL:
+        return audio
+    return np.clip(audio * min(MAKS_PENGUATAN, TARGET_PUNCAK / puncak), -1.0, 1.0).astype(np.float32)
+
+
+def whisper_nyata(nama: str | None = None):
+    """Whisper dari models/whisper-<nama> (bawaan base; SAHABAT_WHISPER_MODEL=small lebih teliti untuk ucapan jauh tetapi ±3x lebih berat
+    di CPU), disetel untuk pembicara yang jauh dari mikrofon: ucapan dinormalkan, penyaring suara lebih longgar, dan beam 3."""
+    import os
+    from sahabat.config import MODELS_DIR
+    from sahabat.speech import Heard, HeardWord, WhisperRecognizer
+    nama = (nama or os.environ.get("SAHABAT_WHISPER_MODEL") or "base").strip()
+    if not nama.isalnum():
+        raise ValueError("SAHABAT_WHISPER_MODEL hanya boleh huruf/angka, mis. base atau small.")
+
+    class PengenalJauh(WhisperRecognizer):
+        def transcribe(self, audio, prompt):
+            segmen, _ = self._model.transcribe(
+                normalkan(audio), language="id", beam_size=LEBAR_BEAM, temperature=0.0, condition_on_previous_text=False,
+                initial_prompt=prompt or None, vad_filter=True, vad_parameters={"threshold": AMBANG_VAD},
+                word_timestamps=True, no_repeat_ngram_size=self._no_repeat_ngram, repetition_penalty=self._repetition_penalty)
+            return [Heard(x.text.strip(), tuple(HeardWord(w.word, float(w.probability)) for w in (x.words or ())),
+                          float(x.no_speech_prob), float(x.compression_ratio), float(x.avg_logprob)) for x in segmen]
+
     cfg = Config()
-    return WhisperRecognizer(MODEL_DIR, cfg.speech_threads, cfg.speech_no_repeat_ngram, cfg.speech_repetition_penalty,
-                             encoder_min_s=cfg.speech_encoder_min_s)
+    return PengenalJauh(MODELS_DIR / f"whisper-{nama}", cfg.speech_threads, cfg.speech_no_repeat_ngram,
+                        cfg.speech_repetition_penalty, encoder_min_s=cfg.speech_encoder_min_s)
+
+
+class AudioKamera:
+    """Pendengar kata kasar untuk audio satu kamera CCTV (suara datang dari penghubung). Dibuat di dalam event loop; `tutup` tanpa await."""
+
+    def __init__(self, sekolah_id: int, sumber: SumberSuara, listener: Listener, pada_kata: Callable[[str], None],
+                 kapasitas: Kapasitas, hentikan: Callable) -> None:
+        self.sekolah_id, self.sumber, self.listener, self._pada_kata = sekolah_id, sumber, listener, pada_kata
+        self._kapasitas, self._hentikan, self._selesai = kapasitas, hentikan, False
+        self._seq = listener.snapshot().notice_seq
+        self._tugas = asyncio.get_running_loop().create_task(self._pantau())
+
+    def masuk(self, data: bytes) -> None:
+        if not self._selesai and len(data) <= MAKS_PESAN_BYTE:
+            self.sumber.masuk(data)
+
+    async def _pantau(self) -> None:
+        while True:
+            s = self.listener.snapshot()
+            if s.notice_seq != self._seq:
+                self._seq = s.notice_seq
+                try:
+                    self._pada_kata(s.notice)
+                except Exception:                         # penyiaran gagal tidak boleh menghentikan pendengar
+                    pass
+            await asyncio.sleep(PERIKSA_S)
+
+    def tutup(self) -> None:
+        if self._selesai:
+            return
+        self._selesai = True
+        self._tugas.cancel()
+        self._kapasitas.lepas(self.sekolah_id)
+        threading.Thread(target=self._hentikan, args=(self.listener, self.sumber), name="tutup-audio-cctv", daemon=True).start()
 
 
 def pasang_suara(app: FastAPI, toko: Toko, buat_pengenal: Callable[[], object] = whisper_nyata,
-                 kapasitas: Kapasitas | None = None, words_path: Path = WORDS_PATH) -> Kapasitas:
+                 kapasitas: Kapasitas | None = None, words_path: Path = WORDS_PATH,
+                 kapasitas_cctv: Kapasitas | None = None) -> Kapasitas:
     kapasitas = kapasitas or Kapasitas(maks_total=2, maks_sekolah=1)
+    kapasitas_cctv = kapasitas_cctv or Kapasitas(maks_total=4, maks_sekolah=2)
     pengenal = PengenalBersama(buat_pengenal)
     app.state.pengenal_suara = pengenal
 
@@ -143,6 +211,23 @@ def pasang_suara(app: FastAPI, toko: Toko, buat_pengenal: Callable[[], object] =
                 listener.stop()
             except Exception:
                 pass
+
+    def mulai_audio(sekolah_id: int, nama: str, pada_kata: Callable[[str], None]) -> AudioKamera | None:
+        """Dipanggil rute /ws/penghubung untuk kamera yang audionya diaktifkan. None bila penuh atau pendengar gagal dibuat."""
+        if not kapasitas_cctv.ambil(sekolah_id):
+            print(f"[suara] audio CCTV '{nama}' ditolak: kapasitas penuh (sekolah {sekolah_id})", flush=True)
+            return None
+        sumber = SumberSuara()
+        try:
+            listener = buat_listener(sumber)
+            listener.start()
+            return AudioKamera(sekolah_id, sumber, listener, pada_kata, kapasitas_cctv, hentikan)
+        except Exception as exc:
+            kapasitas_cctv.lepas(sekolah_id)
+            print(f"[suara] audio CCTV '{nama}' gagal dimulai: {exc.__class__.__name__}: {exc}", flush=True)
+            return None
+
+    app.state.audio_cctv = mulai_audio
 
     @app.websocket("/ws/suara")
     async def suara(ws: WebSocket):

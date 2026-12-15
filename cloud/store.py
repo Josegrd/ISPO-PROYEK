@@ -85,6 +85,27 @@ def _bersih_teks(nilai, nama: str, batas: int, wajib: bool = False) -> str:
     return nilai
 
 
+MAKS_NOMOR_WA = 5
+
+
+def normalkan_nomor(teks) -> str | None:
+    """'0812-3456-7890', '+62 812 3456 7890', '812...' -> '6281234567890'. None bila bukan nomor ponsel Indonesia yang masuk akal."""
+    if not isinstance(teks, str):
+        return None
+    angka = "".join(c for c in teks if c.isdigit())
+    if len(teks.strip()) > 20 or any(not (c.isdigit() or c in " -+().") for c in teks):
+        return None
+    if angka.startswith("62"):
+        pass
+    elif angka.startswith("0"):
+        angka = "62" + angka[1:]
+    elif angka.startswith("8"):
+        angka = "62" + angka
+    else:
+        return None
+    return angka if angka.startswith("628") and 11 <= len(angka) <= 15 else None
+
+
 class Toko:
     def __init__(self, path: Path | str, clock: Callable[[], float] = time.time) -> None:
         self._db = sqlite3.connect(str(path), check_same_thread=False, isolation_level=None)
@@ -94,6 +115,10 @@ class Toko:
         self._now = clock
         with self._lock:
             self._db.executescript(SKEMA)
+            kolom = {r["name"] for r in self._db.execute("PRAGMA table_info(sekolah)")}
+            if "wa_nomor" not in kolom:                      # basis data dari versi sebelum notifikasi WhatsApp
+                self._db.execute("ALTER TABLE sekolah ADD COLUMN wa_nomor TEXT NOT NULL DEFAULT ''")
+                self._db.execute("ALTER TABLE sekolah ADD COLUMN wa_aktif INTEGER NOT NULL DEFAULT 1")
 
     def tutup(self) -> None:
         self._db.close()
@@ -246,6 +271,35 @@ class Toko:
                 if nilai is not None:
                     self._db.execute(f"UPDATE sekolah SET {kolom} = ? WHERE id = ?", (int(nilai), sekolah_id))
         return self.sekolah(sekolah_id)
+
+    # ---- notifikasi WhatsApp (token Fonnte ada di env server, bukan di sini; di sini hanya nomor penerima) ----
+    def wa(self, sekolah_id: int) -> dict:
+        with self._lock:
+            row = self._db.execute("SELECT wa_nomor, wa_aktif FROM sekolah WHERE id = ?", (sekolah_id,)).fetchone()
+        if not row:
+            raise CloudError("Sekolah tidak ditemukan.")
+        return {"nomor": [n for n in row["wa_nomor"].split(",") if n], "aktif": bool(row["wa_aktif"])}
+
+    def atur_wa(self, sekolah_id: int, nomor=None, aktif=None) -> dict:
+        """nomor: daftar nomor (maks. MAKS_NOMOR_WA) yang dinormalkan ke format 62...; aktif: bool. Hanya yang diberikan yang diubah."""
+        if aktif is not None and not isinstance(aktif, bool):
+            raise CloudError("aktif harus true atau false.")
+        if nomor is not None:
+            if not isinstance(nomor, list) or len(nomor) > MAKS_NOMOR_WA:
+                raise CloudError(f"Nomor WhatsApp maksimal {MAKS_NOMOR_WA}.")
+            bersih = []
+            for n in nomor:
+                n2 = normalkan_nomor(n)
+                if n2 is None:
+                    raise CloudError("Nomor WhatsApp tidak valid. Contoh: 081234567890.")
+                if n2 not in bersih:
+                    bersih.append(n2)
+            with self._lock:
+                self._db.execute("UPDATE sekolah SET wa_nomor = ? WHERE id = ?", (",".join(bersih), sekolah_id))
+        if aktif is not None:
+            with self._lock:
+                self._db.execute("UPDATE sekolah SET wa_aktif = ? WHERE id = ?", (int(aktif), sekolah_id))
+        return self.wa(sekolah_id)
 
     def perangkat_browser(self, sekolah_id: int) -> dict:
         """Perangkat "Browser" milik sekolah (dibuat bila belum ada). Tokennya tidak pernah bisa dipakai: hanya penanda."""

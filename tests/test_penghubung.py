@@ -90,7 +90,7 @@ def test_relay_registers_cameras_and_gets_a_status_per_frame(lingkungan):
     c, _, dev, kapasitas, _ = lingkungan
     with c.websocket_connect("/ws/penghubung") as ws:
         ws.send_json(hello(dev, (0, "Kelas 7A"), (1, "Lorong")))
-        assert ws.receive_json() == {"ok": True, "diterima": [0, 1], "ditolak": []}
+        assert ws.receive_json() == {"ok": True, "diterima": [0, 1], "ditolak": [], "audio": []}
         assert kapasitas.aktif() == 2
         ws.send_bytes(frame(0))
         a = ws.receive_json()

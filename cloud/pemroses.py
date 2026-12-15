@@ -154,10 +154,15 @@ def _daftar_kamera_sah(nilai) -> list[tuple[int, str]] | None:
     return hasil
 
 
+BIT_AUDIO = 0x40                      # byte pertama pesan biner: 0x40|id kamera = blok suara PCM; id saja = gambar JPEG
+
+
 def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callable = engine_nyata,
                   kapasitas: Kapasitas | None = None, hub: Hub | None = None) -> Kapasitas:
     kapasitas = kapasitas or Kapasitas()
     hub = hub or Hub()
+    if hub.pada_alarm is None and getattr(app.state, "pemberi", None) is not None:
+        hub.pada_alarm = app.state.pemberi.beritahu            # alarm -> WhatsApp (bila token Fonnte dan nomor sekolah diatur)
     registri = RegistriRiwayat(data_dir, toko)
     penghubung_aktif: dict[int, WebSocket] = {}
     app.state.hub, app.state.registri = hub, registri
@@ -297,6 +302,9 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
                 pass
         sesi_per: dict[int, SesiKamera] = {}
         kunci_per: dict[int, str] = {}
+        audio_per: dict[int, object] = {}                 # kamera -> AudioKamera (hanya yang diminta penghubung dan diterima server)
+        minta_audio = {k["id"] for k in awal["kamera"] if isinstance(k, dict) and k.get("audio") is True}
+        mulai_audio = getattr(app.state, "audio_cctv", None)
         antre: dict[int, asyncio.Queue] = {}
         tugas: list[asyncio.Task] = []
         kunci_kirim = asyncio.Lock()
@@ -341,7 +349,12 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
                 hub.kamera_muncul(sekolah_id, kunci_per[cid], nama, "cctv")
                 hub.daftar_ack(sekolah_id, kunci_per[cid], lambda sesi=sesi_per[cid]: run_in_threadpool(sesi.ack))
                 diterima.append(cid)
-            await kirim({"ok": bool(diterima), "diterima": diterima, "ditolak": ditolak})
+                if cid in minta_audio and mulai_audio is not None:
+                    kunci_k = kunci_per[cid]
+                    h = mulai_audio(sekolah_id, nama, lambda teks, k=kunci_k, n=nama: hub.kata(sekolah_id, k, n, teks))
+                    if h is not None:
+                        audio_per[cid] = h
+            await kirim({"ok": bool(diterima), "diterima": diterima, "ditolak": ditolak, "audio": sorted(audio_per)})
             if not diterima:
                 await ws.close(code=KODE_PENUH)
                 return
@@ -352,7 +365,11 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
                 if pesan["type"] == "websocket.disconnect":
                     break
                 data = pesan.get("bytes")
-                if data is not None and len(data) > 1:
+                if data is not None and len(data) > 1 and data[0] & BIT_AUDIO:
+                    h = audio_per.get(data[0] & 0x3F)
+                    if h is not None:
+                        h.masuk(bytes(data[1:]))
+                elif data is not None and len(data) > 1:
                     q = antre.get(data[0])
                     if q is not None:
                         if q.full():
@@ -376,6 +393,8 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
         finally:
             for t in tugas:                                # dibatalkan saja; selesai sendiri di putaran berikutnya
                 t.cancel()
+            for h in audio_per.values():
+                h.tutup()
             for cid, sesi in sesi_per.items():
                 hub.kamera_hilang(sekolah_id, kunci_per[cid])
                 selesai_sesi(sekolah_id, sesi)

@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>SAHABAT Sekolah</title>
   <link rel="stylesheet" href="/static/style.css">
   <link rel="stylesheet" href="/lokal/riwayat.css">
@@ -40,17 +40,20 @@
         (kepala dipikselkan). Hentikan kamera bila tidak dipakai.</p>
     </div>
 
+    <div id="atas">
     <div id="top-row">
       <div id="chip"><span id="dot">●</span> <span id="fps">0</span> FPS · <span id="people">0</span> orang</div>
       <button id="btn-kamera" type="button">Kamera</button>
       <button id="history" type="button" hidden>Riwayat <span id="history-count" hidden>0</span></button>
       <button id="btn-kata" type="button" data-status="mati" title="Peringatan kata kasar dari mikrofon perangkat ini">Kata kasar: MATI</button>
+      <span id="meter" hidden title="Level suara dari mikrofon" aria-hidden="true"><i id="meter-isi"></i></span>
       <button id="btn-atur" type="button" hidden>Pengaturan</button>
       <button id="btn-henti" type="button" hidden>Hentikan kamera</button>
       <button id="btn-keluar" type="button">Keluar</button>
     </div>
-    <div id="strip" hidden></div>
-    <div id="info" role="status"></div>
+      <div id="strip" hidden></div>
+      <div id="info" role="status"></div>
+    </div>
     <div id="words-notice" role="status" aria-live="polite" hidden></div>
 
     <div id="bar" role="status" aria-live="assertive">
@@ -163,6 +166,13 @@
       <label class="setuju"><input type="checkbox" id="atur-ortu"> Orang tua siswa sudah menyetujui (wajib untuk menyimpan klip atau menampilkan wajah).</label>
       <div class="baris"><button id="atur-simpan" type="button">Simpan pengaturan</button></div>
       <p id="atur-pesan" role="status"></p>
+      <h3>Notifikasi WhatsApp</h3>
+      <p class="catatan">Saat alarm jatuh atau indikasi kekerasan berbunyi, pesan singkat dikirim ke nomor ini lewat Fonnte (jenis kejadian, nama kamera, dan waktu saja: tanpa gambar dan tanpa nama siswa). Satu pesan per kamera tiap menit.</p>
+      <label><input type="checkbox" id="wa-aktif" checked> Kirim notifikasi alarm ke WhatsApp</label>
+      <label>Nomor penerima (maks. 5, satu per baris)
+        <textarea id="wa-nomor" rows="3" inputmode="tel" placeholder="081234567890" autocomplete="off"></textarea></label>
+      <div class="baris"><button id="wa-simpan" type="button">Simpan nomor</button><button id="wa-tes" type="button">Kirim pesan tes</button></div>
+      <p id="wa-pesan" role="status"></p>
       <p class="catatan">Perubahan berlaku untuk sesi kamera berikutnya setelah semua kamera sekolah berhenti.</p>
     </div>
   </dialog>

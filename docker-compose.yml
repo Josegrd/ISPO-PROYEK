@@ -15,6 +15,8 @@ services:
     restart: unless-stopped
     environment:
       SAHABAT_CLOUD_UNDANGAN_FILE: /run/secrets/undangan
+      SAHABAT_FONNTE_TOKEN: ${SAHABAT_FONNTE_TOKEN:-}          # dari berkas .env di samping compose (tidak masuk git); kosong = WhatsApp mati
+      SAHABAT_CLOUD_URL_PUBLIK: ${SAHABAT_CLOUD_URL_PUBLIK:-}  # mis. https://ispo.osaosi.id: tautan di pesan WhatsApp
     secrets: [undangan]
     networks: [sahabat-network]            # jaringan sendiri: tidak berbagi jaringan dengan proyek lain di VPS
     volumes:

@@ -39,7 +39,8 @@ def bangun(env=None):
     toko = Toko(db)
     if not existed and hasattr(os, "chmod"):
         os.chmod(db, 0o600)                    # basis data memuat hash sandi dan data kejadian anak sekolah
-    app = create_app(toko, kode_daftar=kode, percaya_proxy=env.get("SAHABAT_CLOUD_PROXY") == "1")
+    from .notifikasi import Pemberi                         # token Fonnte hanya dari env; tanpa token, notifikasi WhatsApp mati
+    app = create_app(toko, kode_daftar=kode, percaya_proxy=env.get("SAHABAT_CLOUD_PROXY") == "1", pemberi=Pemberi.dari_env(toko, env))
     if env.get("SAHABAT_CLOUD_PEMROSES") == "1":           # kamera lewat browser: butuh paket penuh (requirements.lock)
         from .pemroses import Kapasitas, pasang_kamera
         pasang_kamera(app, toko, db.parent, kapasitas=Kapasitas(int(env.get("SAHABAT_CLOUD_MAKS_KAMERA", "3")),
@@ -48,7 +49,8 @@ def bangun(env=None):
         pasang_riwayat(app, toko, app.state.registri)
         if env.get("SAHABAT_CLOUD_SUARA") == "1":               # peringatan kata kasar dari mikrofon browser (Whisper di server)
             from .suara import pasang_suara
-            pasang_suara(app, toko, kapasitas=Kapasitas(int(env.get("SAHABAT_CLOUD_MAKS_SUARA", "2")), 1))
+            pasang_suara(app, toko, kapasitas=Kapasitas(int(env.get("SAHABAT_CLOUD_MAKS_SUARA", "2")), 1),
+                         kapasitas_cctv=Kapasitas(int(env.get("SAHABAT_CLOUD_MAKS_AUDIO_CCTV", "4")), 2))       # audio kamera CCTV
     return app
 
 

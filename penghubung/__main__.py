@@ -5,7 +5,9 @@
   tambah  --merek hikvision --host 192.168.1.64 --pengguna sahabat --nama "Kelas 7A" [--channel 1-8] [--utama]
   tambah  --onvif http://IP/onvif/device_service --pengguna sahabat --nama "Lorong"
   tambah  --url rtsp://pengguna:sandi@IP:554/jalur --nama "Gerbang"            (alamat lengkap dari teknisi)
+  tambah  ... --audio                            ikutkan suara kamera (peringatan kata kasar); mikrofon kamera harus menyala
   daftar | hapus NOMOR | uji                      lihat, hapus, dan uji sambungan tiap kamera
+  uji-audio                                      periksa apakah suara tiap kamera benar-benar masuk
   jalan                                           mulai meneruskan gambar ke server (Ctrl+C untuk berhenti)
 
 Sandi kamera ditanyakan secara tersembunyi (atau lewat variabel lingkungan: --sandi-env NAMA); TIDAK PERNAH lewat argumen, supaya tidak
@@ -71,7 +73,7 @@ def _kandidat(args) -> list[tuple[str, str]]:
     raise PenghubungError("Pilih salah satu: --merek (dengan --host), --onvif, atau --url.")
 
 
-def perintah_tambah(args, tampil=print, uji=None, tanya=input) -> int:
+def perintah_tambah(args, tampil=print, uji=None, tanya=input, periksa=None) -> int:
     if uji is None:
         from sahabat.cctv_uji import uji_sambungan as uji
     data = inti.muat()
@@ -82,8 +84,14 @@ def perintah_tambah(args, tampil=print, uji=None, tanya=input) -> int:
             tampil(samarkan(f"{nama}: {hasil['pesan']}"))
             if not hasil["ok"] and tanya("Tetap disimpan? [y/N] ").strip().lower() != "y":
                 continue
-        nomor = inti.tambah_kamera(data, nama, url)
-        tampil(f"Ditambahkan: nomor {nomor}, {nama}")
+        audio = bool(getattr(args, "audio", False))
+        if audio and not args.lewati_uji:
+            ok_audio, pesan_audio = (periksa(url) if periksa else inti.periksa_audio(url))
+            tampil(samarkan(f"{nama}: audio: {pesan_audio}"))
+            if not ok_audio:
+                tampil("   Kamera tetap disimpan dengan audio aktif; perbaiki setelan audio kamera (lihat PANDUAN.md), lalu jalankan: python -m penghubung uji-audio")
+        nomor = inti.tambah_kamera(data, nama, url, audio=audio)
+        tampil(f"Ditambahkan: nomor {nomor}, {nama}" + (" (dengan audio)" if audio else ""))
         ditambah += 1
     inti.simpan(data)
     return 0 if ditambah else 1
@@ -106,7 +114,7 @@ def perintah_daftar(args, tampil=print) -> int:
     data = inti.muat()
     tampil(f"Server: {data['server'] or '(belum dipasangkan)'}   Token: {'ada' if data['token'] else 'belum'}")
     for k in data["kamera"]:
-        tampil(samarkan(f"  {k['id']}: {k['nama']}  {k['url']}"))
+        tampil(samarkan(f"  {k['id']}: {k['nama']}  {k['url']}") + ("  [audio]" if k.get("audio") else ""))
     if not data["kamera"]:
         tampil("  (belum ada kamera)")
     return 0
@@ -130,6 +138,20 @@ def perintah_uji(args, tampil=print, uji=None) -> int:
         hasil = uji(Stream(k["url"], None))
         tampil(samarkan(f"{k['id']}: {k['nama']}: {'OK' if hasil['ok'] else 'GAGAL'} - {hasil['pesan']}"))
         gagal += not hasil["ok"]
+    return 1 if gagal else 0
+
+
+def perintah_uji_audio(args, tampil=print, periksa=None) -> int:
+    periksa = periksa or inti.periksa_audio
+    kamera = inti.muat()["kamera"]
+    if not kamera:
+        tampil("Belum ada kamera.")
+        return 1
+    gagal = 0
+    for k in kamera:
+        ok, pesan = periksa(k["url"])
+        tampil(samarkan(f"{k['id']}: {k['nama']}: {'OK' if ok else 'GAGAL'} - {pesan}"))
+        gagal += not ok
     return 1 if gagal else 0
 
 
@@ -167,13 +189,14 @@ def buat_parser() -> argparse.ArgumentParser:
     a.add_argument("--utama", action="store_true", help="pakai stream utama (bawaan: substream, lebih ringan)")
     a.add_argument("--sandi-env", help="nama variabel lingkungan yang berisi sandi (bawaan: ditanyakan tersembunyi)")
     a.add_argument("--lewati-uji", action="store_true")
-    sub.add_parser("daftar"); sub.add_parser("uji"); sub.add_parser("jalan")
+    a.add_argument("--audio", action="store_true", help="ikutkan suara kamera untuk peringatan kata kasar (butuh mikrofon kamera menyala)")
+    sub.add_parser("daftar"); sub.add_parser("uji"); sub.add_parser("uji-audio"); sub.add_parser("jalan")
     a = sub.add_parser("hapus"); a.add_argument("nomor", type=int)
     return p
 
 
 PERINTAH = {"pasang": perintah_pasang, "cari": perintah_cari, "tambah": perintah_tambah, "daftar": perintah_daftar,
-            "hapus": perintah_hapus, "uji": perintah_uji, "jalan": perintah_jalan}
+            "hapus": perintah_hapus, "uji": perintah_uji, "uji-audio": perintah_uji_audio, "jalan": perintah_jalan}
 
 
 def main(argv=None) -> int:

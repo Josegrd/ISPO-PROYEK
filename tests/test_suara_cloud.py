@@ -274,3 +274,28 @@ def test_a_relay_device_token_cannot_open_a_microphone_session(lingkungan):
     with c.websocket_connect("/ws/suara", headers=ORIGIN) as ws:
         ws.send_json({"token": dev})
         assert ws.receive_json()["ok"] is False
+
+
+# ------------------------------------------------------------------------------------------ pengenal untuk pembicara jauh
+def test_quiet_speech_is_amplified_to_a_comfortable_level_but_never_more_than_the_cap():
+    from cloud.suara import MAKS_PENGUATAN, TARGET_PUNCAK, normalkan
+    pelan = (np.sin(np.linspace(0, 400, 16000)) * 0.02).astype(np.float32)
+    keras = normalkan(pelan)
+    assert abs(np.percentile(np.abs(keras), 99) - TARGET_PUNCAK) < 0.02 and keras.dtype == np.float32
+    sangat_pelan = (np.sin(np.linspace(0, 400, 16000)) * 0.0005).astype(np.float32)
+    assert np.abs(normalkan(sangat_pelan)).max() <= 0.0005 * MAKS_PENGUATAN + 1e-6            # derau tidak dikeraskan tanpa batas
+
+
+def test_loud_speech_hardly_changes_and_silence_stays_silent():
+    from cloud.suara import normalkan
+    keras = (np.sin(np.linspace(0, 400, 16000)) * 0.5).astype(np.float32)
+    assert np.allclose(normalkan(keras), keras, atol=0.05)
+    assert not np.any(normalkan(np.zeros(8000, np.float32))) and len(normalkan(np.zeros(0, np.float32))) == 0
+
+
+@pytest.mark.parametrize("buruk", ["../rahasia", "base/../../x", "small model"])
+def test_the_whisper_model_name_from_the_environment_is_validated_before_anything_loads(monkeypatch, buruk):
+    from cloud.suara import whisper_nyata
+    monkeypatch.setenv("SAHABAT_WHISPER_MODEL", buruk)
+    with pytest.raises(ValueError):
+        whisper_nyata()

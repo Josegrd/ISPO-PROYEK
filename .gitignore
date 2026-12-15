@@ -26,3 +26,6 @@ __pycache__/
 ~$*
 Thumbs.db
 desktop.ini
+
+# rahasia server (token Fonnte dsb): tidak pernah masuk git
+.env

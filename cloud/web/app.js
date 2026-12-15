@@ -68,7 +68,7 @@
   }
 
   function keluar(beritahu = true) {
-    hentikan(); matikanSuara();
+    hentikan(); bongkarSuara();
     if (wsPantau) { try { wsPantau.close(); } catch (e) { /* sudah tertutup */ } wsPantau = null; }
     if (beritahu && token) api("/api/keluar", {}).catch(() => {});
     token = null; simpan(TOKEN_KEY, null); sumber.clear(); alarmTerakhir.clear(); clearInterval(timerRiwayat);
@@ -180,6 +180,8 @@
         s2.status = d; sumber.set(d.kunci, s2); periksaAlarm(d.kunci, d);
       } else if (d.tipe === "hilang") {
         sumber.delete(d.kunci); alarmTerakhir.delete(d.kunci);
+      } else if (d.tipe === "kata") {
+        tampilKata((d.nama ? d.nama + ": " : "") + d.teks);      // suara kamera CCTV; teksnya sudah tersensor di server
       }
       perbaruiTampilan();
     };
@@ -240,12 +242,24 @@
   async function mulai(deviceId) {
     if (jalan) hentikan();
     if (!izinRekam()) { galatServer = "Centang pernyataan persetujuan dulu."; perbaruiTampilan(); return; }
+    // Di dalam klik (sebelum await apa pun): konteks audio dibuat dan dibuka. iPhone menolak membukanya setelah izin ditanyakan.
+    ctxAudio = ctxAudio || buatKonteks();
+    if (ctxAudio.state === "suspended") ctxAudio.resume();
+    const konteksSuara = kataAktif ? buatKonteks({ sampleRate: 16000 }) : null;
     galatServer = "Meminta izin kamera…"; perbaruiTampilan();
     const video = { width: { ideal: 640 }, height: { ideal: 360 } };
     if (deviceId) video.deviceId = { exact: deviceId };
+    let tanpaMik = false;
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ video, audio: false });
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video, audio: kataAktif ? SYARAT_AUDIO : false });   // gambar dan suara: satu izin
+      } catch (e) {
+        if (!kataAktif) throw e;
+        stream = await navigator.mediaDevices.getUserMedia({ video, audio: false });                              // tanpa mikrofon: kamera tetap jalan
+        tanpaMik = true;
+      }
     } catch (e) {
+      if (konteksSuara) konteksSuara.close().catch(() => {});
       galatServer = "Kamera tidak bisa dibuka. Pastikan izin kamera diberikan dan kamera tidak dipakai aplikasi lain.";
       perbaruiTampilan(); return;
     }
@@ -254,12 +268,14 @@
     try { if (navigator.wakeLock) kunciLayar = await navigator.wakeLock.request("screen"); } catch (e) { /* tidak wajib */ }
     jalan = true; siap = false; kerangkaTerakhir = null; galatServer = "";
     $("utama").dataset.kamera = "hidup"; $("btn-henti").hidden = false;
-    ctxAudio = ctxAudio || new (window.AudioContext || window.webkitAudioContext)();     // dibuat dari klik pengguna
     ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws/kamera");
     ws.onopen = () => ws.send(JSON.stringify({ token }));
     ws.onmessage = terimaPesan;
     ws.onclose = () => { if (jalan) { galatServer = galatServer || "Sambungan ke server terputus."; const g = galatServer; hentikan(); galatServer = g; perbaruiTampilan(); } };
     daftarWebcam();                                                                         // nama kamera baru tampil setelah izin
+    if (kataAktif && stream.getAudioTracks().length && konteksSuara) sambungSuara(new MediaStream(stream.getAudioTracks().map((t) => t.clone())), konteksSuara);
+    else if (konteksSuara) konteksSuara.close().catch(() => {});
+    if (tanpaMik) { labelKata("Kata kasar: izin mikrofon ditolak", "mati"); galatServer = "Izin mikrofon ditolak: kamera tetap berjalan, kata kasar tidak aktif."; perbaruiTampilan(); }
   }
 
   function hentikan() {
@@ -306,13 +322,25 @@
   }
 
   // ------------------------------------------------------------------ mikrofon: peringatan kata kasar
-  let wsSuara = null, ctxSuara = null, streamSuara = null, suaraNyala = false, timerKata = null;
+  // Bawaannya HIDUP: menyala sendiri bersama kamera (pilihan "mati" diingat). Di iPhone, konteks audio harus dibuat di dalam klik dan suara
+  // lebih andal diminta bersama gambar dalam satu izin, jadi keduanya dilakukan di awal mulai().
+  const KATA_KEY = "sahabat-kata";
+  let wsSuara = null, ctxSuara = null, streamSuara = null, suaraNyala = false, timerKata = null, kataAktif = baca(KATA_KEY) !== "0";
+  let hentiSuara = 0, terakhirBersuara = 0, mulaiSuara = 0;
+  const SYARAT_AUDIO = { channelCount: 1, echoCancellation: false, noiseSuppression: true, autoGainControl: true };
 
   function labelKata(teks, status) { const b = $("btn-kata"); b.textContent = teks; b.dataset.status = status; }
+  labelKata(kataAktif ? "Kata kasar: aktif bersama kamera" : "Kata kasar: MATI", kataAktif ? "memuat" : "mati");
+
+  function buatKonteks(opsi) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    try { return new AC(opsi); } catch (e) { return new AC(); }           // peramban yang menolak sampleRate: worklet mengecilkannya sendiri
+  }
 
   function bunyiPendek() {
     try {
-      if (!ctxAudio) ctxAudio = new (window.AudioContext || window.webkitAudioContext)();
+      if (!ctxAudio) ctxAudio = buatKonteks();
+      if (ctxAudio.state === "suspended") ctxAudio.resume();
       for (let i = 0; i < 2; i++) {
         const o = ctxAudio.createOscillator(), g = ctxAudio.createGain();
         o.type = "sine"; o.frequency.value = i ? 523 : 659; g.gain.value = 0.12;
@@ -330,52 +358,76 @@
 
   function terimaSuara(ev) {
     let d; try { d = JSON.parse(ev.data); } catch (e) { return; }
-    if (d.ok === false && d.error) { galatServer = d.error; perbaruiTampilan(); matikanSuara(); return; }
+    if (d.ok === false && d.error) { galatServer = d.error; perbaruiTampilan(); bongkarSuara(); labelKata("Kata kasar: gagal", "mati"); return; }
     if (d.tipe === "kata") { tampilKata(d.teks); return; }
     if (d.label) labelKata(d.label, d.status || "mati");
   }
 
-  async function nyalakanSuara() {
-    if (!izinRekam()) { galatServer = "Centang pernyataan persetujuan dulu (termasuk suara)."; perbaruiTampilan(); return; }
-    labelKata("Kata kasar: memuat…", "memuat");
-    try {
-      streamSuara = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: false, noiseSuppression: true, autoGainControl: true }, video: false });
-    } catch (e) {
-      galatServer = "Mikrofon tidak bisa dibuka. Pastikan izin mikrofon diberikan dan tidak dipakai aplikasi lain.";
-      labelKata("Kata kasar: MATI", "mati"); perbaruiTampilan(); return;
+  function tampilLevel(rms) {
+    const dB = 20 * Math.log10(Math.max(rms, 1e-5));
+    $("meter-isi").style.width = Math.round(Math.min(1, Math.max(0, (dB + 60) / 50)) * 100) + "%";
+    const sekarang = performance.now();
+    if (rms > 0.002) terakhirBersuara = sekarang;
+    if (suaraNyala && sekarang - mulaiSuara > 8000 && sekarang - terakhirBersuara > 8000 && !galatServer) {
+      galatServer = "Mikrofon tidak menangkap suara. Periksa izin mikrofon, atau mikrofon tidak dibisukan.";
+      perbaruiTampilan();
+      setTimeout(() => { if (galatServer.startsWith("Mikrofon tidak menangkap")) { galatServer = ""; perbaruiTampilan(); } }, 6000);
     }
+  }
+
+  async function sambungSuara(aliranAudio, konteks) {
+    bongkarSuara();
+    streamSuara = aliranAudio;
+    ctxSuara = konteks || buatKonteks({ sampleRate: 16000 });
     try {
-      ctxSuara = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
-    } catch (e) {
-      ctxSuara = new (window.AudioContext || window.webkitAudioContext)();               // peramban yang tak mau 16 kHz: worklet mengecilkannya
-    }
-    try {
+      if (ctxSuara.state === "suspended") await ctxSuara.resume();
       await ctxSuara.audioWorklet.addModule("/static/suara-worklet.js");
-      const sumber = ctxSuara.createMediaStreamSource(streamSuara);
+      const sumberAudio = ctxSuara.createMediaStreamSource(streamSuara);
       const simpul = new AudioWorkletNode(ctxSuara, "pcm16", { processorOptions: { target: 16000 } });
       const bisu = ctxSuara.createGain(); bisu.gain.value = 0;                            // simpul harus tersambung agar diproses, tanpa suara keluar
-      sumber.connect(simpul); simpul.connect(bisu); bisu.connect(ctxSuara.destination);
-      suaraNyala = true;
+      sumberAudio.connect(simpul); simpul.connect(bisu); bisu.connect(ctxSuara.destination);
+      suaraNyala = true; mulaiSuara = performance.now(); terakhirBersuara = mulaiSuara;
+      labelKata("Kata kasar: memuat…", "memuat"); $("meter").hidden = false;
       const s = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws/suara");
       wsSuara = s;
       s.onopen = () => s.send(JSON.stringify({ token }));
       s.onmessage = terimaSuara;
-      s.onclose = () => { if (wsSuara === s) matikanSuara(); };
-      simpul.port.onmessage = (ev) => { if (wsSuara && wsSuara.readyState === WebSocket.OPEN && wsSuara.bufferedAmount < 262144) wsSuara.send(ev.data); };
+      s.onclose = () => { if (wsSuara === s) { bongkarSuara(); if (kataAktif) labelKata("Kata kasar: terputus", "mati"); } };
+      simpul.port.onmessage = (ev) => {
+        tampilLevel(ev.data.rms);
+        if (wsSuara && wsSuara.readyState === WebSocket.OPEN && wsSuara.bufferedAmount < 262144) wsSuara.send(ev.data.pcm);
+      };
     } catch (e) {
-      galatServer = "Peramban ini belum mendukung penangkapan suara. Coba Chrome atau Edge terbaru.";
-      matikanSuara(); perbaruiTampilan();
+      galatServer = "Peramban ini belum mendukung penangkapan suara. Coba Chrome, Edge, atau Safari terbaru.";
+      bongkarSuara(); labelKata("Kata kasar: tidak didukung", "mati"); perbaruiTampilan();
     }
   }
 
-  function matikanSuara() {
+  function bongkarSuara() {
     suaraNyala = false;
     const s = wsSuara; wsSuara = null;
     if (s) { try { s.close(); } catch (e) { /* sudah tertutup */ } }
     if (streamSuara) { streamSuara.getTracks().forEach((t) => t.stop()); streamSuara = null; }
     if (ctxSuara) { ctxSuara.close().catch(() => {}); ctxSuara = null; }
-    $("words-notice").hidden = true;
-    labelKata("Kata kasar: MATI", "mati");
+    $("words-notice").hidden = true; $("meter").hidden = true;
+  }
+
+  // Tombol: menyalakan/mematikan dan MENGINGAT pilihannya. Dipanggil dari klik, jadi konteks audio dibuat dulu sebelum menunggu izin.
+  async function gantiKata() {
+    if (kataAktif) { kataAktif = false; simpan(KATA_KEY, "0"); bongkarSuara(); labelKata("Kata kasar: MATI", "mati"); return; }
+    if (!izinRekam()) { galatServer = "Centang pernyataan persetujuan dulu (termasuk suara)."; perbaruiTampilan(); return; }
+    kataAktif = true; simpan(KATA_KEY, "1");
+    const konteks = buatKonteks({ sampleRate: 16000 });
+    labelKata("Kata kasar: meminta izin…", "memuat");
+    try {
+      const adaAudio = stream && stream.getAudioTracks().length;
+      const aliran = adaAudio ? new MediaStream(stream.getAudioTracks().map((t) => t.clone()))
+                              : await navigator.mediaDevices.getUserMedia({ audio: SYARAT_AUDIO, video: false });
+      await sambungSuara(aliran, konteks);
+    } catch (e) {
+      galatServer = "Mikrofon tidak bisa dibuka. Pastikan izin mikrofon diberikan dan tidak dipakai aplikasi lain.";
+      kataAktif = false; simpan(KATA_KEY, "0"); konteks.close().catch(() => {}); labelKata("Kata kasar: izin ditolak", "mati"); perbaruiTampilan();
+    }
   }
 
   // ------------------------------------------------------------------ dialog
@@ -427,7 +479,30 @@
   async function bukaAtur() {
     const r = await api("/api/sekolah");
     if (r.status === 200) { $("atur-klip").checked = !!r.data.unggah_klip; $("atur-samar").checked = !!r.data.samarkan_klip; $("atur-hari").value = r.data.retensi_hari; }
-    $("atur-pesan").textContent = ""; buka("dlg-atur");
+    $("atur-pesan").textContent = ""; $("wa-pesan").textContent = "";
+    const w = await api("/api/sekolah/wa");
+    if (w.status === 200) {
+      $("wa-aktif").checked = !!w.data.aktif; $("wa-nomor").value = (w.data.nomor || []).map((n) => "0" + n.slice(2)).join("\n");
+      if (!w.data.tersedia) $("wa-pesan").textContent = "Token Fonnte belum dipasang di server, jadi pesan belum bisa terkirim.";
+    }
+    buka("dlg-atur");
+  }
+
+  function daftarNomor() { return $("wa-nomor").value.split(/[\n,;]+/).map((s) => s.trim()).filter(Boolean); }
+
+  async function simpanWa() {
+    const r = await api("/api/sekolah/wa", { nomor: daftarNomor(), aktif: $("wa-aktif").checked });
+    $("wa-pesan").textContent = r.status === 200 ? "Tersimpan." : (r.data.error || "Gagal menyimpan.");
+    if (r.status === 200) $("wa-nomor").value = r.data.nomor.map((n) => "0" + n.slice(2)).join("\n");
+  }
+
+  async function tesWa() {
+    $("wa-pesan").textContent = "Menyimpan dan mengirim tes…";
+    const s = await api("/api/sekolah/wa", { nomor: daftarNomor(), aktif: $("wa-aktif").checked });
+    if (s.status !== 200) { $("wa-pesan").textContent = s.data.error || "Gagal menyimpan."; return; }
+    const r = await api("/api/sekolah/wa/tes", {}, "POST");
+    $("wa-pesan").textContent = r.status !== 200 ? (r.data.error || "Gagal mengirim tes.")
+      : r.data.terkirim ? "Pesan tes terkirim. Periksa WhatsApp Anda." : "Belum terkirim: " + (r.data.keterangan || "alasan tidak diketahui");
   }
 
   async function simpanAtur() {
@@ -449,6 +524,8 @@
   $("btn-henti").addEventListener("click", hentikan);
   $("btn-atur").addEventListener("click", bukaAtur);
   $("atur-simpan").addEventListener("click", simpanAtur);
+  $("wa-simpan").addEventListener("click", simpanWa);
+  $("wa-tes").addEventListener("click", tesWa);
   $("btn-pairing").addEventListener("click", hubungkanPenghubung);
   $("setuju-rekam").addEventListener("change", (e) => sinkronIzin(e.currentTarget));
   $("setuju-rekam-2").addEventListener("change", (e) => sinkronIzin(e.currentTarget));
@@ -458,8 +535,12 @@
   });
   document.querySelectorAll("[data-tutup]").forEach((b) => b.addEventListener("click", tutupDialog));
   window.addEventListener("resize", gambarKerangka);
-  window.addEventListener("pagehide", () => { hentikan(); matikanSuara(); });
-  $("btn-kata").addEventListener("click", () => { if (suaraNyala) matikanSuara(); else nyalakanSuara(); });
+  window.addEventListener("pagehide", () => { hentikan(); bongkarSuara(); });
+  $("btn-kata").addEventListener("click", gantiKata);
+  window.addEventListener("pointerdown", () => {              // iPhone menidurkan konteks audio: bangunkan saat layar disentuh
+    if (ctxAudio && ctxAudio.state === "suspended") ctxAudio.resume();
+    if (ctxSuara && ctxSuara.state === "suspended") ctxSuara.resume();
+  }, { passive: true });
   document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") document.querySelectorAll("dialog[open]").forEach((d) => d.close()); });
 
   token = baca(TOKEN_KEY);

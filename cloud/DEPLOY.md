@@ -197,6 +197,19 @@ putus) dan `kata-kasar.txt`. Tombol **Kata kasar** di halaman membuka mikrofon p
 - Akurasi Whisper base terbatas untuk logat daerah dan ucapan pendek; terbaik dengan pembicara dekat mikrofon.
 - CPU: tiap ucapan memakai ±1–2 detik satu inti. Jangan menyalakan banyak pendengar di VPS yang juga memproses kamera.
 
+## Notifikasi WhatsApp (Fonnte)
+Saat alarm jatuh atau indikasi kekerasan berbunyi, server mengirim pesan singkat ke nomor yang diatur admin sekolah
+(Pengaturan → Notifikasi WhatsApp). Isi pesan hanya jenis kejadian, nama kamera, waktu, dan tautan; tanpa gambar dan tanpa nama siswa.
+1. Di folder proyek pada VPS, buat berkas `.env` (izin ketat, **jangan di-commit**; sudah ada di `.gitignore`):
+   ```
+   printf 'SAHABAT_FONNTE_TOKEN=ISI_TOKEN_FONNTE\nSAHABAT_CLOUD_URL_PUBLIK=https://ispo.osaosi.id\n' > .env && chmod 600 .env
+   ```
+2. `make up-caddy` (atau perintah `up` yang Anda pakai) agar kontainer membaca env baru.
+3. Masuk sebagai admin → Pengaturan → isi nomor (mis. `081234567890`, maks. 5) → **Kirim pesan tes**.
+- Tanpa token, fitur mati dan halaman memberi tahu. Token tidak pernah disimpan di basis data, tidak dicetak ke log, dan tidak lewat browser.
+- Satu pesan per kamera dan jenis tiap 60 detik; pengiriman di thread terpisah, jadi internet putus tidak mengganggu deteksi.
+- Perangkat WhatsApp di dashboard Fonnte harus berstatus *connect*; kuota pesan mengikuti paket Fonnte pemilik layanan.
+
 ## Yang belum ada (jangan dijanjikan)
 Menonton klip lewat dasbor (klip tersimpan di `/var/lib/sahabat-cloud/klip/<id sekolah>/` tetapi belum ada halaman untuk
 membukanya), notifikasi, penghubung untuk CCTV, dan unggah audio.

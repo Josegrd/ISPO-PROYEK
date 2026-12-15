@@ -16,6 +16,7 @@ from typing import Callable
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
+from starlette.concurrency import run_in_threadpool
 
 from .store import PAIRING_S, SESI_S, CloudError, Toko
 
@@ -49,10 +50,11 @@ def _err(pesan: str, status: int = 400) -> JSONResponse:
 
 
 def create_app(toko: Toko, kode_daftar: str | None = None, percaya_proxy: bool = False,
-               pembatas: Pembatas | None = None) -> FastAPI:
+               pembatas: Pembatas | None = None, pemberi=None) -> FastAPI:
     """percaya_proxy: baca alamat klien dari X-Forwarded-For (HANYA bila di belakang proxy Anda sendiri)."""
     app = FastAPI(title="SAHABAT Cloud", docs_url=None, redoc_url=None, openapi_url=None)
     batas = pembatas or Pembatas()
+    app.state.pemberi = pemberi                               # cloud.notifikasi.Pemberi atau None (WhatsApp belum dipasang)
 
     def alamat(request: Request) -> str:
         if percaya_proxy:
@@ -239,5 +241,41 @@ def create_app(toko: Toko, kode_daftar: str | None = None, percaya_proxy: bool =
         except CloudError as exc:
             return _err(str(exc))
         return {"ok": True, **hasil}
+
+    @app.get("/api/sekolah/wa")
+    async def wa_baca(request: Request):
+        p = pengguna_dari(request)
+        if p is None:
+            return _err("Belum masuk.", 401)
+        return {"ok": True, **toko.wa(p["sekolah_id"]), "tersedia": bool(app.state.pemberi and app.state.pemberi.tersedia)}
+
+    @app.post("/api/sekolah/wa")
+    async def wa_atur(request: Request):
+        """Hanya admin. Nomor penerima notifikasi WhatsApp; token Fonnte ada di server dan tidak pernah lewat sini."""
+        p = pengguna_dari(request)
+        if p is None:
+            return _err("Belum masuk.", 401)
+        if p["peran"] != "admin":
+            return _err("Hanya admin sekolah yang boleh mengubah notifikasi.", 403)
+        body = await isi(request)
+        try:
+            hasil = toko.atur_wa(p["sekolah_id"], body.get("nomor"), body.get("aktif"))
+        except CloudError as exc:
+            return _err(str(exc))
+        return {"ok": True, **hasil, "tersedia": bool(app.state.pemberi and app.state.pemberi.tersedia)}
+
+    @app.post("/api/sekolah/wa/tes")
+    async def wa_tes(request: Request):
+        p = pengguna_dari(request)
+        if p is None:
+            return _err("Belum masuk.", 401)
+        if p["peran"] != "admin":
+            return _err("Hanya admin sekolah yang boleh mengirim tes.", 403)
+        if not batas.boleh(f"wa-tes:{p['sekolah_id']}", 3, 600):          # tes memakai kuota Fonnte milik pemilik layanan
+            return _err("Terlalu banyak tes. Coba lagi beberapa menit lagi.", 429)
+        if app.state.pemberi is None:
+            return _err("Notifikasi WhatsApp belum dipasang di server (SAHABAT_FONNTE_TOKEN).", 503)
+        ok, ket = await run_in_threadpool(app.state.pemberi.tes, p["sekolah_id"])
+        return {"ok": True, "terkirim": ok, "keterangan": ket} if ok or ket else {"ok": True, "terkirim": False, "keterangan": "Gagal."}
 
     return app
