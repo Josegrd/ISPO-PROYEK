@@ -201,8 +201,14 @@
   // kamera, diambil sekitar sekali per detik selama grid terlihat (bukan siaran video; cukup untuk memastikan kamera mana yang mengirim).
   let fokusCctv = "";                                   // kunci CCTV yang dipilih guru sebagai tampilan utama ("" = webcam, atau grid bila webcam mati)
   function setFokus(kunci) {
+    const webcamMati = !!kunci && jalan;
     fokusCctv = kunci;
     if (!kunci) for (const k of kartuGrid.values()) k.el.classList.remove("besar");
+    if (webcamMati) {                                     // CCTV jadi tampilan utama: webcam dimatikan (mikrofon Kata kasar punya jalur sendiri dan tetap menyala)
+      hentikan();
+      galatServer = "Webcam dimatikan karena CCTV ditampilkan." + (kataAktif ? " Mikrofon Kata kasar tetap aktif." : "");
+      setTimeout(() => { galatServer = ""; perbaruiTampilan(); }, 5000);
+    }
     perbaruiTampilan();
   }
 
