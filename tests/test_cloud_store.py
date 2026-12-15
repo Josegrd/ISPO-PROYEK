@@ -158,3 +158,24 @@ def test_one_school_never_sees_anothers_events_or_devices(toko):
     toko.simpan_kejadian(pasang(toko, a), kejadian("rahasia-a"))
     assert toko.daftar_kejadian(b["sekolah_id"]) == [] and toko.daftar_perangkat(b["sekolah_id"]) == []
     assert [r["id"] for r in toko.daftar_kejadian(a["sekolah_id"])] == ["rahasia-a"]
+
+
+def test_browser_device_is_created_once_and_its_token_is_unusable(toko):
+    guru = masuk(toko)
+    a = toko.perangkat_browser(guru["sekolah_id"])
+    b = toko.perangkat_browser(guru["sekolah_id"])
+    assert a == b and a["nama"] == "Browser" and len(toko.daftar_perangkat(guru["sekolah_id"])) == 1
+    assert toko.perangkat_dari_token("browser:" + "0" * 16) is None and toko.perangkat_dari_token("") is None
+
+
+def test_school_settings_validate_types_and_ranges(toko):
+    guru = masuk(toko)
+    sid = guru["sekolah_id"]
+    assert toko.sekolah(sid) == {"id": sid, "nama": "SMP 29", "unggah_klip": False, "samarkan_klip": True, "retensi_hari": 30}
+    assert toko.atur_sekolah(sid, retensi_hari=90)["retensi_hari"] == 90
+    for buruk in ({"unggah_klip": 1}, {"samarkan_klip": "ya"}, {"retensi_hari": 0}, {"retensi_hari": 366}, {"retensi_hari": 1.5}):
+        with pytest.raises(CloudError):
+            toko.atur_sekolah(sid, **buruk)
+    assert toko.sekolah(sid)["retensi_hari"] == 90
+    with pytest.raises(CloudError):
+        toko.sekolah(999)

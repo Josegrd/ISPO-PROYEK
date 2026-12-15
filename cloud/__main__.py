@@ -21,6 +21,9 @@ UNDANGAN_MIN = 16
 def bangun(env=None):
     """FastAPI app dari variabel lingkungan; SystemExit dengan pesan jelas bila pengaturannya salah."""
     env = os.environ if env is None else env
+    if env.get("SAHABAT_CLOUD_PEMROSES") == "1":                 # hanya perlu bila OpenVINO/Ultralytics akan dimuat
+        from sahabat.privasi import matikan_telemetri
+        matikan_telemetri()
     db = Path(env.get("SAHABAT_CLOUD_DB", "data/cloud.db"))
     db.parent.mkdir(parents=True, exist_ok=True)
     kode = None
@@ -36,7 +39,12 @@ def bangun(env=None):
     toko = Toko(db)
     if not existed and hasattr(os, "chmod"):
         os.chmod(db, 0o600)                    # basis data memuat hash sandi dan data kejadian anak sekolah
-    return create_app(toko, kode_daftar=kode, percaya_proxy=env.get("SAHABAT_CLOUD_PROXY") == "1")
+    app = create_app(toko, kode_daftar=kode, percaya_proxy=env.get("SAHABAT_CLOUD_PROXY") == "1")
+    if env.get("SAHABAT_CLOUD_PEMROSES") == "1":           # kamera lewat browser: butuh paket penuh (requirements.lock)
+        from .pemroses import Kapasitas, pasang_kamera
+        pasang_kamera(app, toko, db.parent, kapasitas=Kapasitas(int(env.get("SAHABAT_CLOUD_MAKS_KAMERA", "3")),
+                                                                int(env.get("SAHABAT_CLOUD_MAKS_PER_SEKOLAH", "2"))))
+    return app
 
 
 def main() -> int:

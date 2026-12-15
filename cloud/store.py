@@ -222,6 +222,42 @@ class Toko:
             cur = self._db.execute("UPDATE perangkat SET dicabut = 1 WHERE id = ? AND sekolah_id = ?", (perangkat_id, sekolah_id))
         return cur.rowcount > 0
 
+    # ---- pengaturan sekolah dan perangkat browser ----
+    def sekolah(self, sekolah_id: int) -> dict:
+        with self._lock:
+            row = self._db.execute("SELECT id, nama, unggah_klip, samarkan_klip, retensi_hari FROM sekolah WHERE id = ?",
+                                   (sekolah_id,)).fetchone()
+        if not row:
+            raise CloudError("Sekolah tidak ditemukan.")
+        d = dict(row)
+        d["unggah_klip"], d["samarkan_klip"] = bool(d["unggah_klip"]), bool(d["samarkan_klip"])
+        return d
+
+    def atur_sekolah(self, sekolah_id: int, unggah_klip=None, samarkan_klip=None, retensi_hari=None) -> dict:
+        """Hanya bidang yang diberikan yang diubah. Nilai harus bool/bilangan bulat yang sah."""
+        for nama, nilai in (("unggah_klip", unggah_klip), ("samarkan_klip", samarkan_klip)):
+            if nilai is not None and not isinstance(nilai, bool):
+                raise CloudError(f"{nama} harus true atau false.")
+        if retensi_hari is not None and (isinstance(retensi_hari, bool) or not isinstance(retensi_hari, int)
+                                         or not 1 <= retensi_hari <= 365):
+            raise CloudError("Retensi harus 1 sampai 365 hari.")
+        with self._lock:
+            for kolom, nilai in (("unggah_klip", unggah_klip), ("samarkan_klip", samarkan_klip), ("retensi_hari", retensi_hari)):
+                if nilai is not None:
+                    self._db.execute(f"UPDATE sekolah SET {kolom} = ? WHERE id = ?", (int(nilai), sekolah_id))
+        return self.sekolah(sekolah_id)
+
+    def perangkat_browser(self, sekolah_id: int) -> dict:
+        """Perangkat "Browser" milik sekolah (dibuat bila belum ada). Tokennya tidak pernah bisa dipakai: hanya penanda."""
+        with self._lock:
+            row = self._db.execute("SELECT id, sekolah_id, nama FROM perangkat WHERE sekolah_id = ? AND token_hash LIKE 'browser:%'",
+                                   (sekolah_id,)).fetchone()
+            if row:
+                return dict(row)
+            new_id = self._db.execute("INSERT INTO perangkat (sekolah_id, nama, token_hash, dibuat) VALUES (?,?,?,?)",
+                                      (sekolah_id, "Browser", "browser:" + secrets.token_hex(8), self._now())).lastrowid
+        return {"id": new_id, "sekolah_id": sekolah_id, "nama": "Browser"}
+
     # ---- kejadian ----
     def simpan_kejadian(self, perangkat: dict, data) -> bool:
         """True bila baru, False bila id_lokal yang sama sudah pernah diterima dari perangkat ini."""

@@ -1,0 +1,118 @@
+"""Satu sesi kamera dari browser: mesin SAHABAT + Riwayat milik sekolah. Tidak ada jaringan di sini (diuji dengan pose tiruan).
+
+Browser mengirim frame JPEG; `proses` memutar mesin yang sama dengan aplikasi lokal (Engine.step) dan mengembalikan status
+untuk layar. Kejadian baru (jatuh/kekerasan) dicatat Riwayat sekolah itu dan ditulis juga ke tabel kejadian cloud.
+
+Privasi (bawaan): klip yang disimpan disamarkan dulu. Kepala tiap orang dipikselkan memakai titik YOLO; bila ada orang yang
+kepalanya tidak bisa dipastikan, SELURUH frame dipikselkan. Yang tidak terdeteksi YOLO sama sekali tidak tersamarkan: ini
+mengurangi risiko, bukan menghapusnya. Sekolah hanya bisa mematikan penyamaran dengan menyatakan persetujuan orang tua.
+"""
+from __future__ import annotations
+
+import time
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+from sahabat.anonim import jumlah_tak_tersamarkan, pikselkan, samarkan
+from sahabat.riwayat import Riwayat
+
+from .store import CloudError, Toko
+
+MAKS_JPEG_BYTE = 300 * 1024
+MAKS_SISI_MASUK = 1920          # gambar lebih besar ditolak
+LEBAR_KERJA = 960               # gambar lebih lebar diperkecil sebelum dinilai
+MIN_ANTAR_S = 0.08              # frame yang datang lebih rapat dari ini dilewati (klien tidak boleh membanjiri server)
+TINGKAT = "kepala"
+
+
+class RiwayatSamar(Riwayat):
+    """Riwayat yang menyamarkan frame sebelum masuk ke klip."""
+
+    def frame(self, t: float, jpeg: bytes, kamera: str = "", overlay: dict | None = None) -> None:
+        if not self.wants_frames:
+            return
+        super().frame(t, self._aman(jpeg, overlay), kamera, overlay)
+
+    @staticmethod
+    def _aman(jpeg: bytes, overlay: dict | None) -> bytes:
+        image = cv2.imdecode(np.frombuffer(jpeg, np.uint8), cv2.IMREAD_COLOR)
+        if image is None:
+            return b""
+        orang = (overlay or {}).get("orang")
+        if orang is None or jumlah_tak_tersamarkan(orang, TINGKAT) > 0:
+            out = image.copy()                                       # tak yakin: seluruh frame dipikselkan
+            pikselkan(out, (0, 0, out.shape[1], out.shape[0]))
+        elif orang:
+            out = samarkan(image, orang, TINGKAT)
+        else:
+            out = image
+        ok, buf = cv2.imencode(".jpg", out, [cv2.IMWRITE_JPEG_QUALITY, 85])
+        return buf.tobytes() if ok else b""
+
+
+def buat_riwayat(folder: Path, pengaturan: dict) -> Riwayat:
+    """Riwayat sekolah: klip hanya disimpan bila sekolah menyalakannya; disamarkan kecuali sekolah mematikannya."""
+    kelas = RiwayatSamar if pengaturan["samarkan_klip"] else Riwayat
+    return kelas(folder, keep_clips=bool(pengaturan["unggah_klip"]), before_s=5.0, after_s=3.0,
+                 keep_days=float(pengaturan["retensi_hari"]))
+
+
+class SesiKamera:
+    def __init__(self, engine, riwayat: Riwayat, toko: Toko, perangkat: dict, clock=time.monotonic) -> None:
+        self.engine, self.riwayat, self.toko, self.perangkat = engine, riwayat, toko, perangkat
+        self._clock = clock
+        self._last = -1e9
+        self._status: dict = {"ok": True, "bar": "kamera_terputus", "text": "Menunggu gambar", "fps": 0.0, "people": 0,
+                              "slow": False, "alarm_seq": 0, "slow_text": ""}
+        self._seq = 0
+        self._diindeks: set[str] = set()
+
+    def proses(self, jpeg: bytes) -> dict:
+        if not isinstance(jpeg, (bytes, bytearray)) or not jpeg or len(jpeg) > MAKS_JPEG_BYTE:
+            return {"ok": False, "error": "Ukuran gambar tidak valid."}
+        t = self._clock()
+        if t - self._last < MIN_ANTAR_S:
+            return {**self._status, "dilewati": True}
+        frame = cv2.imdecode(np.frombuffer(jpeg, np.uint8), cv2.IMREAD_COLOR)
+        if frame is None or max(frame.shape[:2]) > MAKS_SISI_MASUK:
+            return {"ok": False, "error": "Gambar tidak valid."}
+        if frame.shape[1] > LEBAR_KERJA:
+            frame = cv2.resize(frame, (LEBAR_KERJA, round(frame.shape[0] * LEBAR_KERJA / frame.shape[1])))
+        self._last = t
+        snap = self.engine.step(t, frame)
+        self._status = {"ok": True, "bar": snap.bar, "text": snap.text, "fps": round(float(snap.fps), 1),
+                        "people": int(snap.people), "slow": bool(snap.slow), "alarm_seq": int(snap.alarm_seq),
+                        "slow_text": snap.slow_text}
+        self._indeks_kejadian()
+        return dict(self._status)
+
+    def _indeks_kejadian(self) -> None:
+        """Kejadian baru di Riwayat ditulis juga ke tabel kejadian cloud (satu kali per id)."""
+        if self.riwayat.seq == self._seq:
+            return
+        self._seq = self.riwayat.seq
+        for rec in reversed(self.riwayat.list(limit=10)):
+            if rec["id"] in self._diindeks:
+                continue
+            self._diindeks.add(rec["id"])
+            try:
+                self.toko.simpan_kejadian(self.perangkat, {"id": rec["id"], "waktu": rec["waktu"], "jenis": rec["jenis"],
+                                                           "kamera_nama": "Browser", "sumber": str(rec.get("sumber", ""))[:80]})
+            except CloudError:
+                pass                               # kejadian yang tidak lolos validasi tidak boleh menghentikan penilaian
+
+    def ack(self) -> bool:
+        return bool(self.engine.acknowledge())
+
+    def tutup(self) -> None:
+        for objek in (self.engine, self.riwayat):
+            for nama in ("stop", "close"):
+                fn = getattr(objek, nama, None)
+                if callable(fn):
+                    try:
+                        fn()
+                    except Exception:
+                        pass
+                    break

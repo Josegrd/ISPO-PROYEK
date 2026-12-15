@@ -204,4 +204,32 @@ def create_app(toko: Toko, kode_daftar: str | None = None, percaya_proxy: bool =
             return _err("Perangkat tidak ditemukan.", 404)
         return {"ok": True}
 
+    @app.get("/api/sekolah")
+    async def sekolah(request: Request):
+        p = pengguna_dari(request)
+        if p is None:
+            return _err("Belum masuk.", 401)
+        return {"ok": True, **toko.sekolah(p["sekolah_id"])}
+
+    @app.post("/api/sekolah/pengaturan")
+    async def sekolah_atur(request: Request):
+        """Hanya admin. Menyalakan simpan klip atau mematikan penyamaran wajah butuh pernyataan persetujuan orang tua."""
+        p = pengguna_dari(request)
+        if p is None:
+            return _err("Belum masuk.", 401)
+        if p["peran"] != "admin":
+            return _err("Hanya admin sekolah yang boleh mengubah pengaturan.", 403)
+        body = await isi(request)
+        sekarang = toko.sekolah(p["sekolah_id"])
+        menyalakan = body.get("unggah_klip") is True and not sekarang["unggah_klip"]
+        membuka_wajah = body.get("samarkan_klip") is False and sekarang["samarkan_klip"]
+        if (menyalakan or membuka_wajah) and body.get("setuju_orang_tua") is not True:
+            return _err("Menyimpan klip atau menampilkan wajah butuh pernyataan bahwa orang tua siswa sudah menyetujui.", 400)
+        try:
+            hasil = toko.atur_sekolah(p["sekolah_id"], body.get("unggah_klip"), body.get("samarkan_klip"),
+                                      body.get("retensi_hari"))
+        except CloudError as exc:
+            return _err(str(exc))
+        return {"ok": True, **hasil}
+
     return app

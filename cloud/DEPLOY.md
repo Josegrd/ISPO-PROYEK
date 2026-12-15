@@ -45,6 +45,7 @@ After=network.target
 User=sahabat
 Group=sahabat
 WorkingDirectory=/opt/sahabat-cloud
+Environment=HOME=/var/lib/sahabat-cloud
 Environment=SAHABAT_CLOUD_DB=/var/lib/sahabat-cloud/cloud.db
 Environment=SAHABAT_CLOUD_UNDANGAN_FILE=/etc/sahabat-cloud/undangan
 Environment=SAHABAT_CLOUD_PROXY=1
@@ -65,11 +66,11 @@ systemctl status sahabat-cloud --no-pager
 curl -s http://127.0.0.1:8800/api/saya        # harus menjawab {"ok":false,"error":"Belum masuk."}
 ```
 
-## 5. HTTPS dengan Caddy (ganti `sahabat.contoh.id` dengan domain Anda)
+## 5. HTTPS dengan Caddy (domain: `ispo.osaosi.id`; arahkan record A domain itu ke IP VPS lebih dulu)
 Pasang Caddy dari repositori resminya (mirror apt bawaan VPS Anda sempat menolak, jadi pakai petunjuk di caddyserver.com),
 lalu `/etc/caddy/Caddyfile`:
 ```
-sahabat.contoh.id {
+ispo.osaosi.id {
     reverse_proxy 127.0.0.1:8800
 }
 ```
@@ -88,13 +89,48 @@ Port 8800 **tidak** dibuka.
 
 ## 7. Daftar sekolah pertama
 ```
-curl -s https://sahabat.contoh.id/api/daftar -H 'Content-Type: application/json' \
+curl -s https://ispo.osaosi.id/api/daftar -H 'Content-Type: application/json' \
   -d '{"sekolah":"SMP N 29 Semarang","email":"anda@contoh.id","sandi":"<sandi panjang>","undangan":"<isi berkas undangan>"}'
 ```
 
+## 8. Mengaktifkan kamera lewat browser (opsional, butuh paket penuh)
+Fitur ini menjalankan YOLO di server, jadi butuh lingkungan Python penuh (torch CPU, OpenVINO, ultralytics), bukan yang ringan.
+```
+# kode dan model (kecuali data dan lingkungan lokal)
+cp -r /root/projects/ispo-project/{sahabat,cloud,models,requirements.lock} /opt/sahabat-cloud/
+rm -rf /opt/sahabat-cloud/models/whisper-base
+chown -R sahabat:sahabat /opt/sahabat-cloud
+
+# lingkungan penuh, terpisah dari yang ringan
+export PATH="$HOME/.local/bin:$PATH"
+uv venv /opt/sahabat-cloud/venv-penuh --python 3.12
+uv pip install --python /opt/sahabat-cloud/venv-penuh/bin/python --index-url https://download.pytorch.org/whl/cpu torch==2.15.0 torchvision==0.29.2
+grep -v -E '^(torch|torchvision|opencv-python)==' /opt/sahabat-cloud/requirements.lock > /tmp/lock-sisa.txt
+uv pip install --python /opt/sahabat-cloud/venv-penuh/bin/python -r /tmp/lock-sisa.txt opencv-python-headless==5.0.0.93
+chown -R sahabat:sahabat /opt/sahabat-cloud/venv-penuh
+```
+Lalu di `/etc/systemd/system/sahabat-cloud.service` ganti `ExecStart` ke `/opt/sahabat-cloud/venv-penuh/bin/python -m cloud`
+dan tambahkan:
+```
+Environment=SAHABAT_CLOUD_PEMROSES=1
+Environment=SAHABAT_CLOUD_MAKS_KAMERA=3
+Environment=SAHABAT_CLOUD_MAKS_PER_SEKOLAH=2
+Environment=YOLO_CONFIG_DIR=/var/lib/sahabat-cloud/ultralytics
+```
+```
+systemctl daemon-reload && systemctl restart sahabat-cloud
+```
+Buka `https://ispo.osaosi.id`, masuk, centang persetujuan, lalu **Mulai kamera**. Caddy meneruskan WebSocket (`/ws/kamera`)
+tanpa setelan tambahan.
+
+Privasi bawaan: klip **tidak disimpan** sampai admin sekolah menyalakannya dan menyatakan persetujuan orang tua; bila disimpan,
+kepala dipikselkan. Layanan mematikan telemetri OpenVINO dan Ultralytics saat menyala (`sahabat/privasi.py`).
+Batas kapasitas (3 kamera total, 2 per sekolah) sengaja konservatif: uji beban VPS ini menunjukkan ±4–5 kamera pada 10
+penilaian per detik, tetapi itu perkiraan dari gambar tanpa orang.
+
 ## Yang belum ada (jangan dijanjikan)
-Kamera lewat browser, unggah klip, dasbor web, notifikasi. Kapasitas pemrosesan video pada VPS ini: ±4–5 kamera pada
-10 penilaian per detik (perkiraan dari uji beban, belum dengan beban nyata).
+Menonton klip lewat dasbor (klip tersimpan di `/var/lib/sahabat-cloud/klip/<id sekolah>/` tetapi belum ada halaman untuk
+membukanya), notifikasi, penghubung untuk CCTV, dan unggah audio.
 
 ## Tanpa domain: Cloudflare Tunnel
 Pasang `cloudflared` dan arahkan tunnel ke `http://127.0.0.1:8800`. Port tetap tertutup, dan HTTPS ditangani Cloudflare.

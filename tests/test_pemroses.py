@@ -1,0 +1,129 @@
+"""WebSocket kamera: Origin, token, kapasitas, dan jalur frame -> status. Mesin memakai pose tiruan tanpa orang."""
+import time
+
+import cv2
+import numpy as np
+import pytest
+from fastapi.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
+
+from cloud.app import create_app
+from cloud.pemroses import CSP, KODE_BELUM_MASUK, KODE_DITOLAK, KODE_PENUH, Kapasitas, pasang_kamera
+from cloud.store import Toko
+from sahabat.config import Config
+from sahabat.engine import Engine
+
+ORIGIN = {"origin": "http://testserver"}
+UNDANGAN = "undangan-rahasia-sekolah"
+
+
+class PoseKosong:
+    def detect(self, frame):
+        return []
+
+
+def engine_tiruan(riwayat):
+    return Engine(Config(), None, PoseKosong(), riwayat=riwayat)
+
+
+def jpeg():
+    ok, buf = cv2.imencode(".jpg", np.zeros((90, 160, 3), np.uint8))
+    assert ok
+    return buf.tobytes()
+
+
+@pytest.fixture
+def lingkungan(tmp_path):
+    toko = Toko(tmp_path / "cloud.db")
+    app = create_app(toko, kode_daftar=UNDANGAN)
+    kapasitas = pasang_kamera(app, toko, tmp_path, buat_engine=engine_tiruan, kapasitas=Kapasitas(maks_total=2, maks_sekolah=1))
+    with TestClient(app) as c:
+        c.post("/api/daftar", json={"sekolah": "SMP 29", "email": "a@b.id", "sandi": "sandi-panjang-1", "undangan": UNDANGAN})
+        token = c.post("/api/masuk", json={"email": "a@b.id", "sandi": "sandi-panjang-1"}).json()["token"]
+        yield c, token, kapasitas
+    toko.tutup()
+
+
+def kode_tutup(ws):
+    with pytest.raises(WebSocketDisconnect) as exc:
+        ws.receive_json()
+    return exc.value.code
+
+
+def test_page_and_static_files_are_served_with_a_strict_policy(lingkungan):
+    c, _, _ = lingkungan
+    r = c.get("/")
+    assert r.status_code == 200 and "SAHABAT Sekolah" in r.text and r.headers["content-security-policy"] == CSP
+    assert "script-src 'self'" in CSP and "unsafe-inline" not in CSP and "camera=(self)" in r.headers["permissions-policy"]
+    assert c.get("/static/app.js").status_code == 200 and c.get("/static/style.css").status_code == 200
+    assert "content-security-policy" not in c.get("/api/saya").headers            # API tidak perlu kebijakan halaman
+
+
+def test_connection_without_or_with_a_foreign_origin_is_refused(lingkungan):
+    c, _, _ = lingkungan
+    for headers in ({}, {"origin": "https://situs-lain.example"}):
+        with pytest.raises(WebSocketDisconnect) as exc:
+            with c.websocket_connect("/ws/kamera", headers=headers):
+                pass
+        assert exc.value.code == KODE_DITOLAK
+
+
+@pytest.mark.parametrize("pesan", [{"token": "ngawur"}, {"token": None}, {}, "bukan-objek"])
+def test_unknown_token_or_malformed_first_message_is_refused(lingkungan, pesan):
+    c, _, _ = lingkungan
+    with c.websocket_connect("/ws/kamera", headers=ORIGIN) as ws:
+        ws.send_json(pesan)
+        try:
+            assert ws.receive_json()["ok"] is False
+        except WebSocketDisconnect as exc:
+            assert exc.code == KODE_BELUM_MASUK
+            return
+        assert kode_tutup(ws) == KODE_BELUM_MASUK
+
+
+def test_non_json_first_message_is_refused(lingkungan):
+    c, _, _ = lingkungan
+    with c.websocket_connect("/ws/kamera", headers=ORIGIN) as ws:
+        ws.send_text("bukan json")
+        assert kode_tutup(ws) == KODE_BELUM_MASUK
+
+
+def test_frames_become_status_and_ack_is_answered(lingkungan):
+    c, token, _ = lingkungan
+    with c.websocket_connect("/ws/kamera", headers=ORIGIN) as ws:
+        ws.send_json({"token": token})
+        hello = ws.receive_json()
+        assert hello == {"ok": True, "sekolah": "SMP 29", "klip": False, "samarkan": True}      # klip mati bawaan, kepala disamarkan
+        ws.send_bytes(jpeg())
+        status = ws.receive_json()
+        assert status["ok"] and status["bar"] in ("aman", "tidak_dinilai") and status["people"] == 0
+        ws.send_bytes(b"bukan jpeg")
+        assert ws.receive_json()["dilewati"] is True                    # terlalu rapat dengan frame sebelumnya: dilewati
+        time.sleep(0.15)
+        ws.send_bytes(b"bukan jpeg")
+        assert ws.receive_json()["ok"] is False
+        ws.send_json({"aksi": "ack"})
+        assert ws.receive_json()["ok"] is True
+
+
+def test_capacity_is_enforced_and_released_on_disconnect(lingkungan):
+    c, token, kapasitas = lingkungan
+    with c.websocket_connect("/ws/kamera", headers=ORIGIN) as satu:
+        satu.send_json({"token": token})
+        assert satu.receive_json()["ok"] is True and kapasitas.aktif() == 1
+        with c.websocket_connect("/ws/kamera", headers=ORIGIN) as dua:         # satu sekolah paling banyak satu sesi di uji ini
+            dua.send_json({"token": token})
+            penuh = dua.receive_json()
+            assert penuh["ok"] is False and "penuh" in penuh["error"]
+            assert kode_tutup(dua) == KODE_PENUH
+    with c.websocket_connect("/ws/kamera", headers=ORIGIN) as lagi:               # sesi pertama sudah selesai: tempatnya kembali
+        lagi.send_json({"token": token})
+        assert lagi.receive_json()["ok"] is True
+
+
+def test_capacity_counter_never_goes_negative():
+    k = Kapasitas(maks_total=2, maks_sekolah=1)
+    assert k.ambil(1) and not k.ambil(1) and k.ambil(2) and not k.ambil(3)
+    k.lepas(1)
+    k.lepas(1)                                                                      # lepas ganda tidak membuat kapasitas negatif
+    assert k.aktif() == 1 and k.ambil(1)

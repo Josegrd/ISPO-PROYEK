@@ -1,0 +1,36 @@
+:root {
+  --bg: #0b0f15; --panel: #17212e; --text: #f2f5f8; --muted: #b7c7da;
+  --green: #2f9e44; --red: #e03131; --gray: #6b7684; --accent: #ffd43b;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-tema="gelap"]) { --bg: #f4f6f9; --panel: #ffffff; --text: #101820; --muted: #4a5868; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, sans-serif; }
+main { max-width: 760px; margin: 0 auto; padding: 16px; }
+h1 { font-size: 22px; margin: 4px 0 12px; }
+section { background: var(--panel); border-radius: 12px; padding: 16px; }
+label { display: block; margin: 10px 0; }
+input[type="email"], input[type="password"], input[type="number"] {
+  display: block; width: 100%; padding: 10px; margin-top: 4px; border-radius: 8px; border: 1px solid var(--gray);
+  background: var(--bg); color: var(--text); font-size: 16px;
+}
+input[type="number"] { display: inline-block; width: 80px; }
+button {
+  font-size: 16px; padding: 12px 18px; border-radius: 8px; border: 0; background: #303944; color: #fff; cursor: pointer; min-height: 44px;
+}
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+.baris { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0; }
+.setuju { color: var(--muted); }
+.catatan { color: var(--muted); font-size: 14px; }
+#video { width: 100%; max-height: 50vh; background: #000; border-radius: 10px; margin-top: 8px; object-fit: contain; }
+#bar { margin-top: 8px; padding: 18px 12px; border-radius: 10px; text-align: center; font-weight: 800; background: var(--gray); color: #fff; }
+#bar-text { font-size: clamp(18px, 5vw, 30px); }
+body[data-bar="aman"] #bar { background: var(--green); }
+body[data-bar="jatuh"] #bar, body[data-bar="kekerasan"] #bar { background: var(--red); animation: kedip 0.8s infinite alternate; }
+body[data-bar="tidak_dinilai"] #bar, body[data-bar="kamera_terputus"] #bar { background: var(--gray); }
+@keyframes kedip { from { filter: brightness(1); } to { filter: brightness(1.6); } }
+@media (prefers-reduced-motion: reduce) { body[data-bar] #bar { animation: none; } }
+#info, #pesan-masuk, #atur-pesan { color: var(--muted); min-height: 1.5em; }
+details { margin: 12px 0; }
+summary { cursor: pointer; font-weight: 700; color: var(--accent); }

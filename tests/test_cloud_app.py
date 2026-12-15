@@ -153,3 +153,39 @@ def test_forwarded_header_is_ignored_unless_behind_our_own_proxy(toko):
             c.post("/api/daftar", json={"undangan": "x"}, headers={"X-Forwarded-For": f"10.0.0.{i}"})
         # alamat palsu yang berganti-ganti tidak menghindari pembatas
         assert c.post("/api/daftar", json={"undangan": "x"}, headers={"X-Forwarded-For": "10.9.9.9"}).status_code == 429
+
+
+def test_school_defaults_are_the_privacy_friendly_ones(klien):
+    daftar(klien)
+    s = klien.get("/api/sekolah", headers=login(klien)).json()
+    assert s["unggah_klip"] is False and s["samarkan_klip"] is True and s["retensi_hari"] == 30
+    assert klien.get("/api/sekolah").status_code == 401
+
+
+def test_saving_clips_or_showing_faces_needs_the_parent_consent_statement(klien):
+    daftar(klien)
+    head = login(klien)
+    assert klien.post("/api/sekolah/pengaturan", json={"unggah_klip": True}, headers=head).status_code == 400
+    assert klien.post("/api/sekolah/pengaturan", json={"unggah_klip": True, "setuju_orang_tua": "ya"}, headers=head).status_code == 400
+    assert klien.post("/api/sekolah/pengaturan", json={"samarkan_klip": False}, headers=head).status_code == 400
+    ok = klien.post("/api/sekolah/pengaturan", json={"unggah_klip": True, "retensi_hari": 14, "setuju_orang_tua": True}, headers=head).json()
+    assert ok["unggah_klip"] is True and ok["retensi_hari"] == 14 and ok["samarkan_klip"] is True
+    muka = klien.post("/api/sekolah/pengaturan", json={"samarkan_klip": False, "setuju_orang_tua": True}, headers=head).json()
+    assert muka["samarkan_klip"] is False
+
+
+def test_turning_things_off_never_needs_consent_and_bad_values_are_refused(klien):
+    daftar(klien)
+    head = login(klien)
+    klien.post("/api/sekolah/pengaturan", json={"unggah_klip": True, "setuju_orang_tua": True}, headers=head)
+    assert klien.post("/api/sekolah/pengaturan", json={"unggah_klip": False}, headers=head).json()["unggah_klip"] is False
+    for buruk in ({"retensi_hari": 0}, {"retensi_hari": 400}, {"retensi_hari": "30"}, {"retensi_hari": True}, {"unggah_klip": "ya"}):
+        assert klien.post("/api/sekolah/pengaturan", json=buruk, headers=head).status_code == 400
+    assert klien.post("/api/sekolah/pengaturan", json={"retensi_hari": 7}).status_code == 401
+
+
+def test_one_school_changing_settings_does_not_touch_another(klien):
+    daftar(klien)
+    daftar(klien, email="b@b.id", sekolah="SMP B")
+    klien.post("/api/sekolah/pengaturan", json={"unggah_klip": True, "setuju_orang_tua": True}, headers=login(klien))
+    assert klien.get("/api/sekolah", headers=login(klien, email="b@b.id")).json()["unggah_klip"] is False

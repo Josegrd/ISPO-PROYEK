@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SAHABAT Sekolah</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body data-bar="kamera_terputus">
+  <main>
+    <h1>SAHABAT Sekolah</h1>
+
+    <section id="masuk">
+      <form id="form-masuk" autocomplete="on">
+        <label>Email <input id="email" type="email" autocomplete="username" required></label>
+        <label>Kata sandi <input id="sandi" type="password" autocomplete="current-password" required></label>
+        <button type="submit">Masuk</button>
+        <p id="pesan-masuk" role="status"></p>
+      </form>
+    </section>
+
+    <section id="utama" hidden>
+      <p id="sekolah"></p>
+      <div id="bar"><span id="bar-text">Kamera belum dinyalakan</span></div>
+      <p id="info" role="status"></p>
+      <video id="video" playsinline muted></video>
+      <canvas id="kanvas" hidden></canvas>
+
+      <label class="setuju"><input type="checkbox" id="setuju-rekam"> Semua orang yang terekam kamera sudah mengetahui dan menyetujuinya.</label>
+      <div class="baris">
+        <button id="mulai" type="button" disabled>Mulai kamera</button>
+        <button id="henti" type="button" hidden>Hentikan</button>
+        <button id="ack" type="button" hidden>Alarm sudah ditangani</button>
+      </div>
+      <p class="catatan">Gambar dari kamera dikirim ke server untuk dinilai, lalu tidak disimpan kecuali klip kejadian bila sekolah
+        menyalakannya (kepala siswa dipikselkan). Hentikan kamera bila tidak dipakai.</p>
+
+      <details id="pengaturan" hidden>
+        <summary>Pengaturan sekolah (admin)</summary>
+        <label><input type="checkbox" id="atur-klip"> Simpan klip kejadian di server</label>
+        <label><input type="checkbox" id="atur-samar" checked> Pikselkan kepala di klip (disarankan)</label>
+        <label>Hapus klip setelah <input id="atur-hari" type="number" min="1" max="365" value="30"> hari</label>
+        <label class="setuju"><input type="checkbox" id="atur-ortu"> Orang tua siswa sudah menyetujui (wajib untuk menyimpan klip atau menampilkan wajah).</label>
+        <button id="atur-simpan" type="button">Simpan pengaturan</button>
+        <p id="atur-pesan" role="status"></p>
+      </details>
+      <button id="keluar" type="button">Keluar</button>
+    </section>
+  </main>
+  <script src="/static/app.js"></script>
+</body>
+</html>
