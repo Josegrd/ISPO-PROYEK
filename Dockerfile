@@ -52,10 +52,21 @@ RUN --mount=type=cache,target=/root/.cache/pip \
 RUN HOME=/tmp YOLO_CONFIG_DIR=/tmp/yolo python -c "import cv2, numpy, torch, openvino, sklearn, ultralytics; print('cv2', cv2.__version__)" \
     && pip show opencv-python-headless >/dev/null \
     && ! pip show opencv-python >/dev/null 2>&1
+# Model Whisper base untuk peringatan kata kasar (±150 MB). Lapisan sendiri sebelum kode, supaya tidak diunduh ulang tiap kode berubah.
+# Diulang sampai 6 kali: koneksi VPS ke luar sering terputus. Berkas yang kurang membuat pembangunan gagal di sini, bukan saat dipakai.
+RUN --mount=type=cache,target=/root/.cache/huggingface \
+    for i in 1 2 3 4 5 6; do \
+      HF_HOME=/root/.cache/huggingface python -c "from faster_whisper import download_model; download_model('base', output_dir='/app/models/whisper-base')" && ok=1 && break; \
+      echo "unduh Whisper gagal (percobaan $i dari 6), mengulang..."; sleep 10; \
+    done \
+    && [ "$ok" = 1 ] \
+    && test -s /app/models/whisper-base/model.bin && test -s /app/models/whisper-base/config.json \
+    && test -s /app/models/whisper-base/tokenizer.json && test -s /app/models/whisper-base/vocabulary.txt
+COPY kata-kasar.txt ./
 COPY sahabat ./sahabat
 COPY cloud ./cloud
 COPY models/fall_model.joblib models/violence_model.joblib ./models/
 COPY models/yolo11n-pose_416_openvino_model ./models/yolo11n-pose_416_openvino_model
-ENV SAHABAT_CLOUD_PEMROSES=1 SAHABAT_CLOUD_MAKS_KAMERA=3 SAHABAT_CLOUD_MAKS_PER_SEKOLAH=2
+ENV SAHABAT_CLOUD_PEMROSES=1 SAHABAT_CLOUD_MAKS_KAMERA=3 SAHABAT_CLOUD_MAKS_PER_SEKOLAH=2 SAHABAT_CLOUD_SUARA=1 SAHABAT_CLOUD_MAKS_SUARA=2
 USER sahabat
 CMD ["python", "-m", "cloud"]

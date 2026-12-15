@@ -44,6 +44,9 @@ def bangun(env=None):
         from .pemroses import Kapasitas, pasang_kamera
         pasang_kamera(app, toko, db.parent, kapasitas=Kapasitas(int(env.get("SAHABAT_CLOUD_MAKS_KAMERA", "3")),
                                                                 int(env.get("SAHABAT_CLOUD_MAKS_PER_SEKOLAH", "2"))))
+        if env.get("SAHABAT_CLOUD_SUARA") == "1":               # peringatan kata kasar dari mikrofon browser (Whisper di server)
+            from .suara import pasang_suara
+            pasang_suara(app, toko, kapasitas=Kapasitas(int(env.get("SAHABAT_CLOUD_MAKS_SUARA", "2")), 1))
     return app
 
 

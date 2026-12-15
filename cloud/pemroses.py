@@ -167,7 +167,7 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
         response = await call_next(request)
         if not request.url.path.startswith("/api/"):
             response.headers["Content-Security-Policy"] = CSP
-            response.headers["Permissions-Policy"] = "camera=(self), microphone=(), geolocation=()"
+            response.headers["Permissions-Policy"] = "camera=(self), microphone=(self), geolocation=()"
         return response
 
     @app.get("/", include_in_schema=False)

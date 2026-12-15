@@ -30,12 +30,12 @@
     <div id="mulai-kartu">
       <h2 id="nama-sekolah">SAHABAT Sekolah</h2>
       <p>Pilih sumber gambar: kamera perangkat ini, atau CCTV sekolah lewat penghubung.</p>
-      <label class="setuju"><input type="checkbox" id="setuju-rekam"> Semua orang yang terekam kamera sudah mengetahui dan menyetujuinya.</label>
+      <label class="setuju"><input type="checkbox" id="setuju-rekam"> Semua orang yang terekam kamera (dan suaranya, bila Kata kasar dinyalakan) sudah mengetahui dan menyetujuinya.</label>
       <div class="baris">
         <button id="mulai" type="button" disabled>Mulai kamera</button>
         <button id="pilih-sumber" type="button">Pilih kamera atau CCTV…</button>
       </div>
-      <p class="catatan">Gambar dikirim ke server untuk dinilai. Klip kejadian hanya disimpan bila sekolah menyalakannya
+      <p class="catatan">Gambar dikirim ke server untuk dinilai. Suara (hanya bila Kata kasar dinyalakan) dikenali di server lalu dibuang: tidak direkam dan teksnya tidak disimpan. Klip kejadian hanya disimpan bila sekolah menyalakannya
         (kepala dipikselkan). Hentikan kamera bila tidak dipakai.</p>
     </div>
 
@@ -43,13 +43,14 @@
       <div id="chip"><span id="dot">●</span> <span id="fps">0</span> FPS · <span id="people">0</span> orang</div>
       <button id="btn-kamera" type="button">Kamera</button>
       <button id="btn-riwayat" type="button">Riwayat</button>
-      <button id="btn-kata" type="button" disabled title="Belum tersedia di versi web">Kata kasar: belum tersedia</button>
+      <button id="btn-kata" type="button" data-status="mati" title="Peringatan kata kasar dari mikrofon perangkat ini">Kata kasar: MATI</button>
       <button id="btn-atur" type="button" hidden>Pengaturan</button>
       <button id="btn-henti" type="button" hidden>Hentikan kamera</button>
       <button id="btn-keluar" type="button">Keluar</button>
     </div>
     <div id="strip" hidden></div>
     <div id="info" role="status"></div>
+    <div id="words-notice" role="status" aria-live="polite" hidden></div>
 
     <div id="bar" role="status" aria-live="assertive">
       <span id="bar-text">KAMERA BELUM DINYALAKAN</span>
@@ -63,7 +64,7 @@
     <div class="dlg-isi">
       <h3>Kamera perangkat ini</h3>
       <label>Pilih kamera <select id="pilih-webcam"></select></label>
-      <label class="setuju"><input type="checkbox" id="setuju-rekam-2"> Semua orang yang terekam kamera sudah mengetahui dan menyetujuinya.</label>
+      <label class="setuju"><input type="checkbox" id="setuju-rekam-2"> Semua orang yang terekam kamera (dan suaranya, bila Kata kasar dinyalakan) sudah mengetahui dan menyetujuinya.</label>
       <div class="baris"><button id="pakai-webcam" type="button" disabled>Pakai kamera ini</button></div>
       <p class="catatan">Di HP, kamera depan dan belakang muncul sebagai pilihan terpisah.</p>
 

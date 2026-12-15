@@ -186,6 +186,17 @@ kepala dipikselkan. Layanan mematikan telemetri OpenVINO dan Ultralytics saat me
 Batas kapasitas (3 kamera total, 2 per sekolah) sengaja konservatif: uji beban VPS ini menunjukkan ±4–5 kamera pada 10
 penilaian per detik, tetapi itu perkiraan dari gambar tanpa orang.
 
+## Mikrofon dan kata kasar (Whisper)
+Gambar `penuh` membawa model Whisper base (±150 MB, **diunduh saat `make up` membangun gambar**, diulang sampai 6 kali bila koneksi
+putus) dan `kata-kasar.txt`. Tombol **Kata kasar** di halaman membuka mikrofon perangkat dan mengirim suara ke `/ws/suara`.
+- Suara dikenali di memori lalu **dibuang**: tidak direkam, teks ucapan tidak disimpan, dan yang kembali ke halaman hanya kata
+  tersensor (`a***u`). Tidak ada berkas atau log suara di server (dibuktikan tes).
+- Model dimuat sekali dan dipakai bersama semua sesi. Batas bawaan 2 pendengar total, 1 per sekolah (`SAHABAT_CLOUD_MAKS_SUARA`).
+  Matikan fiturnya dengan menghapus `SAHABAT_CLOUD_SUARA=1`.
+- Beberapa detik pertama setelah tombol dinyalakan (status "memuat") suara belum dikenali; tunggu tulisan **HIDUP**.
+- Akurasi Whisper base terbatas untuk logat daerah dan ucapan pendek; terbaik dengan pembicara dekat mikrofon.
+- CPU: tiap ucapan memakai ±1–2 detik satu inti. Jangan menyalakan banyak pendengar di VPS yang juga memproses kamera.
+
 ## Yang belum ada (jangan dijanjikan)
 Menonton klip lewat dasbor (klip tersimpan di `/var/lib/sahabat-cloud/klip/<id sekolah>/` tetapi belum ada halaman untuk
 membukanya), notifikasi, penghubung untuk CCTV, dan unggah audio.

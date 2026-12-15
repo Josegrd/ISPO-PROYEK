@@ -54,7 +54,7 @@ def test_page_and_static_files_are_served_with_a_strict_policy(lingkungan):
     c, _, _ = lingkungan
     r = c.get("/")
     assert r.status_code == 200 and "SAHABAT Sekolah" in r.text and r.headers["content-security-policy"] == CSP
-    assert "script-src 'self'" in CSP and "unsafe-inline" not in CSP and "camera=(self)" in r.headers["permissions-policy"]
+    assert "script-src 'self'" in CSP and "unsafe-inline" not in CSP and "camera=(self)" in r.headers["permissions-policy"] and "microphone=(self)" in r.headers["permissions-policy"]
     assert c.get("/static/app.js").status_code == 200 and c.get("/static/style.css").status_code == 200
     assert "content-security-policy" not in c.get("/api/saya").headers            # API tidak perlu kebijakan halaman
 
