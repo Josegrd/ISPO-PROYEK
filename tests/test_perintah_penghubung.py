@@ -33,8 +33,38 @@ def jalan(d, p=None, **kw):
 
 # ------------------------------------------------------------------------ modul perintah
 def test_cari_mengembalikan_kamera_yang_ditemukan():
-    r, _ = jalan({"aksi": "cari"}, cari=lambda t: [{"host": "192.168.100.2", "nama": "EZVIZ", "xaddr": "http://192.168.100.2/onvif/device_service"}])
+    r, _ = jalan({"aksi": "cari"}, cari=lambda t: [{"host": "192.168.100.2", "nama": "EZVIZ", "xaddr": "http://192.168.100.2/onvif/device_service"}],
+                 pindai=lambda: [])
     assert r["ok"] and r["ditemukan"][0]["host"] == "192.168.100.2"
+
+
+def test_cari_menyaring_penjawab_yang_bukan_alamat_ip():
+    r, _ = jalan({"aksi": "cari"}, cari=lambda t: [{"host": "djuara", "nama": "", "xaddr": "http://Djuara:5357/x"},
+                                                    {"host": "192.168.100.4", "nama": "K", "xaddr": "http://192.168.100.4/onvif/device_service"}],
+                 pindai=lambda: [])
+    assert [x["host"] for x in r["ditemukan"]] == ["192.168.100.4"]
+
+
+def test_cari_menambah_server_rtsp_tanpa_onvif_dan_tidak_menggandakan():
+    r, _ = jalan({"aksi": "cari"}, cari=lambda t: [{"host": "192.168.100.2", "nama": "EZVIZ", "xaddr": "http://192.168.100.2/onvif/device_service"}],
+                 pindai=lambda: ["192.168.100.2", "192.168.100.9"])
+    assert [(x["host"], x.get("rtsp", False), bool(x["xaddr"])) for x in r["ditemukan"]] == [("192.168.100.2", False, True), ("192.168.100.9", True, False)]
+
+
+def test_pindai_rtsp_hanya_jaringan_pribadi_dan_hanya_yang_berbicara_rtsp():
+    from penghubung.perintah import pindai_rtsp
+    dipindai = []
+
+    def tersambung(hosts, port, tunggu=1.0):
+        dipindai.append((len(hosts), port))
+        return ["192.168.100.2", "192.168.100.9"] if port == 554 else ["192.168.100.9", "192.168.100.77"]
+    bicara = lambda h, p: h != "192.168.100.9"                         # .9 membuka port tetapi bukan server RTSP
+    assert pindai_rtsp("192.168.100.37", tersambung, bicara) == ["192.168.100.2", "192.168.100.77"]
+    assert dipindai[0] == (253, 554)                                     # /24 tanpa alamat komputer ini
+    for luar in ("8.8.8.8", "127.0.0.1", "169.254.1.5", "bukan-ip", None):
+        dipindai.clear()
+        assert pindai_rtsp(luar, tersambung, bicara) == [] or luar is None
+        assert not dipindai or luar is None
 
 
 def test_tambah_merek_menyimpan_alamat_dengan_login_tetapi_jawaban_tidak_memuat_sandi():

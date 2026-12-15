@@ -555,7 +555,7 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
 
     # ---------------------------------------------------------------- perintah dari halaman guru ke penghubung
     AKSI_PERINTAH = ("daftar", "cari", "uji", "tambah", "hapus")
-    TUNGGU_PERINTAH_S = {"cari": 12.0, "uji": 30.0, "tambah": 40.0, "daftar": 10.0, "hapus": 10.0}
+    TUNGGU_PERINTAH_S = {"cari": 25.0, "uji": 30.0, "tambah": 40.0, "daftar": 10.0, "hapus": 10.0}
 
     def admin_dari(request: Request) -> dict | None:
         auth = request.headers.get("authorization", "")

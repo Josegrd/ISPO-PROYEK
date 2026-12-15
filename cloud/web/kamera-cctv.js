@@ -88,15 +88,18 @@
     kunci(false);
     if (!r.data.ok) { $("kc-info").textContent = r.data.error || "Pencarian gagal."; return; }
     const hasil = r.data.ditemukan || [];
-    $("kc-info").textContent = hasil.length ? `Ditemukan ${hasil.length} kamera.` : "Tidak ada kamera ONVIF yang menjawab. Coba Pilih merek atau Alamat lengkap.";
+    $("kc-info").textContent = hasil.length ? `Ditemukan ${hasil.length} perangkat di jaringan sekolah.` : "Tidak ada kamera yang menjawab. Pakai Alamat lengkap bila IP kamera diketahui.";
+    $("kc-cari-tombol").textContent = "Cari ulang";
     for (const d of hasil) {
       const li = node("li");
-      li.append(node("div", d.host, "judul"), node("div", d.nama || "Kamera ONVIF", "rinci"));
+      li.append(node("div", d.host, "judul"), node("div", d.xaddr ? (d.nama || "Kamera ONVIF") : "Server RTSP (tanpa ONVIF): pilih merek", "rinci"));
       const b = node("button", "Pilih"); b.type = "button";
-      b.addEventListener("click", () => {
+      b.addEventListener("click", d.xaddr ? () => {
         dipilih = d; $("kc-onvif-judul").textContent = "Kamera terpilih: " + d.host + (d.nama ? " (" + d.nama + ")" : "");
         if (!$("kc-nama").value) $("kc-nama").value = d.nama || d.host;
         tampilkanMode(); $("kc-pengguna").focus();
+      } : () => {                                                       // tanpa ONVIF: IP sudah diketahui, guru memilih merek
+        mode = "merek"; dipilih = null; $("kc-host").value = d.host; aturPesanUji("", true, ""); tampilkanMode(); $("kc-merek").focus();
       });
       li.append(b); $("kc-ditemukan").append(li);
     }
@@ -149,7 +152,7 @@
     for (const id of ["kc-cari-tombol", "kc-tes", "kc-simpan"]) $(id).disabled = !ada;
     $("kc-info").textContent = ada ? "" : "Belum ada penghubung yang menyala. Di komputer sekolah jalankan: python -m penghubung jalan";
     tampilkanMode();
-    if (ada) muatDaftar();
+    if (ada) { await muatDaftar(); cari(); }                            // pencarian otomatis saat dialog dibuka; berurutan: penghubung menerima satu perintah sekaligus
   }
 
   document.addEventListener("sahabat-kamera-dibuka", buka);

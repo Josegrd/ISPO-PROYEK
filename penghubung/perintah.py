@@ -8,6 +8,11 @@ disimpan di konfigurasi penghubung (izin 600) seperti perintah `tambah` di termi
 """
 from __future__ import annotations
 
+import ipaddress
+import select
+import socket
+import time
+from concurrent.futures import ThreadPoolExecutor
 from typing import Callable
 
 from sahabat.kamera import Stream
@@ -17,6 +22,90 @@ from . import inti
 
 MAKS_PANJANG = 300
 AKSI = ("daftar", "cari", "uji", "tambah", "hapus")
+
+
+PORT_RTSP = (554, 8554)
+TUNGGU_PORT_S = 1.2                 # kamera WiFi bisa lambat menjawab; 0,5 detik terbukti terlalu pendek
+KELOMPOK = 128                      # sambungan serentak per putaran (di bawah batas 256 berkas terbuka bawaan macOS)
+
+
+def alamat_lokal() -> str | None:
+    """Alamat IPv4 komputer ini di jaringan sekolah (tanpa mengirim paket apa pun keluar)."""
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        s.connect(("192.0.2.1", 9))            # alamat dokumentasi: hanya memilih antarmuka, tidak ada paket yang terkirim
+        return s.getsockname()[0]
+    except OSError:
+        return None
+    finally:
+        s.close()
+
+
+def _tersambung(hosts: list[str], port: int, tunggu: float = TUNGGU_PORT_S) -> list[str]:
+    """Host yang menerima sambungan TCP di `port`: semua dicoba serentak (non-blocking), satu tenggat per kelompok."""
+    ada = []
+    for i in range(0, len(hosts), KELOMPOK):
+        sock: dict[socket.socket, str] = {}
+        for h in hosts[i:i + KELOMPOK]:
+            s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            s.setblocking(False)
+            try:
+                s.connect_ex((h, port))
+            except OSError:
+                s.close()
+                continue
+            sock[s] = h
+        batas = time.monotonic() + tunggu
+        belum = set(sock)
+        while belum and time.monotonic() < batas:
+            _, tulis, _ = select.select([], list(belum), [], max(0.0, batas - time.monotonic()))
+            for s in tulis:
+                belum.discard(s)
+                if s.getsockopt(socket.SOL_SOCKET, socket.SO_ERROR) == 0:
+                    ada.append(sock[s])
+        for s in sock:
+            s.close()
+    return ada
+
+
+def _bicara_rtsp(host: str, port: int) -> bool:
+    try:
+        with socket.create_connection((host, port), TUNGGU_PORT_S * 2) as s:
+            s.settimeout(TUNGGU_PORT_S * 2)
+            s.sendall(f"OPTIONS rtsp://{host}:{port}/ RTSP/1.0\r\nCSeq: 1\r\n\r\n".encode("ascii"))
+            return s.recv(16).startswith(b"RTSP/")            # benar-benar server RTSP, bukan sekadar port terbuka
+    except OSError:
+        return False
+
+
+def pindai_rtsp(alamat: str | None = None, tersambung: Callable | None = None, bicara: Callable | None = None) -> list[str]:
+    """Alamat di /24 jaringan ini yang berbicara RTSP (port 554 atau 8554): kandidat kamera atau DVR yang tidak mendukung ONVIF.
+    Hanya jaringan pribadi (10.x, 172.16-31.x, 192.168.x); jaringan lain tidak dipindai. Penghubung memindai jaringannya sendiri."""
+    alamat = alamat or alamat_lokal()
+    try:
+        ip = ipaddress.ip_address(alamat or "")
+    except ValueError:
+        return []
+    if ip.version != 4 or not ip.is_private or ip.is_loopback or ip.is_link_local:
+        return []
+    kandidat = [str(h) for h in ipaddress.ip_network(f"{ip}/24", strict=False).hosts() if h != ip]
+    tersambung, bicara = tersambung or _tersambung, bicara or _bicara_rtsp
+    temuan: dict[str, int] = {}
+    for port, tunggu in zip(PORT_RTSP, (2.0, TUNGGU_PORT_S)):          # putaran pertama lebih sabar: ARP kamera belum hangat
+        for h in tersambung([h for h in kandidat if h not in temuan], port, tunggu):
+            temuan[h] = port
+    if not temuan:
+        return []
+    with ThreadPoolExecutor(min(16, len(temuan))) as pool:                 # hanya yang tersambung (sedikit) yang diperiksa protokolnya
+        ok = list(pool.map(lambda hp: bicara(*hp), temuan.items()))
+    return sorted((h for (h, _), b in zip(temuan.items(), ok) if b), key=lambda h: tuple(int(x) for x in h.split(".")))
+
+
+def _ipv4(nilai) -> bool:
+    try:
+        return ipaddress.ip_address(str(nilai)).version == 4
+    except ValueError:
+        return False
 
 
 def _teks(d: dict, kunci: str, maks: int = MAKS_PANJANG, wajib: bool = False) -> str:
@@ -68,7 +157,7 @@ def _alamat(d: dict, stream_onvif: Callable) -> list[tuple[str, str]]:
     raise inti.PenghubungError("Pilih cara: merek, onvif, atau alamat lengkap.")
 
 
-def jalankan_perintah(d: dict, *, cari: Callable | None = None, stream_onvif: Callable | None = None, uji: Callable | None = None,
+def jalankan_perintah(d: dict, *, cari: Callable | None = None, pindai: Callable | None = None, stream_onvif: Callable | None = None, uji: Callable | None = None,
                       muat: Callable = inti.muat, simpan: Callable = inti.simpan) -> dict:
     """Satu perintah -> satu jawaban dict. Kesalahan yang boleh dilihat guru dikembalikan sebagai {"ok": False, "error": ...}."""
     try:
@@ -87,8 +176,12 @@ def jalankan_perintah(d: dict, *, cari: Callable | None = None, stream_onvif: Ca
         if aksi == "cari":
             if cari is None:
                 from sahabat.onvif import discover as cari
-            return {"ok": True, "ditemukan": [{"host": str(x.get("host", ""))[:80], "nama": str(x.get("nama", "") or "")[:80],
-                                               "xaddr": str(x.get("xaddr", ""))[:300]} for x in cari(3.0)][:40]}
+            hasil = [{"host": str(x.get("host", ""))[:80], "nama": str(x.get("nama", "") or "")[:80], "xaddr": str(x.get("xaddr", ""))[:300]}
+                     for x in cari(3.0) if _ipv4(x.get("host"))]                     # komputer Windows (WSD) menjawab pencarian yang sama: bukan kamera
+            ada = {x["host"] for x in hasil}
+            # kamera/DVR tanpa ONVIF tetap ketemu lewat port RTSP-nya; tanpa xaddr, guru memilih merek
+            hasil += [{"host": h, "nama": "", "xaddr": "", "rtsp": True} for h in (pindai or pindai_rtsp)() if h not in ada]
+            return {"ok": True, "ditemukan": hasil[:60]}
         if stream_onvif is None:
             from sahabat.onvif import stream_uri as stream_onvif
         if uji is None:
