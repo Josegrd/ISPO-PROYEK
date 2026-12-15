@@ -59,6 +59,7 @@ body:not([data-layar="masuk"]) #masuk { display: none; }
 #video { object-fit: contain; background: #000; display: none; }
 #kerangka { display: none; pointer-events: none; }
 #utama[data-kamera="hidup"] #video, #utama[data-kamera="hidup"] #kerangka { display: block; }
+#video[data-balik="1"] { transform: scaleX(-1); }       /* gambar yang dikirim ke server juga dibalik, jadi kerangka tetap pas */
 #utama[data-kamera="hidup"] #mulai-kartu { display: none; }
 
 #mulai-kartu {
@@ -201,6 +202,18 @@ dialog::backdrop { background: #000b; }
   #top-row button { min-height: 44px; }
   button, select, input[type="checkbox"] { touch-action: manipulation; }
 }
+
+/* ---- zona pantau dan posisi kamera ---- */
+.zona-panggung { position: relative; display: inline-block; max-width: 100%; margin: 8px 0; }
+.zona-panggung img { display: block; max-width: 100%; max-height: 52vh; border-radius: 8px; }
+#zona-svg { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; }
+#zona-svg .zona-gelap { fill: rgba(0, 0, 0, 0.45); }
+#zona-svg .zona-garis { fill: rgba(255, 212, 59, 0.12); stroke: #ffd43b; stroke-width: 4; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+#zona-svg polyline.zona-garis { fill: none; }
+#zona-svg .zona-titik { fill: #ffd43b; stroke: #1a1a1a; stroke-width: 3; }
+#zona-svg .zona-titik.awal { fill: #fff; }
+#ai-chip { cursor: pointer; }
+#ai-mode-box { display: none !important; }
 
 /* ---- atur kamera CCTV dari web (penghubung) ---- */
 #kelola-cctv [hidden] { display: none !important; }

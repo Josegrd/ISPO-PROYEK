@@ -92,12 +92,20 @@
   }
 
   // ------------------------------------------------------------------ alarm dan status gabungan
+  // Pilihan perangkat ini (volume, mikrofon, balik gambar): diingat di localStorage; bila tak tersedia, bawaan dipakai.
+  const lokal = { baca: (k, b) => { try { const v = localStorage.getItem(k); return v === null ? b : v; } catch (e) { return b; } },
+                  simpan: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* diabaikan */ } } };
+  let volume = Math.min(100, Math.max(0, parseInt(lokal.baca("sahabat-volume", "100"), 10) || 0)), senyap = false;
+  const faktorVolume = () => 0.3 * volume / 100;
+  let balik = lokal.baca("sahabat-balik", "0") === "1";
+
   function bunyi() {
+    if (senyap) return;
     try {
       if (!ctxAudio) ctxAudio = new (window.AudioContext || window.webkitAudioContext)();
       for (let i = 0; i < 3; i++) {
         const o = ctxAudio.createOscillator(), g = ctxAudio.createGain();
-        o.type = "square"; o.frequency.value = i % 2 ? 660 : 880; g.gain.value = 0.15;
+        o.type = "square"; o.frequency.value = i % 2 ? 660 : 880; g.gain.value = faktorVolume();
         o.connect(g); g.connect(ctxAudio.destination);
         o.start(ctxAudio.currentTime + i * 0.35); o.stop(ctxAudio.currentTime + i * 0.35 + 0.3);
       }
@@ -105,7 +113,7 @@
   }
 
   function periksaAlarm(kunci, st) {
-    if (alarmTerakhir.has(kunci) && st.alarm_seq > alarmTerakhir.get(kunci)) { bunyi(); setTimeout(muatRingkasRiwayat, 3000); }
+    if (alarmTerakhir.has(kunci) && st.alarm_seq > alarmTerakhir.get(kunci)) { senyap = false; bunyi(); setTimeout(muatRingkasRiwayat, 3000); }
     alarmTerakhir.set(kunci, st.alarm_seq);
   }
 
@@ -131,6 +139,10 @@
     $("bar-text").textContent = teks;
     $("ack").hidden = !(bar === "jatuh" || bar === "kekerasan");
     $("ack").dataset.kunci = p ? p.kunci : "";
+    const merah = [...sumber.entries()].filter(([, s]) => s.status && (s.status.bar === "jatuh" || s.status.bar === "kekerasan"));
+    if (!merah.length) senyap = false;
+    $("senyap").hidden = !merah.length; $("senyap").textContent = senyap ? "Bunyikan" : "Senyap";
+    $("ack-semua").hidden = merah.length < 2;
     // chip: kamera browser bila ada, selain itu jumlah dari semua kamera
     const sendiri = sumber.get(kunciSendiri);
     const st = sendiri && sendiri.status;
@@ -142,6 +154,7 @@
     $("grid").hidden = hidup || !cctv.length;
     $("strip").hidden = !hidup || !cctv.length;
     renderGrid(cctv); renderStrip(cctv); renderDaftarCctv(cctv); renderTerlewat(); renderSensor();
+    $("btn-zona").hidden = !admin || !sumber.size;
   }
 
   // Sensor WiFi (ESP32 + esp-csi): satu chip per sensor. Menunjukkan GERAK di sekitar jalur sinyal, bukan orang diam dan bukan jatuh; tambahan
@@ -283,7 +296,9 @@
     if (!v.videoWidth) { setTimeout(kirimFrame, 100); return; }
     const lebar = Math.min(640, v.videoWidth);
     k.width = lebar; k.height = Math.round(v.videoHeight * lebar / v.videoWidth);
-    k.getContext("2d").drawImage(v, 0, 0, k.width, k.height);
+    const cx = k.getContext("2d");
+    cx.setTransform(balik ? -1 : 1, 0, 0, 1, balik ? k.width : 0, 0);                  // gambar yang dikirim, dilihat, dan dinilai sama
+    cx.drawImage(v, 0, 0, k.width, k.height);
     kirimMulai = performance.now();
     k.toBlob((blob) => { if (blob && jalan && ws && ws.readyState === WebSocket.OPEN) ws.send(blob); }, "image/jpeg", 0.7);
   }
@@ -320,7 +335,7 @@
     let tanpaMik = false;
     try {
       try {
-        stream = await navigator.mediaDevices.getUserMedia({ video, audio: kataAktif ? SYARAT_AUDIO : false });   // gambar dan suara: satu izin
+        stream = await navigator.mediaDevices.getUserMedia({ video, audio: kataAktif ? syaratAudio() : false });   // gambar dan suara: satu izin
       } catch (e) {
         if (!kataAktif) throw e;
         stream = await navigator.mediaDevices.getUserMedia({ video, audio: false });                              // tanpa mikrofon: kamera tetap jalan
@@ -395,7 +410,8 @@
   const KATA_KEY = "sahabat-kata";
   let wsSuara = null, ctxSuara = null, streamSuara = null, suaraNyala = false, timerKata = null, kataAktif = baca(KATA_KEY) !== "0";
   let hentiSuara = 0, terakhirBersuara = 0, mulaiSuara = 0;
-  const SYARAT_AUDIO = { channelCount: 1, echoCancellation: false, noiseSuppression: true, autoGainControl: true };
+  const SYARAT_DASAR = { channelCount: 1, echoCancellation: false, noiseSuppression: true, autoGainControl: true };
+  const syaratAudio = () => { const id = lokal.baca("sahabat-mik", ""); return id ? { ...SYARAT_DASAR, deviceId: { ideal: id } } : SYARAT_DASAR; };
 
   function labelKata(teks, status) { const b = $("btn-kata"); b.textContent = teks; b.dataset.status = status; }
   labelKata(kataAktif ? "Kata kasar: aktif bersama kamera" : "Kata kasar: MATI", kataAktif ? "memuat" : "mati");
@@ -411,7 +427,7 @@
       if (ctxAudio.state === "suspended") ctxAudio.resume();
       for (let i = 0; i < 2; i++) {
         const o = ctxAudio.createOscillator(), g = ctxAudio.createGain();
-        o.type = "sine"; o.frequency.value = i ? 523 : 659; g.gain.value = 0.12;
+        o.type = "sine"; o.frequency.value = i ? 523 : 659; g.gain.value = Math.min(0.12, faktorVolume());
         o.connect(g); g.connect(ctxAudio.destination);
         o.start(ctxAudio.currentTime + i * 0.18); o.stop(ctxAudio.currentTime + i * 0.18 + 0.15);
       }
@@ -490,7 +506,7 @@
     try {
       const adaAudio = stream && stream.getAudioTracks().length;
       const aliran = adaAudio ? new MediaStream(stream.getAudioTracks().map((t) => t.clone()))
-                              : await navigator.mediaDevices.getUserMedia({ audio: SYARAT_AUDIO, video: false });
+                              : await navigator.mediaDevices.getUserMedia({ audio: syaratAudio(), video: false });
       await sambungSuara(aliran, konteks);
     } catch (e) {
       galatServer = "Mikrofon tidak bisa dibuka. Pastikan izin mikrofon diberikan dan tidak dipakai aplikasi lain.";
@@ -503,7 +519,7 @@
 
   async function bukaKamera() {
     $("pesan-pairing").textContent = "";
-    await daftarWebcam(); buka("dlg-kamera"); muatPerangkat();
+    await daftarWebcam(); await daftarMikrofon(); buka("dlg-kamera"); muatPerangkat();
     document.dispatchEvent(new CustomEvent("sahabat-kamera-dibuka", { detail: { admin, token } }));     // kamera-cctv.js mengisi bagian Atur kamera CCTV
   }
 
@@ -610,6 +626,31 @@
 
   function tutupDialog(ev) { const id = ev.currentTarget.dataset.tutup; $(id).close(); }
 
+  // ------------------------------------------------------------------ tampilan dan suara perangkat ini
+  async function daftarMikrofon() {
+    const pilih = $("pilih-mik"); pilih.textContent = "";
+    let mik = [];
+    try { mik = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "audioinput"); } catch (e) { /* tak didukung */ }
+    const tersimpan = lokal.baca("sahabat-mik", "");
+    const o0 = node("option", "Mikrofon bawaan"); o0.value = ""; pilih.append(o0);
+    mik.forEach((d, i) => { if (!d.deviceId || d.deviceId === "default") return; const o = node("option", d.label || `Mikrofon ${i + 1}`); o.value = d.deviceId; if (d.deviceId === tersimpan) o.selected = true; pilih.append(o); });
+  }
+
+  function pasangOpsiPerangkat() {
+    $("opsi-balik").checked = balik; $("opsi-volume").value = String(volume); $("volume-nilai").textContent = volume + "%";
+    $("opsi-balik").addEventListener("change", (e) => { balik = e.currentTarget.checked; lokal.simpan("sahabat-balik", balik ? "1" : "0"); $("video").dataset.balik = balik ? "1" : "0"; });
+    $("opsi-volume").addEventListener("input", (e) => { volume = parseInt(e.currentTarget.value, 10) || 0; $("volume-nilai").textContent = volume + "%"; lokal.simpan("sahabat-volume", String(volume)); });
+    $("tes-bunyi").addEventListener("click", () => { const s = senyap; senyap = false; bunyi(); senyap = s; });
+    $("pilih-mik").addEventListener("change", (e) => lokal.simpan("sahabat-mik", e.currentTarget.value));
+    $("video").dataset.balik = balik ? "1" : "0";
+    $("senyap").addEventListener("click", () => { senyap = !senyap; perbaruiTampilan(); });
+    $("ack-semua").addEventListener("click", () => {
+      if (!wsPantau || wsPantau.readyState !== WebSocket.OPEN) return;
+      for (const [kunci, s] of sumber) if (s.status && (s.status.bar === "jatuh" || s.status.bar === "kekerasan")) wsPantau.send(JSON.stringify({ aksi: "ack", kunci }));
+    });
+  }
+  pasangOpsiPerangkat();
+
   // ------------------------------------------------------------------ pasang
   $("form-masuk").addEventListener("submit", masuk);
   $("btn-keluar").addEventListener("click", () => keluar(true));
@@ -619,6 +660,11 @@
   $("btn-kamera").addEventListener("click", bukaKamera);
   $("btn-henti").addEventListener("click", hentikan);
   $("btn-atur").addEventListener("click", bukaAtur);
+  $("btn-zona").addEventListener("click", () => {
+    document.dispatchEvent(new CustomEvent("sahabat-zona-dibuka", { detail: { token, kamera: [...sumber.entries()].map(([kunci, s]) => ({ kunci, nama: s.nama })) } }));
+    buka("dlg-zona");
+  });
+  $("ai-chip").addEventListener("click", () => $("ai").click());          // ai.js lokal memasang pembukaan dialog pada tombol #ai
   $("atur-simpan").addEventListener("click", simpanAtur);
   $("ai-simpan").addEventListener("click", simpanAi);
   $("wa-simpan").addEventListener("click", simpanWa);

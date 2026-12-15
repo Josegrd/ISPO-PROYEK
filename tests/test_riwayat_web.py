@@ -183,7 +183,18 @@ def test_local_scripts_and_styles_are_served_but_nothing_else_from_the_local_fol
 
 
 def test_the_local_css_markers_still_exist():
-    assert css_riwayat().count("/* ----") == 2                    # bila gaya lokal diubah sampai penandanya hilang, tes ini gagal lebih dulu
+    assert css_riwayat().count("/* ----") == 3                    # bila gaya lokal diubah sampai penandanya hilang, tes ini gagal lebih dulu
+
+
+def test_panel_ai_bentuknya_sama_dengan_lokal_dan_per_sekolah(lingkungan):
+    c, _, _ = lingkungan
+    assert c.get("/api/ai").status_code == 401
+    r = c.get("/api/ai", headers=masuk(c)).json()
+    assert r["ok"] and r["aktif"] is False and r["status"] is None                   # AI belum dinyalakan (dan tidak ada kunci di tes)
+    assert r["ringkas"]["total"] == 0 and r["batas"] == {"ambang": None, "tunggu_s": None}
+    ai_js = c.get("/lokal/ai.js")
+    assert ai_js.status_code == 200 and "javascript" in ai_js.headers["content-type"]
+    assert "#ai-dialog" in c.get("/lokal/riwayat.css").text                          # gaya panel AI ikut dibawa
 
 
 def test_clip_saving_toggle_of_the_local_panel_is_refused_in_the_web_version(lingkungan):

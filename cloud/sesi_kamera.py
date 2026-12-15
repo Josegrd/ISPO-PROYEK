@@ -89,6 +89,7 @@ class SesiKamera:
         self._alarm_sejak: float | None = None
         self._terlewat_t = -1e9
         self._otomatis_cache: tuple[float, bool] = (-1e9, False)
+        self.jpeg_terakhir: bytes | None = None
 
     def proses(self, jpeg: bytes, kerangka: bool = False) -> dict:
         """kerangka=True menyertakan titik tubuh tiap orang (untuk digambar di layar browser); penghubung CCTV tidak memerlukannya."""
@@ -103,6 +104,7 @@ class SesiKamera:
         if frame.shape[1] > LEBAR_KERJA:
             frame = cv2.resize(frame, (LEBAR_KERJA, round(frame.shape[0] * LEBAR_KERJA / frame.shape[1])))
         self._last = t
+        self.jpeg_terakhir = bytes(jpeg)                          # untuk gambar acuan saat guru menggambar zona (bukan siaran video)
         snap = self.engine.step(t, frame)
         self._status = {"ok": True, "bar": snap.bar, "text": snap.text, "fps": round(float(snap.fps), 1),
                         "people": int(snap.people), "slow": bool(snap.slow), "alarm_seq": int(snap.alarm_seq),

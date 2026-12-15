@@ -48,7 +48,9 @@
       <button id="history" type="button" hidden>Riwayat <span id="history-count" hidden>0</span></button>
       <button id="btn-kata" type="button" data-status="mati" title="Peringatan kata kasar dari mikrofon perangkat ini">Kata kasar: MATI</button>
       <span id="meter" hidden title="Level suara dari mikrofon" aria-hidden="true"><i id="meter-isi"></i></span>
+      <button id="btn-zona" type="button" hidden>Zona dan posisi</button>
       <button id="btn-atur" type="button" hidden>Pengaturan</button>
+      <button id="ai" type="button" hidden>AI</button>
       <button id="btn-henti" type="button" hidden>Hentikan kamera</button>
       <button id="btn-keluar" type="button">Keluar</button>
     </div>
@@ -61,7 +63,7 @@
 
     <div id="bar" role="status" aria-live="assertive">
       <span id="bar-text">KAMERA BELUM DINYALAKAN</span>
-      <span id="bar-buttons"><button id="ack" type="button" hidden>Sudah diperiksa</button></span>
+      <span id="bar-buttons"><button id="ack" type="button" hidden>Sudah diperiksa</button><button id="ack-semua" type="button" hidden>Periksa semua</button><button id="senyap" type="button" hidden>Senyap</button></span>
     </div>
   </div>
 
@@ -74,6 +76,14 @@
       <label class="setuju"><input type="checkbox" id="setuju-rekam-2"> Semua orang yang terekam kamera (dan suaranya, bila Kata kasar dinyalakan) sudah mengetahui dan menyetujuinya.</label>
       <div class="baris"><button id="pakai-webcam" type="button" disabled>Pakai kamera ini</button></div>
       <p class="catatan">Di HP, kamera depan dan belakang muncul sebagai pilihan terpisah.</p>
+
+      <h3>Tampilan dan suara perangkat ini</h3>
+      <label>Mikrofon (untuk Kata kasar) <select id="pilih-mik"></select></label>
+      <label class="setuju"><input type="checkbox" id="opsi-balik"> Balik kiri-kanan gambar kamera (untuk webcam yang tercermin); berlaku saat kamera dimulai ulang</label>
+      <label>Volume alarm: <span id="volume-nilai">100%</span>
+        <input id="opsi-volume" type="range" min="0" max="100" step="5" value="100"></label>
+      <div class="baris"><button id="tes-bunyi" type="button">Coba bunyi</button></div>
+      <p class="catatan">Pilihan ini diingat di perangkat ini.</p>
 
       <h3>CCTV sekolah (lewat penghubung)</h3>
       <div id="daftar-cctv"></div>
@@ -206,6 +216,53 @@
     </div>
   </dialog>
 
+  <!-- Zona pantau dan posisi kamera (admin) -->
+  <dialog id="dlg-zona" aria-labelledby="dlg-zona-judul">
+    <div class="dlg-kepala"><h2 id="dlg-zona-judul">Zona pantau dan posisi kamera</h2><button type="button" class="tutup" data-tutup="dlg-zona">Tutup</button></div>
+    <div class="dlg-isi">
+      <label>Kamera <select id="zona-kamera"></select></label>
+      <label>Posisi kamera <select id="zona-posisi"></select></label>
+      <div class="baris"><button id="zona-simpan-posisi" type="button">Simpan posisi</button></div>
+      <p class="catatan">Klik sudut-sudut area yang dipantau pada gambar di bawah (minimal 3 titik). Orang yang titik tengah badannya di luar zona tidak dinilai.
+        Tandai batasnya di lantai dengan lakban supaya pengunjung tidak masuk tanpa sengaja. Gambar di bawah satu cuplikan terakhir dari kamera, bukan siaran video.</p>
+      <div class="zona-panggung"><img id="zona-gambar" alt="Cuplikan kamera; klik untuk menambah titik zona" hidden><svg id="zona-svg" aria-label="Zona pantau"></svg></div>
+      <p id="zona-hitung" class="catatan">0 titik</p>
+      <div class="baris">
+        <button id="zona-undo" type="button">Hapus titik terakhir</button>
+        <button id="zona-seluruh" type="button">Seluruh gambar</button>
+        <button id="zona-simpan" type="button" disabled>Simpan zona</button>
+      </div>
+      <p id="zona-pesan" role="status"></p>
+    </div>
+  </dialog>
+
+  <!-- Pendapat kedua AI: markup yang sama dengan aplikasi lokal, skrip dan gaya lokal (ai.js); di cloud hanya mode anotasi -->
+  <dialog id="ai-dialog" aria-labelledby="ai-title">
+    <div class="history-head">
+      <h2 id="ai-title">Pendapat kedua AI</h2>
+      <button id="ai-close" type="button">Tutup</button>
+    </div>
+    <div class="ai-body">
+      <p id="ai-status" data-on="0">Memuat…</p>
+      <p id="ai-detail"></p>
+      <div id="ai-help" hidden>
+        <p><b>Cara menyalakan.</b> Admin sekolah: Pengaturan, nyalakan Simpan klip lalu Aktifkan pendapat kedua AI (butuh persetujuan orang tua). Server juga harus punya kunci AI (chip AI di baris atas menunjukkan bila belum).</p>
+        <p>Yang dikirim hanya beberapa gambar dengan kepala dipikselkan dan teks ucapan yang dicurigai kasar.</p>
+      </div>
+      <p>Di versi cloud AI hanya memberi <b>pendapat</b>: alarm selalu berbunyi seketika dan tidak pernah ditahan atau diredam.</p>
+      <div id="ai-mode-box" hidden>
+        <input type="radio" id="ai-mode-anotasi" name="ai-mode" value="anotasi" checked>
+        <input type="radio" id="ai-mode-redam" name="ai-mode" value="redam">
+        <input type="checkbox" id="ai-setuju"><button id="ai-apply" type="button">Terapkan mode</button><span id="ai-msg"></span>
+      </div>
+      <h3>Pemeriksaan keselamatan</h3>
+      <div id="ai-silang"></div>
+      <h3>Pendapat terbaru</h3>
+      <ul id="ai-list"></ul>
+      <p id="ai-empty" hidden>Belum ada pendapat AI.</p>
+    </div>
+  </dialog>
+
   <!-- Pengaturan sekolah (admin) -->
   <dialog id="dlg-atur" aria-labelledby="dlg-atur-judul">
     <div class="dlg-kepala"><h2 id="dlg-atur-judul">Pengaturan sekolah</h2><button type="button" class="tutup" data-tutup="dlg-atur">Tutup</button></div>
@@ -237,7 +294,9 @@
   <script src="/lokal/inspeksi-hitung.js"></script>
   <script src="/lokal/inspeksi.js"></script>
   <script src="/lokal/history.js"></script>
+  <script src="/lokal/ai.js"></script>
   <script src="/static/app.js"></script>
   <script src="/static/kamera-cctv.js"></script>
+  <script src="/static/zona.js"></script>
 </body>
 </html>

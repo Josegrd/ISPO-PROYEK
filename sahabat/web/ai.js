@@ -60,7 +60,8 @@
     $("ai-status").textContent = on ? `AI cloud AKTIF · model ${d.status.model} · mode ${d.status.mode}` : "AI cloud MATI";
     $("ai-status").dataset.on = on ? "1" : "0";
     $("ai-detail").textContent = on
-      ? `Panggilan hari ini: ${d.status.panggilan_hari} · sedang diperiksa: ${d.status.menunggu} · tenggat ${d.batas.tunggu_s} dtk · ambang meredam ${d.batas.ambang}`
+      ? `Panggilan hari ini: ${d.status.panggilan_hari} · sedang diperiksa: ${d.status.menunggu}`
+        + (d.batas.ambang !== null ? ` · tenggat ${d.batas.tunggu_s} dtk · ambang meredam ${d.batas.ambang}` : "")
         + (d.status.mati_s > 0 ? ` · DIMATIKAN SEMENTARA (${d.status.mati_s} dtk) karena gagal beruntun` : "")
       : "";
     $("ai-help").hidden = on;

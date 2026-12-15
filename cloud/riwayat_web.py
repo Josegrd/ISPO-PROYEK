@@ -23,6 +23,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from starlette.concurrency import run_in_threadpool
 
 import sahabat
+from sahabat.ai_ringkasan import ringkas_ai
 
 from .app import COOKIE_SESI
 from .pemroses import RegistriRiwayat
@@ -30,9 +31,10 @@ from .rekam_suara import SUARA_DIR, baca_info
 from .store import Toko
 
 WEB_LOKAL = Path(sahabat.__file__).resolve().parent / "web"
-SKRIP_LOKAL = ("history.js", "inspeksi.js", "inspeksi-hitung.js")
+SKRIP_LOKAL = ("history.js", "inspeksi.js", "inspeksi-hitung.js", "ai.js")
 BLOK_CSS = (("/* ---- Riwayat kejadian dan klip bukti ---- */", "/* ---- Zona pantau ---- */"),
-            ("/* ---- Pemutar inspeksi klip (Riwayat) ---- */", "/* ---- Panel pendapat kedua AI ---- */"))
+            ("/* ---- Pemutar inspeksi klip (Riwayat) ---- */", "/* ---- Panel pendapat kedua AI ---- */"),
+            ("/* ---- Panel pendapat kedua AI ---- */", None))          # None = sampai akhir berkas
 _ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 _MP4 = threading.Lock()
 
@@ -43,7 +45,7 @@ def css_riwayat() -> str:
     bagian = []
     for awal, akhir in BLOK_CSS:
         i = css.find(awal)
-        j = css.find(akhir, i + 1) if i >= 0 else -1
+        j = (len(css) if akhir is None else css.find(akhir, i + 1)) if i >= 0 else -1
         if i < 0 or j < 0:
             raise RuntimeError(f"Penanda gaya '{awal}' tidak ditemukan di sahabat/web/style.css; perbarui BLOK_CSS.")
         bagian.append(css[i:j])
@@ -104,6 +106,19 @@ def pasang_riwayat(app: FastAPI, toko: Toko, registri: RegistriRiwayat) -> None:
             return {"ok": True, "kejadian": _list_riwayat(r, kamera), "ringkasan": r.ringkasan(kamera),
                     "simpan_klip": bool(r.keep_clips), "hari": r.keep_days, "sebelum": r.before_s, "sesudah": r.after_s}
         return JSONResponse(await pakai(p["sekolah_id"], baca), headers=NO_CACHE)
+
+    @app.get("/api/ai")
+    async def panel_ai(request: Request):
+        """Bentuk yang sama dengan /api/ai lokal (supaya ai.js lokal dipakai apa adanya), untuk sekolah pengguna. Di cloud AI hanya mode anotasi."""
+        p = pengguna(request)
+        if p is None:
+            return _err("Belum masuk.", 401)
+        ai, s = getattr(app.state, "ai_cloud", None), toko.sekolah(p["sekolah_id"])
+        aktif = ai is not None and bool(s["unggah_klip"]) and bool(s["ai_aktif"])
+        items = await pakai(p["sekolah_id"], lambda r: [] if r.disabled else _list_riwayat(r, None))
+        return JSONResponse({"ok": True, "aktif": aktif, "ringkas": ringkas_ai(items), "batas": {"ambang": None, "tunggu_s": None},
+                             "status": {"model": ai.model, "mode": "anotasi", "panggilan_hari": ai.batas.terpakai(p["sekolah_id"]),
+                                        "menunggu": 0, "mati_s": 0} if aktif else None}, headers=NO_CACHE)
 
     @app.get("/api/riwayat/pola")
     async def pola(request: Request, kamera: str | None = None):

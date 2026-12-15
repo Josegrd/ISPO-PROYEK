@@ -25,10 +25,12 @@ from typing import Callable
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
+from sahabat import zone as zona_pantau
+from sahabat.profil_kamera import LABEL as LABEL_POSISI, POSISI
 from sahabat.types import SKELETON_EDGES
 
 from .hub import Hub
@@ -212,6 +214,7 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
     penghubung_kirim: dict[int, Callable] = {}               # dev_id -> fungsi kirim (berkunci) milik sambungan penghubung itu
     perintah_menunggu: dict[int, tuple[int, asyncio.Future]] = {}    # dev_id -> (nomor perintah, jawaban); satu perintah sekaligus per penghubung
     nomor_perintah = [0]
+    sesi_hub: dict[tuple[int, str], tuple[str, SesiKamera]] = {}     # (sekolah, kunci di Hub) -> (kunci pengaturan tetap, sesi berjalan)
     sesi_aktif: dict[tuple[int, str], SesiKamera] = {}        # (sekolah, kunci kamera di Riwayat) -> sesi yang sedang berjalan
     kata_terakhir: dict[tuple[int, str], float] = {}
     cincin = CincinSuara(toko)                                # suara beberapa detik terakhir di memori, hanya untuk sekolah yang menyalakan
@@ -240,6 +243,26 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
             return None
         return awal if isinstance(awal, dict) else None
 
+    def terapkan_atur(engine, atur: dict) -> None:
+        """Zona dan posisi kamera yang tersimpan (diatur admin). Mesin tiruan di tes yang tidak punya metodenya dilewati."""
+        if atur.get("zona") and hasattr(engine, "set_zone"):
+            try:
+                engine.set_zone(atur["zona"])
+            except ValueError:
+                pass
+        if atur.get("posisi", "dada") != "dada":
+            pasang_posisi(engine, atur["posisi"])
+
+    def pasang_posisi(engine, posisi: str) -> None:
+        """Model untuk posisi kamera (sama dengan pilihan Posisi kamera di aplikasi lokal)."""
+        if not hasattr(engine, "ganti_model"):
+            return
+        from sahabat.profil_kamera import model_untuk
+        models = model_untuk(posisi)
+        engine.ganti_model(models.violence, models.fall)
+        if hasattr(engine, "atur_profil"):
+            engine.atur_profil(models.confirm_window_s, posisi == "dekat")
+
     async def buka_sesi(sekolah_id: int, perangkat: dict, kamera: tuple[str, str]) -> SesiKamera:
         """Riwayat bersama sekolah + mesin baru untuk kamera ini. Bila gagal, semuanya dikembalikan."""
         riwayat = registri.ambil(sekolah_id)
@@ -252,6 +275,7 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
         if ai is not None:
             engine.ai = ai.untuk(sekolah_id, riwayat)          # anotasi saja; aktif hanya bila admin sekolah menyalakannya
         sesi = SesiKamera(engine, riwayat, toko, perangkat, kamera=kamera)
+        await run_in_threadpool(terapkan_atur, engine, toko.atur_kamera(sekolah_id, kamera[0] or "browser"))
         sesi_aktif[(sekolah_id, kamera[0])] = sesi
         return sesi
 
@@ -317,6 +341,7 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
             pengaturan = toko.sekolah(sekolah_id)
             sesi = await buka_sesi(sekolah_id, toko.perangkat_browser(sekolah_id), ("", "Kamera browser"))
             hub.kamera_muncul(sekolah_id, kunci, "Kamera browser", "browser")
+            sesi_hub[(sekolah_id, kunci)] = ("browser", sesi)
             hub.daftar_ack(sekolah_id, kunci, lambda sesi=sesi: run_in_threadpool(sesi.ack))
             hub.daftar_terlewat(sekolah_id, kunci, lambda sesi=sesi: run_in_threadpool(sesi.simpan_terlewat))
             await ws.send_json({"ok": True, "sekolah": pengaturan["nama"], "klip": pengaturan["unggah_klip"],
@@ -352,6 +377,7 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
                 pass                                      # sambungan sudah putus
         finally:
             hub.kamera_hilang(sekolah_id, kunci)
+            sesi_hub.pop((sekolah_id, kunci), None)
             if sesi is not None:
                 selesai_sesi(sekolah_id, sesi)
                 print(f"[kamera] sesi browser selesai: sekolah {sekolah_id}", flush=True)
@@ -441,6 +467,7 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
                 kunci_per[cid] = f"cctv:{dev_id}:{cid}"
                 antre[cid] = asyncio.Queue(maxsize=1)
                 hub.kamera_muncul(sekolah_id, kunci_per[cid], nama, "cctv")
+                sesi_hub[(sekolah_id, kunci_per[cid])] = (f"cctv{dev_id}-{cid}", sesi_per[cid])
                 hub.daftar_ack(sekolah_id, kunci_per[cid], lambda sesi=sesi_per[cid]: run_in_threadpool(sesi.ack))
                 hub.daftar_terlewat(sekolah_id, kunci_per[cid], lambda sesi=sesi_per[cid]: run_in_threadpool(sesi.simpan_terlewat))
                 diterima.append(cid)
@@ -511,6 +538,7 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
                 h.tutup()
             for cid, sesi in sesi_per.items():
                 hub.kamera_hilang(sekolah_id, kunci_per[cid])
+                sesi_hub.pop((sekolah_id, kunci_per[cid]), None)
                 selesai_sesi(sekolah_id, sesi)
             if penghubung_aktif.get(dev_id) is ws:
                 del penghubung_aktif[dev_id]
@@ -579,6 +607,77 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
             if perintah_menunggu.get(dev_id, (0,))[0] == rid:
                 del perintah_menunggu[dev_id]
         return hasil
+
+    # ---------------------------------------------------------------- pengaturan per kamera: zona pantau dan posisi kamera
+    def kamera_dari(request: Request, kunci, perlu_admin: bool):
+        """(pengguna, kunci pengaturan tetap, sesi) untuk kamera yang sedang berjalan di sekolah pengguna, atau JSONResponse galat."""
+        p = admin_dari(request)
+        if p is None:
+            return JSONResponse({"ok": False, "error": "Belum masuk."}, status_code=401)
+        if perlu_admin and p["peran"] != "admin":
+            return JSONResponse({"ok": False, "error": "Hanya admin sekolah yang boleh mengubah pengaturan kamera."}, status_code=403)
+        ada = sesi_hub.get((p["sekolah_id"], kunci)) if isinstance(kunci, str) else None
+        if ada is None:
+            return JSONResponse({"ok": False, "error": "Kamera itu sedang tidak menyala."}, status_code=404)
+        return p, ada[0], ada[1]
+
+    def bentuk_atur(atur: dict) -> dict:
+        return {"ok": True, "zona": atur["zona"], "posisi": atur["posisi"],
+                "pilihan_posisi": [{"id": k, "label": LABEL_POSISI[k]} for k in POSISI]}
+
+    @app.get("/api/kamera/pengaturan")
+    async def kamera_atur_baca(request: Request, kunci: str = ""):
+        h = kamera_dari(request, kunci, False)
+        if isinstance(h, JSONResponse):
+            return h
+        p, atur_kunci, _ = h
+        return bentuk_atur(toko.atur_kamera(p["sekolah_id"], atur_kunci))
+
+    @app.post("/api/kamera/pengaturan")
+    async def kamera_atur_simpan(request: Request):
+        """Hanya admin. {kunci, titik?: [[x,y],...] | null, posisi?: dada|tinggi|dekat}. Berlaku seketika pada kamera yang menyala dan
+        diingat untuk sesi berikutnya kamera yang sama."""
+        try:
+            isi = await request.json()
+        except ValueError:
+            isi = None
+        if not isinstance(isi, dict):
+            return JSONResponse({"ok": False, "error": "Isian tidak valid."}, status_code=400)
+        h = kamera_dari(request, isi.get("kunci"), True)
+        if isinstance(h, JSONResponse):
+            return h
+        p, atur_kunci, sesi = h
+        zona, posisi = ..., ...
+        if "titik" in isi:
+            try:
+                z = zona_pantau.normalize(isi["titik"])
+            except ValueError as exc:
+                return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
+            zona = [list(t) for t in z] if z else None
+        if "posisi" in isi:
+            if isi["posisi"] not in POSISI:
+                return JSONResponse({"ok": False, "error": "Pilih posisi kamera dari daftar."}, status_code=400)
+            posisi = isi["posisi"]
+        if zona is ... and posisi is ...:
+            return JSONResponse({"ok": False, "error": "Tidak ada yang diubah."}, status_code=400)
+        atur = toko.simpan_atur_kamera(p["sekolah_id"], atur_kunci, zona=zona, posisi=posisi)
+        # berlaku seketika; di thread karena mengganti model bisa memuat berkas
+        if zona is not ... and hasattr(sesi.engine, "set_zone"):
+            await run_in_threadpool(sesi.engine.set_zone, atur["zona"])
+        if posisi is not ...:
+            await run_in_threadpool(pasang_posisi, sesi.engine, atur["posisi"])
+        return bentuk_atur(atur)
+
+    @app.get("/api/kamera/gambar")
+    async def kamera_gambar(request: Request, kunci: str = ""):
+        """Satu gambar terakhir dari kamera yang menyala, sebagai acuan menggambar zona (bukan siaran video)."""
+        h = kamera_dari(request, kunci, False)
+        if isinstance(h, JSONResponse):
+            return h
+        jpeg = h[2].jpeg_terakhir
+        if not jpeg:
+            return JSONResponse({"ok": False, "error": "Belum ada gambar dari kamera ini."}, status_code=404)
+        return Response(jpeg, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
 
     # ---------------------------------------------------------------- halaman guru (pantau)
     @app.websocket("/ws/pantau")
