@@ -191,7 +191,8 @@ Gambar `penuh` membawa model Whisper base (±150 MB, **diunduh saat `make up` me
 putus) dan `kata-kasar.txt`. Tombol **Kata kasar** di halaman membuka mikrofon perangkat dan mengirim suara ke `/ws/suara`.
 - Suara dikenali di memori lalu **dibuang**: tidak direkam, teks ucapan tidak disimpan, dan yang kembali ke halaman hanya kata
   tersensor (`a***u`). Tidak ada berkas atau log suara di server (dibuktikan tes).
-- Model dimuat sekali dan dipakai bersama semua sesi. Batas bawaan 2 pendengar total, 1 per sekolah (`SAHABAT_CLOUD_MAKS_SUARA`).
+- Model dimuat sekali dan dipakai bersama semua sesi. Batas bawaan 4 pendengar total dan 2 per sekolah (`SAHABAT_CLOUD_MAKS_SUARA`, `SAHABAT_CLOUD_MAKS_SUARA_SEKOLAH`).
+  Satu pendengar = satu perangkat atau tab yang menyalakan kamera. Pesan 'Pendengar kata kasar sedang penuh' berarti batas itu tercapai (mis. laptop dan HP sekaligus).
   Matikan fiturnya dengan menghapus `SAHABAT_CLOUD_SUARA=1`.
 - Beberapa detik pertama setelah tombol dinyalakan (status "memuat") suara belum dikenali; tunggu tulisan **HIDUP**.
 - Akurasi Whisper base terbatas untuk logat daerah dan ucapan pendek; terbaik dengan pembicara dekat mikrofon.
@@ -219,10 +220,12 @@ Mati sampai dua hal terpenuhi: kunci API ada di server, dan admin sekolah menyal
   di Riwayat ("AI: bukan kekerasan (0.9)"), untuk ditimbang guru.
 - Yang dikirim ke penyedia AI: sampai 6 gambar per kejadian, **kepala dipikselkan** dulu; gambar yang kepalanya tak bisa dipastikan atau tanpa
   orang terdeteksi tidak dikirim. Tubuh dan pakaian tetap terlihat, jadi persetujuan orang tua tetap wajib.
-- **Kata kasar:** dua lapis pemeriksaan sebelum guru diperingatkan. (1) Ucapan dikenali ulang TANPA petunjuk daftar kata kasar, dan kata
-  yang hanya muncul karena petunjuk dibuang (penyebab utama salah-alarm). (2) Bila AI menyala, TEKS hasil pengenalan (bukan suara, bukan
-  gambar) ditanyakan ke AI; peringatan dibuang hanya bila AI yakin ≥0,7 itu bukan kata kasar (mis. "kontrol", "asus"). Ragu atau AI gagal =
-  tetap diumumkan. Teks tidak disimpan; yang tercatat hanya catatan "AI: kasar (0,9)" di Riwayat. Kuota terpisah: `SAHABAT_AI_BATAS_KATA_SEKOLAH` (60/hari).
+- **Kata kasar:** dua lapis pemeriksaan sebelum guru diperingatkan. (1) Penjaga *salinan petunjuk*: pengenal ucapan diberi daftar kata kasar sebagai
+  petunjuk dan kadang menyalinnya dari derau; ucapan dengan ≥4 kata terdaftar berbeda atau frasa "kata kasar" dibuang. Diukur pada suara sintetis
+  (96 kata kasar, 36 bersih): 73 dari 96 tetap terdeteksi dan salah-alarm turun dari 6 ke 3. (2) Bila AI menyala, TEKS hasil pengenalan (bukan suara,
+  bukan gambar) ditanyakan ke AI; peringatan dibuang hanya bila AI yakin ≥0,7 itu bukan kata kasar (mis. "kontrol", "asus"). Ragu atau AI gagal = tetap
+  diumumkan. Teks tidak disimpan; yang tercatat hanya catatan "AI: kasar (0,9)" di Riwayat. Kuota terpisah: `SAHABAT_AI_BATAS_KATA_SEKOLAH` (60/hari).
+  Catatan: pemeriksaan ulang tanpa petunjuk pernah dicoba dan DIBUANG karena menurunkan kata kasar yang terdeteksi dari 75 ke 29.
 - Mematikan Simpan klip otomatis mematikan AI. Kuota habis = tidak ada gambar yang keluar.
 - Kegagalan AI (galat, lambat, kuota) tidak mengubah alarm sama sekali; tiga galat beruntun menghentikan AI sementara 5 menit.
 

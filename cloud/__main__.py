@@ -18,6 +18,19 @@ from .store import Toko
 UNDANGAN_MIN = 16
 
 
+def kapasitas_suara_dari_env(env):
+    """Pendengar kata kasar dari mikrofon browser: total dan per sekolah (satu per perangkat/tab yang menyalakan kamera).
+    Bawaan 4 total dan 2 per sekolah; angka tidak sah kembali ke bawaan, dan paling sedikit 1."""
+    from .pemroses import Kapasitas
+
+    def angka(nama, bawaan):
+        try:
+            return max(1, int(env.get(nama, bawaan)))
+        except (TypeError, ValueError):
+            return bawaan
+    return Kapasitas(angka("SAHABAT_CLOUD_MAKS_SUARA", 4), angka("SAHABAT_CLOUD_MAKS_SUARA_SEKOLAH", 2))
+
+
 def bangun(env=None):
     """FastAPI app dari variabel lingkungan; SystemExit dengan pesan jelas bila pengaturannya salah."""
     env = os.environ if env is None else env
@@ -51,7 +64,7 @@ def bangun(env=None):
         pasang_riwayat(app, toko, app.state.registri)
         if env.get("SAHABAT_CLOUD_SUARA") == "1":               # peringatan kata kasar dari mikrofon browser (Whisper di server)
             from .suara import pasang_suara
-            pasang_suara(app, toko, kapasitas=Kapasitas(int(env.get("SAHABAT_CLOUD_MAKS_SUARA", "2")), 1),
+            pasang_suara(app, toko, kapasitas=kapasitas_suara_dari_env(env),
                          kapasitas_cctv=Kapasitas(int(env.get("SAHABAT_CLOUD_MAKS_AUDIO_CCTV", "4")), 2))       # audio kamera CCTV
     return app
 

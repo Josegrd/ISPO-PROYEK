@@ -22,6 +22,8 @@ services:
       SAHABAT_AI_BATAS_SEKOLAH: ${SAHABAT_AI_BATAS_SEKOLAH:-30}  # panggilan AI per sekolah per hari
       SAHABAT_AI_BATAS_KATA_SEKOLAH: ${SAHABAT_AI_BATAS_KATA_SEKOLAH:-60}  # penilaian teks kata kasar per sekolah per hari
       SAHABAT_AI_BATAS_TOTAL: ${SAHABAT_AI_BATAS_TOTAL:-100}     # panggilan AI seluruh server per hari
+      SAHABAT_CLOUD_MAKS_SUARA: ${SAHABAT_CLOUD_MAKS_SUARA:-4}              # pendengar kata kasar dari mikrofon browser, seluruh server
+      SAHABAT_CLOUD_MAKS_SUARA_SEKOLAH: ${SAHABAT_CLOUD_MAKS_SUARA_SEKOLAH:-2}  # per sekolah (satu per perangkat atau tab yang menyalakan kamera)
       SAHABAT_CLOUD_URL_PUBLIK: ${SAHABAT_CLOUD_URL_PUBLIK:-}  # mis. https://ispo.osaosi.id: tautan di pesan WhatsApp
     secrets: [undangan]
     networks: [sahabat-network]            # jaringan sendiri: tidak berbagi jaringan dengan proyek lain di VPS

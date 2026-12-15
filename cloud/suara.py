@@ -32,7 +32,7 @@ from .store import Toko
 
 BLOK = 1600                          # 0,1 detik pada 16 kHz
 MAKS_PESAN_BYTE = 64 * 1024
-IDLE_SUARA_S = 30.0
+IDLE_SUARA_S = 15.0                  # browser mengirim suara 10x per detik; sesi yang senyap selama ini dianggap putus dan tempatnya dibebaskan
 TOKEN_TUNGGU_S = 10.0
 PERIKSA_S = 0.2
 
@@ -201,7 +201,7 @@ class AudioKamera:
 def pasang_suara(app: FastAPI, toko: Toko, buat_pengenal: Callable[[], object] = whisper_nyata,
                  kapasitas: Kapasitas | None = None, words_path: Path = WORDS_PATH,
                  kapasitas_cctv: Kapasitas | None = None) -> Kapasitas:
-    kapasitas = kapasitas or Kapasitas(maks_total=2, maks_sekolah=1)
+    kapasitas = kapasitas or Kapasitas(maks_total=4, maks_sekolah=2)
     kapasitas_cctv = kapasitas_cctv or Kapasitas(maks_total=4, maks_sekolah=2)
     pengenal = PengenalBersama(buat_pengenal)
     app.state.pengenal_suara = pengenal
@@ -210,7 +210,7 @@ def pasang_suara(app: FastAPI, toko: Toko, buat_pengenal: Callable[[], object] =
 
     def buat_listener(sumber: SumberSuara, sekolah_id: int = 0) -> Listener:
         cfg = Config()
-        konfirmasi = KonfirmasiKata(pengenal, daftar_kata, getattr(app.state, "ai_cloud", None), sekolah_id)
+        konfirmasi = KonfirmasiKata(getattr(app.state, "ai_cloud", None), sekolah_id)
         return Listener(cfg, words_path, pengenal.pastikan, sumber.buka, konfirmasi=konfirmasi)   # tanpa log dan clip_dir: tidak ada yang disimpan
 
     def hentikan(listener: Listener | None, sumber: SumberSuara) -> None:

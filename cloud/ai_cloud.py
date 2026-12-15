@@ -68,7 +68,7 @@ class AiCloud:
         self.batas_kata = batas_kata or BatasHarian(BATAS_KATA_SEKOLAH_BAWAAN, BATAS_KATA_TOTAL_BAWAAN)
         self._panggil = panggil
 
-    def nilai_kata(self, sekolah_id: int, netral: str, petunjuk: str, kata: list[str]):
+    def nilai_kata(self, sekolah_id: int, teks: str, kata: list[str]):
         """Pendapat AI atas TEKS ucapan yang dicurigai kasar (tanpa suara, tanpa gambar, tidak disimpan). None = tidak ditanyakan atau
         gagal; pemanggil lalu memakai keputusan lokal. Hanya untuk sekolah yang menyalakan AI, dan terbatas kuota harian."""
         from .kata_cloud import tanya_kata
@@ -77,7 +77,7 @@ class AiCloud:
                 return None
         except Exception:
             return None
-        return tanya_kata(self._panggil, self.model, self._kunci, self.url, netral, petunjuk, kata)
+        return tanya_kata(self._panggil, self.model, self._kunci, self.url, teks, kata)
 
     @classmethod
     def dari_env(cls, toko: Toko, env, **kw) -> "AiCloud | None":
