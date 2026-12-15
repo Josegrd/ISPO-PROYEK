@@ -10,7 +10,7 @@ Keamanan:
 - token penghubung didapat lewat pairing (kode dari layar, dimasukkan guru di web); tidak ada sandi akun guru di sini.
 
 Penghubung tidak menjalankan deteksi apa pun: hanya mengecilkan gambar (lebar 640), mengubahnya jadi JPEG, dan mengirimnya satu per
-satu, paling banyak dua frame sekaligus yang belum dijawab server (jadi tidak membanjiri server atau jaringan sekolah).
+satu, paling banyak tiga frame sekaligus yang belum dikonfirmasi server (jadi tidak membanjiri server atau jaringan sekolah).
 """
 from __future__ import annotations
 
@@ -43,7 +43,7 @@ def _fps_dari_env(env=None) -> float:
 
 JEDA_FRAME_S = 1 / _fps_dari_env()  # bawaan 15 (sebanyak yang dihasilkan kamera); turunkan bila unggahan sekolah tidak cukup
 LAPOR_S = 30.0                      # selang baris statistik kirim per kamera
-MAKS_TERTUNDA = 2                   # frame yang boleh terkirim tanpa jawaban: jarak jauh ke server tidak lagi membatasi laju
+MAKS_TERTUNDA = 3                   # frame yang boleh terkirim tanpa jawaban: jarak jauh ke server tidak lagi membatasi laju
 LEBAR_KIRIM = 640
 def _mutu_dari_env(env=None) -> int:
     """Mutu JPEG 40-90 (SAHABAT_PENGHUBUNG_MUTU). 60 bawaan: ±20% lebih ringan dari 70 dengan selisih yang nyaris tak terlihat di 640 px."""
@@ -334,6 +334,7 @@ async def _sesi(konfig: dict, sumber: dict, henti: asyncio.Event, log, buka_audi
             {"id": k["id"], "nama": k["nama"], **({"audio": True} if k.get("audio") else {})} for k in konfig["kamera"]]}
         if sensors:
             hello["sensor"] = [{"id": i, "nama": sn.nama} for i, sn in sensors.items()]
+        hello["terima"] = True                                  # minta konfirmasi penerimaan seketika per frame (server lama mengabaikannya)
         await ws.send(json.dumps(hello))
         jawab = json.loads(await asyncio.wait_for(ws.recv(), 30))
         if not jawab.get("ok") and not jawab.get("ditolak"):
@@ -345,6 +346,7 @@ async def _sesi(konfig: dict, sumber: dict, henti: asyncio.Event, log, buka_audi
             raise ConnectionError("Server belum bisa menerima kamera (penuh?). Mencoba lagi nanti.")
         log(f"Tersambung. Kamera yang berjalan: {', '.join(str(c) for c in diterima) or '(tidak ada)'}"
             + (f". Sensor WiFi: {', '.join(sn.nama for sn in sensors.values())}" if sensors else ""))
+        terima_didukung = bool(jawab.get("terima"))              # False = server lama: jawaban penilaian dipakai sebagai konfirmasi
         balasan = {c: asyncio.Event() for c in diterima}
         tertunda = {c: 0 for c in diterima}
         waktu_kirim = {c: collections.deque(maxlen=8) for c in diterima}     # saat tiap frame dikirim, untuk mengukur waktu jawab
@@ -373,7 +375,7 @@ async def _sesi(konfig: dict, sumber: dict, henti: asyncio.Event, log, buka_audi
                 if d.get("bar") in ("jatuh", "kekerasan") and d.get("alarm_seq", 0) > alarm.get(cid, 0):
                     log(f"ALARM di {nama.get(cid, cid)}: {d.get('text', d['bar'])}")
                 alarm[cid] = d.get("alarm_seq", alarm.get(cid, 0))
-                if "ack" not in d:
+                if d.get("terima") or ("ack" not in d and not terima_didukung):
                     tertunda[cid] = max(0, tertunda[cid] - 1)
                     if waktu_kirim[cid]:
                         statistik[cid]["rtt"] += time.monotonic() - waktu_kirim[cid].popleft()

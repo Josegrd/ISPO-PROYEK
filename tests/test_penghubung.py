@@ -323,3 +323,24 @@ def test_viewer_can_acknowledge_any_cameras_alarm_but_only_within_its_own_school
             asing.send_json({"aksi": "ack", "kunci": 5})
             asing.send_json({"aksi": "ack", "kunci": kunci})
             assert asing.receive_json()["ok"] is False
+
+
+def test_penghubung_baru_mendapat_konfirmasi_seketika_dan_server_tetap_membalas_hasil_penilaian(lingkungan):
+    c, _, dev, _, _ = lingkungan
+    with c.websocket_connect("/ws/penghubung") as ws:
+        ws.send_json({**hello(dev, (0, "K")), "terima": True})
+        assert ws.receive_json() == {"ok": True, "diterima": [0], "ditolak": [], "audio": [], "terima": True}
+        ws.send_bytes(frame(0))
+        pesan = [ws.receive_json(), ws.receive_json()]
+        assert {"kamera": 0, "terima": True} in pesan                       # konfirmasi penerimaan, tanpa menunggu YOLO
+        assert any(m.get("bar") for m in pesan)                             # hasil penilaian tetap datang
+
+
+def test_penghubung_lama_tanpa_terima_tidak_menerima_pesan_tambahan(lingkungan):
+    c, _, dev, _, _ = lingkungan
+    with c.websocket_connect("/ws/penghubung") as ws:
+        ws.send_json(hello(dev, (0, "K")))
+        assert "terima" not in ws.receive_json()
+        ws.send_bytes(frame(0))
+        pesan = ws.receive_json()
+        assert pesan.get("bar") and "terima" not in pesan

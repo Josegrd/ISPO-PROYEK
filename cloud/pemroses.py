@@ -425,6 +425,7 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
         sensor_tampak: set[int] = set()                    # sensor yang sudah melapor: dibersihkan dari Hub saat sambungan berakhir
         audio_per: dict[int, object] = {}                 # kamera -> AudioKamera (hanya yang diminta penghubung dan diterima server)
         minta_audio = {k["id"] for k in awal["kamera"] if isinstance(k, dict) and k.get("audio") is True}
+        minta_terima = awal.get("terima") is True          # penghubung baru: tiap frame dikonfirmasi SEKETIKA, terpisah dari hasil penilaian
         mulai_audio = getattr(app.state, "audio_cctv", None)
         antre: dict[int, asyncio.Queue] = {}
         tugas: list[asyncio.Task] = []
@@ -484,7 +485,8 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
                     h = mulai_audio(sekolah_id, nama, pada_kata)
                     if h is not None:
                         audio_per[cid] = h
-            await kirim({"ok": bool(diterima) or not daftar, "diterima": diterima, "ditolak": ditolak, "audio": sorted(audio_per)})
+            await kirim({"ok": bool(diterima) or not daftar, "diterima": diterima, "ditolak": ditolak, "audio": sorted(audio_per),
+                         **({"terima": True} if minta_terima else {})})
             if not diterima and daftar:
                 await ws.close(code=KODE_PENUH)
                 return
@@ -507,6 +509,8 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
                         if q.full():
                             q.get_nowait()                # hanya frame terbaru yang berguna
                         q.put_nowait(bytes(data[1:]))
+                        if minta_terima:                          # laju kirim penghubung tidak lagi terikat pada kecepatan YOLO di server
+                            await kirim({"kamera": data[0], "terima": True})
                 elif pesan.get("text"):
                     try:
                         isi = json.loads(pesan["text"])
