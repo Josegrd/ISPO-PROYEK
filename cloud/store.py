@@ -1,0 +1,275 @@
+"""Lapisan data layanan cloud SAHABAT: sekolah, pengguna, pairing perangkat, dan kejadian (SQLite, tanpa HTTP).
+
+Prinsip:
+- Token (sesi pengguna dan perangkat) acak 256 bit; yang tersimpan hanya hash SHA-256-nya. Kata sandi memakai scrypt.
+- Pairing seperti TV: PERANGKAT yang membuat kode (jadi tidak ada rahasia yang diketik di perangkat), guru yang sudah masuk
+  memasukkan kode itu, lalu perangkat menukar kode + rahasia pribadinya dengan token sekali saja. Kode berlaku singkat.
+- Tiap sekolah hanya melihat datanya sendiri: semua kueri memakai sekolah_id dari token, bukan dari isi permintaan.
+- Kejadian bersifat idempoten per (perangkat, id_lokal), jadi pengirim ulang setelah koneksi putus tidak menggandakan.
+"""
+from __future__ import annotations
+
+import hashlib
+import hmac
+import json
+import re
+import secrets
+import sqlite3
+import threading
+import time
+from pathlib import Path
+from typing import Callable
+
+SANDI_MIN = 10
+SESI_S = 12 * 3600
+PAIRING_S = 600
+KODE_HURUF = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"      # tanpa 0/O/1/I supaya mudah dibaca dari layar
+KODE_PANJANG = 8
+JENIS = ("jatuh", "kekerasan")
+TANDA = ("", "benar", "keliru", "tindak")
+PERAN = ("admin", "guru")
+_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+_EMAIL = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,190}\.[^@\s]{2,}$")
+
+SKEMA = """
+CREATE TABLE IF NOT EXISTS sekolah (id INTEGER PRIMARY KEY, nama TEXT NOT NULL, dibuat REAL NOT NULL,
+  unggah_klip INTEGER NOT NULL DEFAULT 0, samarkan_klip INTEGER NOT NULL DEFAULT 1, retensi_hari INTEGER NOT NULL DEFAULT 30);
+CREATE TABLE IF NOT EXISTS pengguna (id INTEGER PRIMARY KEY, sekolah_id INTEGER NOT NULL REFERENCES sekolah(id),
+  email TEXT NOT NULL UNIQUE, sandi TEXT NOT NULL, peran TEXT NOT NULL, dibuat REAL NOT NULL);
+CREATE TABLE IF NOT EXISTS sesi (token_hash TEXT PRIMARY KEY, pengguna_id INTEGER NOT NULL REFERENCES pengguna(id),
+  kedaluwarsa REAL NOT NULL);
+CREATE TABLE IF NOT EXISTS pairing (kode_hash TEXT PRIMARY KEY, rahasia_hash TEXT NOT NULL, kedaluwarsa REAL NOT NULL,
+  sekolah_id INTEGER, nama_perangkat TEXT NOT NULL DEFAULT '', selesai INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS perangkat (id INTEGER PRIMARY KEY, sekolah_id INTEGER NOT NULL REFERENCES sekolah(id),
+  nama TEXT NOT NULL, token_hash TEXT NOT NULL UNIQUE, dibuat REAL NOT NULL, terakhir REAL, dicabut INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS kejadian (id INTEGER PRIMARY KEY, sekolah_id INTEGER NOT NULL REFERENCES sekolah(id),
+  perangkat_id INTEGER NOT NULL REFERENCES perangkat(id), id_lokal TEXT NOT NULL, waktu REAL NOT NULL, jenis TEXT NOT NULL,
+  kamera_nama TEXT NOT NULL DEFAULT '', sumber TEXT NOT NULL DEFAULT '', skor REAL, tanda TEXT NOT NULL DEFAULT '',
+  catatan TEXT NOT NULL DEFAULT '', ai TEXT, klip TEXT, klip_byte INTEGER, diterima REAL NOT NULL,
+  UNIQUE (perangkat_id, id_lokal));
+CREATE INDEX IF NOT EXISTS kejadian_sekolah_waktu ON kejadian (sekolah_id, waktu DESC);
+"""
+
+
+class CloudError(ValueError):
+    """Alasan yang boleh ditampilkan ke pemanggil (tanpa rahasia)."""
+
+
+def _sha(teks: str) -> str:
+    return hashlib.sha256(teks.encode("utf-8")).hexdigest()
+
+
+def hash_sandi(sandi: str) -> str:
+    salt = secrets.token_bytes(16)
+    digest = hashlib.scrypt(sandi.encode("utf-8"), salt=salt, n=2 ** 14, r=8, p=1, dklen=32)
+    return f"scrypt${salt.hex()}${digest.hex()}"
+
+
+def cek_sandi(sandi: str, tersimpan: str) -> bool:
+    try:
+        _, salt, digest = tersimpan.split("$")
+        got = hashlib.scrypt(sandi.encode("utf-8"), salt=bytes.fromhex(salt), n=2 ** 14, r=8, p=1, dklen=32)
+        return hmac.compare_digest(got.hex(), digest)
+    except (ValueError, TypeError):
+        return False
+
+
+def _bersih_teks(nilai, nama: str, batas: int, wajib: bool = False) -> str:
+    if nilai is None:
+        nilai = ""
+    if not isinstance(nilai, str) or len(nilai) > batas or any(ord(c) < 32 for c in nilai):
+        raise CloudError(f"{nama} tidak valid.")
+    nilai = nilai.strip()
+    if wajib and not nilai:
+        raise CloudError(f"{nama} wajib diisi.")
+    return nilai
+
+
+class Toko:
+    def __init__(self, path: Path | str, clock: Callable[[], float] = time.time) -> None:
+        self._db = sqlite3.connect(str(path), check_same_thread=False, isolation_level=None)
+        self._db.row_factory = sqlite3.Row
+        self._db.execute("PRAGMA foreign_keys = ON")
+        self._lock = threading.RLock()
+        self._now = clock
+        with self._lock:
+            self._db.executescript(SKEMA)
+
+    def tutup(self) -> None:
+        self._db.close()
+
+    # ---- akun ----
+    def daftar_sekolah(self, nama_sekolah, email, sandi) -> dict:
+        """Sekolah baru beserta admin pertamanya."""
+        nama = _bersih_teks(nama_sekolah, "Nama sekolah", 80, wajib=True)
+        email = _bersih_teks(email, "Email", 254, wajib=True).lower()
+        if not _EMAIL.match(email):
+            raise CloudError("Email tidak valid.")
+        if not isinstance(sandi, str) or len(sandi) < SANDI_MIN or len(sandi) > 200:
+            raise CloudError(f"Kata sandi minimal {SANDI_MIN} karakter.")
+        with self._lock:
+            if self._db.execute("SELECT 1 FROM pengguna WHERE email = ?", (email,)).fetchone():
+                raise CloudError("Email sudah terdaftar.")
+            self._db.execute("BEGIN")
+            try:
+                sid = self._db.execute("INSERT INTO sekolah (nama, dibuat) VALUES (?, ?)", (nama, self._now())).lastrowid
+                uid = self._db.execute("INSERT INTO pengguna (sekolah_id, email, sandi, peran, dibuat) VALUES (?,?,?,?,?)",
+                                       (sid, email, hash_sandi(sandi), "admin", self._now())).lastrowid
+                self._db.execute("COMMIT")
+            except BaseException:
+                self._db.execute("ROLLBACK")
+                raise
+        return {"sekolah_id": sid, "pengguna_id": uid}
+
+    def masuk(self, email, sandi) -> str | None:
+        """Token sesi, atau None. Pemeriksaan sandi tetap dijalankan untuk email yang tidak ada (tidak membocorkan akun)."""
+        email = email.strip().lower() if isinstance(email, str) else ""
+        with self._lock:
+            row = self._db.execute("SELECT id, sandi FROM pengguna WHERE email = ?", (email,)).fetchone()
+        tersimpan = row["sandi"] if row else hash_sandi("tidak-ada")
+        benar = cek_sandi(sandi if isinstance(sandi, str) else "", tersimpan)
+        if not row or not benar:
+            return None
+        token = secrets.token_urlsafe(32)
+        with self._lock:
+            self._db.execute("INSERT INTO sesi VALUES (?,?,?)", (_sha(token), row["id"], self._now() + SESI_S))
+        return token
+
+    def pengguna_dari_token(self, token) -> dict | None:
+        if not isinstance(token, str) or not token:
+            return None
+        with self._lock:
+            row = self._db.execute(
+                "SELECT p.id, p.sekolah_id, p.email, p.peran, s.nama AS sekolah FROM sesi x JOIN pengguna p ON p.id = x.pengguna_id "
+                "JOIN sekolah s ON s.id = p.sekolah_id WHERE x.token_hash = ? AND x.kedaluwarsa > ?",
+                (_sha(token), self._now())).fetchone()
+        return dict(row) if row else None
+
+    def keluar(self, token) -> None:
+        with self._lock:
+            self._db.execute("DELETE FROM sesi WHERE token_hash = ?", (_sha(str(token)),))
+
+    # ---- pairing ----
+    def pairing_mulai(self, nama_perangkat="") -> tuple[str, str]:
+        """Dipanggil PERANGKAT: (kode untuk ditampilkan di layar, rahasia yang hanya diketahui perangkat)."""
+        nama = _bersih_teks(nama_perangkat, "Nama perangkat", 60)
+        kode = "".join(secrets.choice(KODE_HURUF) for _ in range(KODE_PANJANG))
+        rahasia = secrets.token_urlsafe(24)
+        with self._lock:
+            self._db.execute("DELETE FROM pairing WHERE kedaluwarsa < ?", (self._now(),))
+            self._db.execute("INSERT INTO pairing (kode_hash, rahasia_hash, kedaluwarsa, nama_perangkat) VALUES (?,?,?,?)",
+                             (_sha(kode), _sha(rahasia), self._now() + PAIRING_S, nama))
+        return kode, rahasia
+
+    @staticmethod
+    def _kode_bersih(kode) -> str:
+        return re.sub(r"[\s-]", "", kode).upper() if isinstance(kode, str) else ""
+
+    def pairing_klaim(self, pengguna: dict, kode) -> str:
+        """Guru yang sudah masuk memasangkan kode ke sekolahnya. Mengembalikan nama perangkat."""
+        kode = self._kode_bersih(kode)
+        with self._lock:
+            row = self._db.execute("SELECT * FROM pairing WHERE kode_hash = ? AND kedaluwarsa > ? AND selesai = 0 AND sekolah_id IS NULL",
+                                   (_sha(kode), self._now())).fetchone()
+            if not row:
+                raise CloudError("Kode tidak ditemukan atau sudah kedaluwarsa.")
+            self._db.execute("UPDATE pairing SET sekolah_id = ? WHERE kode_hash = ?", (pengguna["sekolah_id"], _sha(kode)))
+        return row["nama_perangkat"]
+
+    def pairing_cek(self, kode, rahasia) -> dict:
+        """Dipanggil PERANGKAT berulang. {"status": "menunggu"|"kedaluwarsa"|"siap", "token", "sekolah"}; token hanya sekali."""
+        kode = self._kode_bersih(kode)
+        with self._lock:
+            row = self._db.execute("SELECT * FROM pairing WHERE kode_hash = ?", (_sha(kode),)).fetchone()
+            if (not row or not isinstance(rahasia, str)
+                    or not hmac.compare_digest(row["rahasia_hash"], _sha(rahasia)) or row["selesai"]):
+                raise CloudError("Kode atau rahasia tidak cocok.")
+            if row["kedaluwarsa"] <= self._now():
+                return {"status": "kedaluwarsa"}
+            if row["sekolah_id"] is None:
+                return {"status": "menunggu"}
+            token = secrets.token_urlsafe(32)
+            self._db.execute("BEGIN")
+            try:
+                self._db.execute("UPDATE pairing SET selesai = 1 WHERE kode_hash = ?", (row["kode_hash"],))
+                self._db.execute("INSERT INTO perangkat (sekolah_id, nama, token_hash, dibuat) VALUES (?,?,?,?)",
+                                 (row["sekolah_id"], row["nama_perangkat"] or "Perangkat SAHABAT", _sha(token), self._now()))
+                self._db.execute("COMMIT")
+            except BaseException:
+                self._db.execute("ROLLBACK")
+                raise
+            nama = self._db.execute("SELECT nama FROM sekolah WHERE id = ?", (row["sekolah_id"],)).fetchone()["nama"]
+        return {"status": "siap", "token": token, "sekolah": nama}
+
+    def perangkat_dari_token(self, token) -> dict | None:
+        if not isinstance(token, str) or not token:
+            return None
+        with self._lock:
+            row = self._db.execute("SELECT id, sekolah_id, nama FROM perangkat WHERE token_hash = ? AND dicabut = 0",
+                                   (_sha(token),)).fetchone()
+            if row:
+                self._db.execute("UPDATE perangkat SET terakhir = ? WHERE id = ?", (self._now(), row["id"]))
+        return dict(row) if row else None
+
+    def daftar_perangkat(self, sekolah_id: int) -> list[dict]:
+        with self._lock:
+            rows = self._db.execute("SELECT id, nama, dibuat, terakhir, dicabut FROM perangkat WHERE sekolah_id = ? ORDER BY id",
+                                    (sekolah_id,)).fetchall()
+        return [dict(r) for r in rows]
+
+    def cabut_perangkat(self, sekolah_id: int, perangkat_id: int) -> bool:
+        with self._lock:
+            cur = self._db.execute("UPDATE perangkat SET dicabut = 1 WHERE id = ? AND sekolah_id = ?", (perangkat_id, sekolah_id))
+        return cur.rowcount > 0
+
+    # ---- kejadian ----
+    def simpan_kejadian(self, perangkat: dict, data) -> bool:
+        """True bila baru, False bila id_lokal yang sama sudah pernah diterima dari perangkat ini."""
+        if not isinstance(data, dict):
+            raise CloudError("Isi kejadian tidak valid.")
+        id_lokal = data.get("id")
+        if not isinstance(id_lokal, str) or not _ID.match(id_lokal):
+            raise CloudError("ID kejadian tidak valid.")
+        waktu = data.get("waktu")
+        if isinstance(waktu, bool) or not isinstance(waktu, (int, float)) or not 0 < waktu < 4_102_444_800:
+            raise CloudError("Waktu kejadian tidak valid.")
+        if data.get("jenis") not in JENIS:
+            raise CloudError("Jenis kejadian tidak valid.")
+        tanda = data.get("tanda") or ""
+        if tanda not in TANDA:
+            raise CloudError("Tanda tidak valid.")
+        skor = data.get("skor")
+        if skor is not None and (isinstance(skor, bool) or not isinstance(skor, (int, float)) or not 0 <= skor <= 1):
+            raise CloudError("Skor tidak valid.")
+        ai = data.get("ai")
+        ai_json = None
+        if ai is not None:
+            if not isinstance(ai, dict):
+                raise CloudError("Pendapat AI tidak valid.")
+            ai_json = json.dumps(ai, ensure_ascii=False, separators=(",", ":"))
+            if len(ai_json) > 2000:
+                raise CloudError("Pendapat AI tidak valid.")
+        kolom = (perangkat["sekolah_id"], perangkat["id"], id_lokal, float(waktu), data["jenis"],
+                 _bersih_teks(data.get("kamera_nama"), "Nama kamera", 80), _bersih_teks(data.get("sumber"), "Sumber", 80),
+                 None if skor is None else float(skor), tanda, _bersih_teks(data.get("catatan"), "Catatan", 300), ai_json,
+                 self._now())
+        with self._lock:
+            cur = self._db.execute(
+                "INSERT OR IGNORE INTO kejadian (sekolah_id, perangkat_id, id_lokal, waktu, jenis, kamera_nama, sumber, skor, "
+                "tanda, catatan, ai, diterima) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)", kolom)
+        return cur.rowcount > 0
+
+    def daftar_kejadian(self, sekolah_id: int, limit: int = 100) -> list[dict]:
+        limit = max(1, min(int(limit), 500))
+        with self._lock:
+            rows = self._db.execute(
+                "SELECT k.id_lokal AS id, k.waktu, k.jenis, k.kamera_nama, k.sumber, k.skor, k.tanda, k.catatan, k.ai, "
+                "k.klip IS NOT NULL AS ada_klip, p.nama AS perangkat FROM kejadian k JOIN perangkat p ON p.id = k.perangkat_id "
+                "WHERE k.sekolah_id = ? ORDER BY k.waktu DESC LIMIT ?", (sekolah_id, limit)).fetchall()
+        out = []
+        for r in rows:
+            d = dict(r)
+            d["ai"] = json.loads(d["ai"]) if d["ai"] else None
+            d["ada_klip"] = bool(d["ada_klip"])
+            out.append(d)
+        return out
