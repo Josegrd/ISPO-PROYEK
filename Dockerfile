@@ -34,10 +34,19 @@ RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 libgli
 RUN --mount=type=cache,target=/root/.cache/pip \
     pip install --index-url https://download.pytorch.org/whl/cpu torch==2.15.0 torchvision==0.29.2
 COPY requirements.lock .
-# sisanya dari PyPI; OpenCV versi headless (tanpa libGL)
+# sisanya dari PyPI. ultralytics MENUNTUT opencv-python (versi penuh, butuh libxcb/libGL) dan pip menariknya kembali walau sudah
+# disaring dari lock. Dua distribusi OpenCV berbagi folder cv2/, jadi keduanya dibuang lalu hanya versi headless yang dipasang
+# ulang (tanpa dependensi). Ditemukan 15 Desember 2026: tanpa langkah ini kontainer mati dengan "libxcb.so.1 not found".
 RUN --mount=type=cache,target=/root/.cache/pip \
     grep -v -E '^(torch|torchvision|opencv-python)==' requirements.lock > /tmp/sisa.txt \
-    && pip install -r /tmp/sisa.txt opencv-python-headless==5.0.0.93 && rm /tmp/sisa.txt
+    && pip install -r /tmp/sisa.txt \
+    && pip uninstall -y opencv-python opencv-python-headless \
+    && pip install --no-deps opencv-python-headless==5.0.0.93 \
+    && rm /tmp/sisa.txt
+# Pemeriksaan saat membangun: gagal di sini, bukan saat kontainer sudah berjalan. HOME dan YOLO_CONFIG_DIR sementara supaya berkas
+# pengaturan Ultralytics tidak dibuat oleh root di /data.
+RUN HOME=/tmp YOLO_CONFIG_DIR=/tmp/yolo python -c "import cv2, numpy, torch, openvino, sklearn, ultralytics; print('cv2', cv2.__version__)" \
+    && pip list 2>/dev/null | grep -i opencv
 COPY sahabat ./sahabat
 COPY cloud ./cloud
 COPY models/fall_model.joblib models/violence_model.joblib ./models/
