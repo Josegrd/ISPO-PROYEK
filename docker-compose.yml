@@ -1,0 +1,53 @@
+# Layanan cloud SAHABAT.   make undangan && make up          (tanpa proxy: dengar di 127.0.0.1:8800)
+#                          make undangan && make up-proxy    (dengan Caddy: HTTPS otomatis untuk ispo.osaosi.id)
+# SAHABAT_TARGET=ringan hanya akun/pairing/kejadian; penuh (bawaan) menambah kamera lewat browser.
+# Jangan buka port 8800 ke internet. Kalau VPS sudah punya proxy di port 80/443, pakai `make up` dan arahkan proxy itu ke 127.0.0.1:8800.
+name: sahabat
+
+services:
+  cloud:
+    build:
+      context: .
+      target: ${SAHABAT_TARGET:-penuh}
+    image: sahabat-cloud:${SAHABAT_TARGET:-penuh}
+    restart: unless-stopped
+    environment:
+      SAHABAT_CLOUD_UNDANGAN_FILE: /run/secrets/undangan
+    secrets: [undangan]
+    volumes:
+      - data:/data
+    ports:
+      - "127.0.0.1:8800:8800"          # hanya dari VPS itu sendiri
+    # Pengerasan: bukan root, sistem berkas baca-saja, tanpa hak istimewa. Batas supaya layanan lain di VPS tidak terganggu.
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 256
+    mem_limit: ${SAHABAT_MEM:-6g}
+    cpus: ${SAHABAT_CPUS:-3.0}
+
+  caddy:
+    profiles: [proxy]
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [cloud]
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+
+secrets:
+  undangan:
+    file: ./secrets/undangan
+
+volumes:
+  data:
+  caddy_data:
+  caddy_config:

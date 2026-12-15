@@ -5,6 +5,10 @@ models/violence_model_dekat.joblib
 models/versi/
 models/aktif.json
 
+# Rahasia dan cadangan layanan cloud (kode undangan, basis data anak sekolah): tidak pernah ikut repositori
+secrets/
+cadangan/
+
 # Data lokal: pengaturan, log, dan rekaman uji tidak pernah ikut repositori
 data/
 video/

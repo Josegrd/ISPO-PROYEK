@@ -4,6 +4,26 @@ Yang dipasang di sini baru **akun sekolah, pairing perangkat, dan penerimaan kej
 dan unggah klip belum ada. Jangan membuka layanan ini ke siswa atau orang tua sebelum bagian itu selesai dan ada
 persetujuan orang tua.
 
+## Jalur cepat dengan Docker (disarankan)
+Menghindari urusan `apt`, `venv`, dan paket sistem di VPS. Prasyarat: Docker Engine dengan plugin Compose di VPS
+(`curl -fsSL https://get.docker.com | sh`; skrip itu menjalankan perintah sebagai root, jadi baca dulu bila ragu).
+```
+cd /root/projects/ispo-project && git pull
+make undangan          # membuat secrets/undangan dan menampilkan kodenya (catat)
+make up-proxy          # layanan + Caddy: HTTPS otomatis untuk ispo.osaosi.id (DNS A harus sudah mengarah ke VPS)
+make log               # ikuti log
+make uji-beban         # ukur kapasitas dengan batas CPU yang sama dengan layanan
+make cadang            # cadangan basis data ke cadangan/
+```
+- Bila VPS **sudah punya proxy** di port 80/443 (mis. nginx), pakai `make up` (hanya `127.0.0.1:8800`) dan arahkan proxy itu ke sana.
+- `SAHABAT_TARGET=ringan make up` hanya menjalankan akun/pairing/kejadian (gambar kecil); bawaannya `penuh` (dengan kamera).
+- Kontainer berjalan sebagai pengguna biasa, sistem berkas baca-saja, dan dibatasi 3 CPU dan 6 GB RAM (ubah lewat
+  `SAHABAT_CPUS` dan `SAHABAT_MEM`) supaya layanan lain di VPS tidak terganggu.
+- **Belum diuji:** gambar Docker belum pernah saya bangun (mesin Docker tidak berjalan saat ini); hanya sintaks compose yang
+  sudah divalidasi. Bila `make up` gagal di tengah pembangunan, kirim pesan galatnya.
+
+Bagian di bawah adalah jalur manual tanpa Docker.
+
 Prasyarat: Ubuntu 24.04, akses `root` atau `sudo`, dan **nama domain** yang diarahkan ke IP VPS (untuk HTTPS).
 Tanpa domain, pakai Cloudflare Tunnel (lihat bagian bawah), jangan membuka port 8800 langsung ke internet.
 

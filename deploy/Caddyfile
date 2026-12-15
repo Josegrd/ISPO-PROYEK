@@ -1,0 +1,10 @@
+# HTTPS otomatis (Let's Encrypt) untuk ispo.osaosi.id. Record DNS A domain ini HARUS sudah mengarah ke IP VPS.
+# Caddy meneruskan WebSocket (/ws/kamera) tanpa setelan tambahan.
+ispo.osaosi.id {
+	encode zstd gzip
+	reverse_proxy cloud:8800
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+}
