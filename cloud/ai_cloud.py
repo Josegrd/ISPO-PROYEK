@@ -24,6 +24,8 @@ from .store import Toko
 ZONA = ZoneInfo("Asia/Jakarta")
 BATAS_SEKOLAH_BAWAAN = 30
 BATAS_TOTAL_BAWAAN = 100
+BATAS_KATA_SEKOLAH_BAWAAN = 60          # penilaian teks kata kasar: murah (teks saja), kuota terpisah dari gambar
+BATAS_KATA_TOTAL_BAWAAN = 200
 
 
 def hari_ini() -> date:
@@ -60,8 +62,22 @@ class BatasHarian:
 
 class AiCloud:
     def __init__(self, toko: Toko, kunci: str, model: str = MODEL_BAWAAN, url: str = ai_penilai.URL_BAWAAN,
-                 batas: BatasHarian | None = None, tanya: Callable = ai_penilai.tanya) -> None:
+                 batas: BatasHarian | None = None, tanya: Callable = ai_penilai.tanya,
+                 batas_kata: BatasHarian | None = None, panggil: Callable = ai_penilai.panggil) -> None:
         self.toko, self.model, self.url, self.batas, self._kunci, self._tanya = toko, model, url, batas or BatasHarian(), kunci, tanya
+        self.batas_kata = batas_kata or BatasHarian(BATAS_KATA_SEKOLAH_BAWAAN, BATAS_KATA_TOTAL_BAWAAN)
+        self._panggil = panggil
+
+    def nilai_kata(self, sekolah_id: int, netral: str, petunjuk: str, kata: list[str]):
+        """Pendapat AI atas TEKS ucapan yang dicurigai kasar (tanpa suara, tanpa gambar, tidak disimpan). None = tidak ditanyakan atau
+        gagal; pemanggil lalu memakai keputusan lokal. Hanya untuk sekolah yang menyalakan AI, dan terbatas kuota harian."""
+        from .kata_cloud import tanya_kata
+        try:
+            if not self.toko.sekolah(sekolah_id)["ai_aktif"] or not self.batas_kata.ambil(sekolah_id):
+                return None
+        except Exception:
+            return None
+        return tanya_kata(self._panggil, self.model, self._kunci, self.url, netral, petunjuk, kata)
 
     @classmethod
     def dari_env(cls, toko: Toko, env, **kw) -> "AiCloud | None":
@@ -78,7 +94,9 @@ class AiCloud:
             except (TypeError, ValueError):
                 return bawaan
         batas = BatasHarian(angka("SAHABAT_AI_BATAS_SEKOLAH", BATAS_SEKOLAH_BAWAAN), angka("SAHABAT_AI_BATAS_TOTAL", BATAS_TOTAL_BAWAAN))
-        return cls(toko, kunci, env.get("SAHABAT_AI_MODEL") or MODEL_BAWAAN, env.get("SAHABAT_AI_URL") or ai_penilai.URL_BAWAAN, batas, **kw)
+        batas_kata = BatasHarian(angka("SAHABAT_AI_BATAS_KATA_SEKOLAH", BATAS_KATA_SEKOLAH_BAWAAN), angka("SAHABAT_AI_BATAS_KATA_TOTAL", BATAS_KATA_TOTAL_BAWAAN))
+        return cls(toko, kunci, env.get("SAHABAT_AI_MODEL") or MODEL_BAWAAN, env.get("SAHABAT_AI_URL") or ai_penilai.URL_BAWAAN, batas,
+                   batas_kata=batas_kata, **kw)
 
     def untuk(self, sekolah_id: int, riwayat) -> Verifikator:
         """Pemeriksa untuk satu sesi kamera sekolah ini (satu per kamera: hasilnya dibaca mesin kamera itu saja)."""

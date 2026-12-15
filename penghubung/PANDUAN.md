@@ -155,3 +155,6 @@ Kamera yang sudah ada diubah dengan `hapus NOMOR` lalu `tambah ... --audio`.
 | Kamera ini tidak punya jalur audio | Stream Type belum "Video & Audio", mikrofon kamera mati, atau kamera memang tanpa mikrofon |
 | Audio ... HENING | Volume audio-in kamera 0, atau tidak ada yang berbicara saat uji |
 | Paket 'av' belum terpasang | `pip install av` |
+
+## Bullying yang tidak terdeteksi
+Bila guru melihat kejadian yang tidak membunyikan alarm, tekan **Simpan kejadian terlewat** di halaman SAHABAT. Cara merekam adegan peraga untuk melatih ulang model: `docs/ADEGAN-PERAGA.md`.

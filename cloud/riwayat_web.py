@@ -26,6 +26,7 @@ import sahabat
 
 from .app import COOKIE_SESI
 from .pemroses import RegistriRiwayat
+from .rekam_suara import SUARA_DIR, baca_info
 from .store import Toko
 
 WEB_LOKAL = Path(sahabat.__file__).resolve().parent / "web"
@@ -141,7 +142,7 @@ def pasang_riwayat(app: FastAPI, toko: Toko, registri: RegistriRiwayat) -> None:
                 return _err(CLIP_MISSING, 404)
             return JSONResponse({"ok": True, **klip, "jumlah": len(klip["waktu"]), "tulang": [list(e) for e in SKELETON_EDGES],
                                  "kejadian": item, "ambang_kekerasan": Config().violence_threshold,
-                                 "lain": _other_cameras(r, item)}, headers=NO_CACHE)
+                                 "lain": _other_cameras(r, item), "suara": baca_info(Path(r.folder), rid)}, headers=NO_CACHE)
         return await pakai(p["sekolah_id"], baca)
 
     @app.get("/api/riwayat/{rid}/frame/{n}")
@@ -153,6 +154,25 @@ def pasang_riwayat(app: FastAPI, toko: Toko, registri: RegistriRiwayat) -> None:
         if not jpeg:
             return _err(CLIP_MISSING, 404)
         return Response(jpeg, media_type="image/jpeg", headers=NO_CACHE)
+
+    @app.get("/api/riwayat/{rid}/suara")
+    async def suara(rid: str, request: Request):
+        """Suara di sekitar kata kasar untuk klip ini (WAV), bila sekolah menyalakan perekaman suara. Hanya untuk sekolah pemilik."""
+        p = pengguna(request)
+        if p is None:
+            return _err("Belum masuk.", 401)
+
+        def baca(r):
+            item, galat = tujuan(r, rid)
+            if galat is not None:
+                return galat
+            berkas = Path(r.folder) / SUARA_DIR / f"{rid}.wav"
+            try:
+                data = berkas.read_bytes()
+            except OSError:
+                return _err("Klip ini tidak punya suara.", 404)
+            return Response(data, media_type="audio/wav", headers=NO_CACHE)
+        return await pakai(p["sekolah_id"], baca)
 
     @app.get("/api/riwayat/{rid}/unduh")
     async def unduh(rid: str, request: Request):

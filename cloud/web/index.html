@@ -37,7 +37,7 @@
         <button id="pilih-sumber" type="button">Pilih kamera atau CCTV…</button>
       </div>
       <p class="catatan">Gambar dikirim ke server untuk dinilai. Suara (hanya bila Kata kasar dinyalakan) dikenali di server lalu dibuang: tidak direkam dan teksnya tidak disimpan. Klip kejadian hanya disimpan bila sekolah menyalakannya
-        (kepala dipikselkan). Hentikan kamera bila tidak dipakai.</p>
+        (wajah dan video tidak disamarkan: dipakai sebagai barang bukti). Hentikan kamera bila tidak dipakai.</p>
     </div>
 
     <div id="atas">
@@ -53,6 +53,7 @@
       <button id="btn-keluar" type="button">Keluar</button>
     </div>
       <div id="strip" hidden></div>
+      <div id="terlewat" hidden></div>
       <div id="info" role="status"></div>
     </div>
     <div id="words-notice" role="status" aria-live="polite" hidden></div>
@@ -161,16 +162,17 @@
   <dialog id="dlg-atur" aria-labelledby="dlg-atur-judul">
     <div class="dlg-kepala"><h2 id="dlg-atur-judul">Pengaturan sekolah</h2><button type="button" class="tutup" data-tutup="dlg-atur">Tutup</button></div>
     <div class="dlg-isi">
-      <label><input type="checkbox" id="atur-klip"> Simpan klip kejadian di server (pendapat kedua AI ikut menyala)</label>
-      <label><input type="checkbox" id="atur-samar" checked> Pikselkan kepala di klip (disarankan)</label>
+      <label><input type="checkbox" id="atur-klip"> Simpan klip kejadian di server sebagai barang bukti (wajah dan video tidak disamarkan; suara kata kasar dan pendapat AI ikut menyala)</label>
+      <label><input type="checkbox" id="atur-alarm"> Alarm kembali normal otomatis setelah 5 detik <span class="catatan">(bila tidak dicentang, alarm ditahan sampai guru klik "Sudah diperiksa" atau menekan Spasi)</span></label>
+      <label><input type="checkbox" id="atur-suara"> Rekam suara beberapa detik di sekitar kata kasar (terdengar saat klip diputar ulang)</label>
       <label>Hapus klip setelah <input id="atur-hari" type="number" min="1" max="365" value="30"> hari</label>
-      <label class="setuju"><input type="checkbox" id="atur-ortu"> Orang tua siswa sudah menyetujui (wajib untuk menyimpan klip, menampilkan wajah, dan mengirim gambar berkepala terpikselkan ke penyedia AI).</label>
+      <label class="setuju"><input type="checkbox" id="atur-ortu"> Orang tua siswa sudah menyetujui (wajib untuk menyimpan klip dengan wajah terlihat, merekam suara di sekitar kata kasar, dan mengirim gambar berkepala terpikselkan serta teks ucapan yang dicurigai kasar ke penyedia AI).</label>
       <div class="baris"><button id="atur-simpan" type="button">Simpan pengaturan</button></div>
       <p id="atur-pesan" role="status"></p>
       <h3>Pendapat kedua AI (opsional)</h3>
-      <p class="catatan">Saat indikasi kekerasan terdeteksi, beberapa gambar kejadian dikirim ke penyedia AI pihak ketiga untuk dimintai pendapat. Kepala semua orang di gambar dipikselkan lebih dulu, dan gambar yang kepalanya tidak bisa dipastikan tidak dikirim. AI <strong>tidak pernah meredam alarm</strong>: alarm tetap berbunyi seketika, pendapat AI hanya dicatat di Riwayat. Butuh Simpan klip aktif.</p>
+      <p class="catatan">Saat indikasi kekerasan terdeteksi, beberapa gambar kejadian dikirim ke penyedia AI pihak ketiga untuk dimintai pendapat. Kepala semua orang di gambar dipikselkan lebih dulu, dan gambar yang kepalanya tidak bisa dipastikan tidak dikirim. AI <strong>tidak pernah meredam alarm</strong>: alarm tetap berbunyi seketika, pendapat AI hanya dicatat di Riwayat. AI juga menilai <em>teks</em> ucapan (bukan suaranya) yang dicurigai kasar, dan hanya membuang peringatan bila yakin itu bukan kata kasar. Butuh Simpan klip aktif.</p>
       <label><input type="checkbox" id="ai-aktif"> Aktifkan pendapat kedua AI</label>
-      <label class="setuju"><input type="checkbox" id="ai-ortu"> Orang tua siswa sudah menyetujui gambar (kepala terpikselkan) dikirim ke penyedia AI.</label>
+      <label class="setuju"><input type="checkbox" id="ai-ortu"> Orang tua siswa sudah menyetujui gambar (kepala terpikselkan) dan teks ucapan yang dicurigai kasar dikirim ke penyedia AI.</label>
       <div class="baris"><button id="ai-simpan" type="button">Simpan pengaturan AI</button></div>
       <p id="ai-pesan" role="status"></p>
       <h3>Notifikasi WhatsApp</h3>

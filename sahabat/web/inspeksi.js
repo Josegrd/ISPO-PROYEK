@@ -27,6 +27,28 @@
 
   const say = (text) => { $("insp-msg").textContent = text || ""; };
 
+  // Suara di sekitar kata kasar (hanya versi web, bila sekolah menyalakannya): diputar serempak dengan gambar.
+  let audio = null;
+  function audioPos(t) {      // detik di dalam berkas suara untuk detik klip t; null bila belum/sudah lewat
+    const e = info && info.meta && typeof info.meta.kejadian_t === "number" ? info.meta.kejadian_t : null;
+    if (!audio || !info.suara || e === null) return null;
+    const p = t - e + info.suara.kejadian_s;
+    return p >= 0 && (!isFinite(audio.duration) || p <= audio.duration) ? p : null;
+  }
+  function syncAudio() {
+    if (!audio) return;
+    const p = playing ? audioPos(clock) : null;
+    if (p === null) { if (!audio.paused) audio.pause(); return; }
+    if (Math.abs(audio.currentTime - p) > 0.3) audio.currentTime = p;
+    audio.playbackRate = speed;
+    if (audio.paused) audio.play().catch(() => {});
+  }
+  function bukaAudio(it) {
+    tutupAudio();
+    if (info && info.suara) { audio = new Audio(`/api/riwayat/${encodeURIComponent(it.id)}/suara`); audio.preload = "auto"; }
+  }
+  function tutupAudio() { if (audio) { audio.pause(); audio.removeAttribute("src"); audio.load(); audio = null; } }
+
   function involved() {
     if (!info) return [];
     return (info.meta && info.meta.orang) || (item && item.orang) || [];
@@ -122,10 +144,12 @@
     index = Math.max(0, Math.min(images.length - 1, i));
     clock = info.waktu[index] || 0;
     draw();
+    syncAudio();
   }
 
   function setPlaying(on) {
     playing = on && images.length > 0;
+    syncAudio();
     $("insp-play").textContent = playing ? "❚❚ Jeda" : "▶ Putar";
     lastTs = null;
     clearTimeout(playTimer);            // satu putaran saja, walau Putar ditekan berkali-kali
@@ -143,6 +167,7 @@
     let i = index;
     while (i + 1 < info.waktu.length && info.waktu[i + 1] <= clock) i++;
     if (i !== index) { index = i; draw(); }
+    syncAudio();
     playTimer = setTimeout(tick, 20);
   }
 
@@ -205,6 +230,7 @@
     if (mine !== token) return;
     if (!response.ok || !result.ok) { say(result.error || "Klip belum bisa dimuat."); return; }
     info = result;
+    bukaAudio(it);
     item = result.kejadian || it;
     // Daftar Riwayat dan judulnya mengikuti klip yang sedang dibuka (termasuk lewat "Kamera lain").
     document.dispatchEvent(new CustomEvent("sahabat-insp-item", { detail: item }));
@@ -458,6 +484,7 @@
     close() {
       token++;
       setPlaying(false);
+      tutupAudio();
       clearTimeout(playTimer);
       info = null;
       images = [];

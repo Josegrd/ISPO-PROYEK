@@ -182,7 +182,7 @@ Buka `https://ispo.osaosi.id`, masuk, centang persetujuan, lalu **Mulai kamera**
 tanpa setelan tambahan.
 
 Privasi bawaan: klip **tidak disimpan** sampai admin sekolah menyalakannya dan menyatakan persetujuan orang tua; bila disimpan,
-kepala dipikselkan. Layanan mematikan telemetri OpenVINO dan Ultralytics saat menyala (`sahabat/privasi.py`).
+wajah dan video TIDAK disamarkan (barang bukti; syaratnya persetujuan orang tua). Layanan mematikan telemetri OpenVINO dan Ultralytics saat menyala (`sahabat/privasi.py`).
 Batas kapasitas (3 kamera total, 2 per sekolah) sengaja konservatif: uji beban VPS ini menunjukkan ±4–5 kamera pada 10
 penilaian per detik, tetapi itu perkiraan dari gambar tanpa orang.
 
@@ -219,8 +219,20 @@ Mati sampai dua hal terpenuhi: kunci API ada di server, dan admin sekolah menyal
   di Riwayat ("AI: bukan kekerasan (0.9)"), untuk ditimbang guru.
 - Yang dikirim ke penyedia AI: sampai 6 gambar per kejadian, **kepala dipikselkan** dulu; gambar yang kepalanya tak bisa dipastikan atau tanpa
   orang terdeteksi tidak dikirim. Tubuh dan pakaian tetap terlihat, jadi persetujuan orang tua tetap wajib.
+- **Kata kasar:** dua lapis pemeriksaan sebelum guru diperingatkan. (1) Ucapan dikenali ulang TANPA petunjuk daftar kata kasar, dan kata
+  yang hanya muncul karena petunjuk dibuang (penyebab utama salah-alarm). (2) Bila AI menyala, TEKS hasil pengenalan (bukan suara, bukan
+  gambar) ditanyakan ke AI; peringatan dibuang hanya bila AI yakin ≥0,7 itu bukan kata kasar (mis. "kontrol", "asus"). Ragu atau AI gagal =
+  tetap diumumkan. Teks tidak disimpan; yang tercatat hanya catatan "AI: kasar (0,9)" di Riwayat. Kuota terpisah: `SAHABAT_AI_BATAS_KATA_SEKOLAH` (60/hari).
 - Mematikan Simpan klip otomatis mematikan AI. Kuota habis = tidak ada gambar yang keluar.
 - Kegagalan AI (galat, lambat, kuota) tidak mengubah alarm sama sekali; tiga galat beruntun menghentikan AI sementara 5 menit.
+
+## Mengumpulkan data latih (pose bullying yang terlewat)
+- **Tombol "Simpan kejadian terlewat"** (baris atas halaman guru): bila guru melihat bullying yang tidak membunyikan alarm, ±30 detik terakhir
+  kamera itu disimpan sebagai klip berlabel *terlewat* dan ditandai kejadian benar. Butuh Simpan klip aktif (persetujuan orang tua). Satu kali
+  tiap 10 detik per kamera. Penyangga 30 detik hanya di memori; tidak ada rekaman terus-menerus.
+- **Adegan peraga:** daftar adegan, aturan keselamatan, dan alur pelatihan ada di `docs/ADEGAN-PERAGA.md`; lembar persetujuan di
+  `docs/PERSETUJUAN-PERAGA.md` (semua pemeran wajib; orang tua/wali untuk anak di bawah 18 tahun).
+- Klip itu masuk jalur latih lewat `python -m latih.dari_riwayat data/klip/<sekolah> keluar/` (titik tubuh saja, tanpa gambar).
 
 ## Yang belum ada (jangan dijanjikan)
 Menonton klip lewat dasbor (klip tersimpan di `/var/lib/sahabat-cloud/klip/<id sekolah>/` tetapi belum ada halaman untuk

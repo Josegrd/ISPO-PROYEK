@@ -3,9 +3,10 @@
 Browser mengirim frame JPEG; `proses` memutar mesin yang sama dengan aplikasi lokal (Engine.step) dan mengembalikan status
 untuk layar. Kejadian baru (jatuh/kekerasan) dicatat Riwayat sekolah itu dan ditulis juga ke tabel kejadian cloud.
 
-Privasi (bawaan): klip yang disimpan disamarkan dulu. Kepala tiap orang dipikselkan memakai titik YOLO; bila ada orang yang
-kepalanya tidak bisa dipastikan, SELURUH frame dipikselkan. Yang tidak terdeteksi YOLO sama sekali tidak tersamarkan: ini
-mengurangi risiko, bukan menghapusnya. Sekolah hanya bisa mematikan penyamaran dengan menyatakan persetujuan orang tua.
+Klip yang disimpan TIDAK pernah disamarkan: wajah dan video asli dipakai sebagai barang bukti (kebijakan pemilik proyek). Pintunya
+adalah persetujuan orang tua: Simpan klip mati sampai admin sekolah menyalakannya dengan pernyataan itu. Hanya gambar yang dikirim ke
+penyedia AI pihak ketiga yang tetap dipikselkan (sahabat/ai_verifikasi.py), karena itu bukan barang bukti.
+RiwayatSamar tetap ada untuk dipakai bila kebijakan berubah, tetapi tidak dipakai oleh buat_riwayat.
 """
 from __future__ import annotations
 
@@ -25,6 +26,9 @@ MAKS_SISI_MASUK = 1920          # gambar lebih besar ditolak
 LEBAR_KERJA = 960               # gambar lebih lebar diperkecil sebelum dinilai
 MIN_ANTAR_S = 0.08              # frame yang datang lebih rapat dari ini dilewati (klien tidak boleh membanjiri server)
 TINGKAT = "kepala"
+SEBELUM_TERLEWAT_S, SESUDAH_TERLEWAT_S, JEDA_TERLEWAT_S = 30.0, 3.0, 10.0
+ALARM_OTOMATIS_S = 5.0          # bila sekolah memilih: alarm kembali normal sendiri sesudah sekian detik
+CEK_PILIHAN_S = 3.0
 
 
 class RiwayatSamar(Riwayat):
@@ -53,18 +57,19 @@ class RiwayatSamar(Riwayat):
 
 
 def buat_riwayat(folder: Path, pengaturan: dict) -> Riwayat:
-    """Riwayat sekolah: klip hanya disimpan bila sekolah menyalakannya; disamarkan kecuali sekolah mematikannya."""
-    kelas = RiwayatSamar if pengaturan["samarkan_klip"] else Riwayat
-    return kelas(folder, keep_clips=bool(pengaturan["unggah_klip"]), before_s=5.0, after_s=3.0,
-                 keep_days=float(pengaturan["retensi_hari"]))
+    """Riwayat sekolah: klip hanya disimpan bila sekolah menyalakannya, dan selalu apa adanya (barang bukti)."""
+    r = Riwayat(folder, keep_clips=bool(pengaturan["unggah_klip"]), before_s=5.0, after_s=3.0,
+                keep_days=float(pengaturan["retensi_hari"]))
+    r.ring_s = SEBELUM_TERLEWAT_S                                  # penyangga memori 30 dtk untuk tombol "kejadian terlewat"
+    return r
 
 
-def catat_kata_kasar(riwayat: Riwayat, t: float, kamera: str, nama: str, teks: str):
+def catat_kata_kasar(riwayat: Riwayat, t: float, kamera: str, nama: str, teks: str, note: str = ""):
     """Kata kasar sebagai kejadian Riwayat: hanya waktu, kamera, dan kata yang SUDAH tersensor (mis. 'a*u'). Suara tidak direkam.
     Klip videonya (detik sebelum dan sesudah) ada bila sekolah menyalakan Simpan klip, jadi guru bisa memutar ulang momennya."""
     rec = riwayat.event(t, "kata_kasar", "none", [], "suara", kamera=kamera, kamera_nama=nama)
     if rec is not None and teks:
-        riwayat.set_tindak(rec.id, None, ("Terdengar: " + teks)[:200])
+        riwayat.set_tindak(rec.id, None, ("Terdengar: " + teks + (" · " + note if note else ""))[:200])
     return rec
 
 
@@ -81,6 +86,9 @@ class SesiKamera:
                               "slow": False, "alarm_seq": 0, "slow_text": ""}
         self._seq = 0
         self._diindeks: set[str] = set()
+        self._alarm_sejak: float | None = None
+        self._terlewat_t = -1e9
+        self._otomatis_cache: tuple[float, bool] = (-1e9, False)
 
     def proses(self, jpeg: bytes, kerangka: bool = False) -> dict:
         """kerangka=True menyertakan titik tubuh tiap orang (untuk digambar di layar browser); penghubung CCTV tidak memerlukannya."""
@@ -106,7 +114,34 @@ class SesiKamera:
                                       "conf": np.round(np.asarray(ov.conf, dtype=float), 2).tolist()}
                                      for ov in snap.overlays]
         self._indeks_kejadian()
+        self._alarm_otomatis(t)
         return dict(self._status)
+
+    def _otomatis(self, t: float) -> bool:
+        """Pilihan sekolah 'alarm kembali normal sendiri', dibaca ulang tiap beberapa detik (perubahan langsung berlaku)."""
+        waktu, nilai = self._otomatis_cache
+        if t - waktu >= CEK_PILIHAN_S:
+            try:
+                nilai = bool(self.toko.sekolah(self.perangkat["sekolah_id"])["alarm_otomatis"])
+            except Exception:
+                nilai = False                                  # ragu: alarm tetap ditahan
+            self._otomatis_cache = (t, nilai)
+        return nilai
+
+    def _alarm_otomatis(self, t: float) -> None:
+        """Pilihan 'otomatis': alarm yang sudah berbunyi 5 detik diperiksa otomatis dan layar kembali normal.
+        Pilihan 'tahan' (bawaan): tidak melakukan apa pun, alarm menunggu guru."""
+        if self._status["bar"] not in ("jatuh", "kekerasan"):
+            self._alarm_sejak = None
+            return
+        if self._alarm_sejak is None:
+            self._alarm_sejak = t
+        elif t - self._alarm_sejak >= ALARM_OTOMATIS_S and self._otomatis(t):
+            self._alarm_sejak = None
+            try:
+                self.engine.acknowledge()
+            except Exception:
+                pass
 
     def _indeks_kejadian(self) -> None:
         """Kejadian baru di Riwayat ditulis juga ke tabel kejadian cloud (satu kali per id)."""
@@ -124,9 +159,26 @@ class SesiKamera:
             except CloudError:
                 pass                               # kejadian yang tidak lolos validasi tidak boleh menghentikan penilaian
 
-    def catat_kata(self, teks: str):
+    def catat_kata(self, teks: str, note: str = ""):
         """Kata kasar yang terdengar dari mikrofon kamera ini, pada waktu mesin sekarang (sama dengan waktu frame klip)."""
-        return catat_kata_kasar(self.riwayat, self._clock(), self.kamera[0], self.kamera[1], teks)
+        return catat_kata_kasar(self.riwayat, self._clock(), self.kamera[0], self.kamera[1], teks, note)
+
+    def simpan_terlewat(self) -> tuple[str, str]:
+        """Guru melihat kejadian yang TIDAK dibunyikan alarm: ±30 detik terakhir kamera ini disimpan sebagai klip berlabel "terlewat"
+        dan ditandai kejadian benar, sehingga langsung bisa dipakai melatih ulang (latih.dari_riwayat). (status, id kejadian).
+        Status: ok | klip_mati | terlalu_sering | gagal."""
+        t = self._clock()
+        if not self.riwayat.wants_frames:
+            return "klip_mati", ""
+        if t - self._terlewat_t < JEDA_TERLEWAT_S:
+            return "terlalu_sering", ""
+        self._terlewat_t = t
+        rec = self.riwayat.event(t, "terlewat", "none", [], "guru", kamera=self.kamera[0], kamera_nama=self.kamera[1],
+                                 sebelum_s=SEBELUM_TERLEWAT_S, sesudah_s=SESUDAH_TERLEWAT_S)
+        if rec is None:
+            return "gagal", ""
+        self.riwayat.set_tindak(rec.id, "benar", "Terlewat: ditandai guru, alarm tidak berbunyi")
+        return "ok", rec.id
 
     def ack(self) -> bool:
         return bool(self.engine.acknowledge())

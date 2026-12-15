@@ -61,6 +61,7 @@ class Verdict:
     matches: tuple[Match, ...]
     reason: str             # "" bila diterima; berulang | terlalu_cepat | bukan_ucapan | mampat | tidak_yakin | galat
     text: str
+    note: str = ""          # catatan pemeriksa tambahan (mis. pendapat AI di versi web); tidak berisi teks ucapan
 
 
 class Recognizer(Protocol):

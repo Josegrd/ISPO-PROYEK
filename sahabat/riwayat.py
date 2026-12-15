@@ -81,6 +81,7 @@ class Riwayat:
         self._background = background
         self._lock = threading.RLock()
         self._rings: dict[str, deque[tuple[float, bytes, dict | None]]] = {}   # per kamera ("" = Mode Pameran)
+        self.ring_s = 0.0            # penyangga lebih panjang dari before_s (mis. 30 dtk untuk 'kejadian terlewat'); 0 = sepanjang before_s
         self._open: list[_Capture] = []
         self._writers: list[threading.Thread] = []
         self._writing: set[str] = set()      # klip yang sudah selesai dikumpulkan tetapi zip-nya belum tertulis
@@ -117,7 +118,7 @@ class Riwayat:
         with self._lock:
             ring = self._rings.setdefault(kamera, deque())
             ring.append((t, jpeg, overlay))
-            while ring and t - ring[0][0] > self.before_s + 0.5:
+            while ring and t - ring[0][0] > max(self.before_s, self.ring_s) + 0.5:
                 ring.popleft()
             done = []
             for cap in self._open:
@@ -131,8 +132,11 @@ class Riwayat:
                 self._close_capture(cap)
 
     def event(self, t: float, jenis: str, mode: str, ids, sumber: str = "model", kamera: str = "",
-              kamera_nama: str = "") -> Kejadian | None:
-        """Kejadian baru pada waktu mesin t. Klip mulai dikumpulkan bila penyimpanan klip hidup."""
+              kamera_nama: str = "", sebelum_s: float | None = None, sesudah_s: float | None = None) -> Kejadian | None:
+        """Kejadian baru pada waktu mesin t. Klip mulai dikumpulkan bila penyimpanan klip hidup.
+        sebelum_s / sesudah_s: jendela klip khusus kejadian ini (bawaan before_s / after_s); sebelum_s dibatasi oleh ring_s."""
+        before = self.before_s if sebelum_s is None else float(sebelum_s)
+        after = self.after_s if sesudah_s is None else float(sesudah_s)
         if self.disabled:
             return None
         with self._lock:
@@ -143,8 +147,8 @@ class Riwayat:
             self.seq += 1
             if clip:
                 ring = self._rings.get(kamera, ())
-                frames = [f for f in ring if f[0] >= t - self.before_s - 1e-6]
-                self._open.append(_Capture(record, t + self.after_s, frames, kamera, t))
+                frames = [f for f in ring if f[0] >= t - before - 1e-6]
+                self._open.append(_Capture(record, t + after, frames, kamera, t))
             return record
 
     def lupakan_kamera(self, kamera: str) -> None:
@@ -303,6 +307,12 @@ class Riwayat:
             ids = {r.id for r in keep}
             for path in (self.folder / CLIP_DIR).glob("*.zip"):
                 if path.stem not in ids:
+                    try:
+                        path.unlink()
+                    except OSError:
+                        pass
+            for path in (self.folder / "suara").glob("*"):          # suara di sekitar kata kasar (cloud) ikut aturan retensi yang sama
+                if path.stem.lstrip(".") not in ids:
                     try:
                         path.unlink()
                     except OSError:

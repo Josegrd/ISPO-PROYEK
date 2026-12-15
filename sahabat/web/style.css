@@ -241,6 +241,7 @@ button:focus-visible { outline: 0.5vh solid #ffd43b; outline-offset: 0.3vh; }
 }
 #history-dialog .history-item[data-jenis="jatuh"] { border-left-color: #f79009; }
 #history-dialog .history-item[data-jenis="kata_kasar"] { border-left-color: #f2c46d; }
+#history-dialog .history-item[data-jenis="terlewat"] { border-left-color: #5ac8fa; }
 #history-dialog .history-item.active { background: #2f4158; outline: 2px solid #ffd43b; }
 #history-dialog .history-item:disabled { cursor: default; opacity: 0.7; }
 .history-title { font-weight: 700; font-size: 16px; }

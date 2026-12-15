@@ -224,6 +224,41 @@ def create_app(toko: Toko, kode_daftar: str | None = None, percaya_proxy: bool =
         kuota = None if ai is None else {"maks": ai.batas.maks_sekolah, "sisa": max(0, ai.batas.maks_sekolah - ai.batas.terpakai(p["sekolah_id"]))}
         return {"ok": True, **toko.sekolah(p["sekolah_id"]), "ai_tersedia": ai is not None, "ai_kuota": kuota}
 
+    @app.post("/api/sekolah/alarm")
+    async def sekolah_alarm(request: Request):
+        """Hanya admin. otomatis=true: alarm kembali normal sendiri setelah 5 detik; false (bawaan): alarm ditahan sampai guru menekan
+        "Sudah diperiksa" atau Spasi."""
+        p = pengguna_dari(request)
+        if p is None:
+            return _err("Belum masuk.", 401)
+        if p["peran"] != "admin":
+            return _err("Hanya admin sekolah yang boleh mengubah pengaturan.", 403)
+        body = await isi(request)
+        try:
+            return {"ok": True, **toko.atur_alarm(p["sekolah_id"], body.get("otomatis"))}
+        except CloudError as exc:
+            return _err(str(exc))
+
+    @app.post("/api/sekolah/suara")
+    async def sekolah_suara(request: Request):
+        """Hanya admin. Perekaman suara di sekitar kata kasar (untuk didengar saat klip diputar ulang). Menyalakan butuh persetujuan
+        orang tua yang menyebut suara, dan butuh Simpan klip aktif. Mematikan tidak butuh apa-apa."""
+        p = pengguna_dari(request)
+        if p is None:
+            return _err("Belum masuk.", 401)
+        if p["peran"] != "admin":
+            return _err("Hanya admin sekolah yang boleh mengubah pengaturan.", 403)
+        body = await isi(request)
+        aktif = body.get("aktif")
+        if not isinstance(aktif, bool):
+            return _err("aktif harus true atau false.")
+        if aktif:
+            if body.get("setuju_orang_tua") is not True:
+                return _err("Merekam suara butuh pernyataan bahwa orang tua siswa sudah menyetujui.", 400)
+            if not toko.sekolah(p["sekolah_id"])["unggah_klip"]:
+                return _err("Nyalakan Simpan klip dulu: suara disimpan bersama klip kejadian.", 400)
+        return {"ok": True, **toko.atur_suara(p["sekolah_id"], aktif)}
+
     @app.post("/api/sekolah/ai")
     async def sekolah_ai(request: Request):
         """Hanya admin. Menyalakan pendapat kedua AI: gambar (kepala sudah dipikselkan) dikirim ke penyedia AI pihak ketiga, jadi

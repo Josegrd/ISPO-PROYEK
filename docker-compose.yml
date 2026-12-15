@@ -20,6 +20,7 @@ services:
       SAHABAT_AI_MODEL: ${SAHABAT_AI_MODEL:-}                  # kosong = bawaan (claude-haiku-5-5)
       SAHABAT_AI_URL: ${SAHABAT_AI_URL:-}                      # kosong = https://ai.sumopod.com/v1
       SAHABAT_AI_BATAS_SEKOLAH: ${SAHABAT_AI_BATAS_SEKOLAH:-30}  # panggilan AI per sekolah per hari
+      SAHABAT_AI_BATAS_KATA_SEKOLAH: ${SAHABAT_AI_BATAS_KATA_SEKOLAH:-60}  # penilaian teks kata kasar per sekolah per hari
       SAHABAT_AI_BATAS_TOTAL: ${SAHABAT_AI_BATAS_TOTAL:-100}     # panggilan AI seluruh server per hari
       SAHABAT_CLOUD_URL_PUBLIK: ${SAHABAT_CLOUD_URL_PUBLIK:-}  # mis. https://ispo.osaosi.id: tautan di pesan WhatsApp
     secrets: [undangan]

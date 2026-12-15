@@ -25,7 +25,7 @@ SESI_S = 12 * 3600
 PAIRING_S = 600
 KODE_HURUF = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"      # tanpa 0/O/1/I supaya mudah dibaca dari layar
 KODE_PANJANG = 8
-JENIS = ("jatuh", "kekerasan", "kata_kasar")
+JENIS = ("jatuh", "kekerasan", "kata_kasar", "terlewat")
 TANDA = ("", "benar", "keliru", "tindak")
 PERAN = ("admin", "guru")
 _ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
@@ -33,7 +33,7 @@ _EMAIL = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,190}\.[^@\s]{2,}$")
 
 SKEMA = """
 CREATE TABLE IF NOT EXISTS sekolah (id INTEGER PRIMARY KEY, nama TEXT NOT NULL, dibuat REAL NOT NULL,
-  unggah_klip INTEGER NOT NULL DEFAULT 0, samarkan_klip INTEGER NOT NULL DEFAULT 1, retensi_hari INTEGER NOT NULL DEFAULT 30);
+  unggah_klip INTEGER NOT NULL DEFAULT 0, samarkan_klip INTEGER NOT NULL DEFAULT 0, retensi_hari INTEGER NOT NULL DEFAULT 30);
 CREATE TABLE IF NOT EXISTS pengguna (id INTEGER PRIMARY KEY, sekolah_id INTEGER NOT NULL REFERENCES sekolah(id),
   email TEXT NOT NULL UNIQUE, sandi TEXT NOT NULL, peran TEXT NOT NULL, dibuat REAL NOT NULL);
 CREATE TABLE IF NOT EXISTS sesi (token_hash TEXT PRIMARY KEY, pengguna_id INTEGER NOT NULL REFERENCES pengguna(id),
@@ -116,6 +116,11 @@ class Toko:
         with self._lock:
             self._db.executescript(SKEMA)
             kolom = {r["name"] for r in self._db.execute("PRAGMA table_info(sekolah)")}
+            self._db.execute("UPDATE sekolah SET samarkan_klip = 0 WHERE samarkan_klip != 0")   # klip = barang bukti: tidak pernah disamarkan
+            if "alarm_otomatis" not in kolom:                # alarm: ditahan sampai diperiksa (0) atau kembali normal sendiri (1)
+                self._db.execute("ALTER TABLE sekolah ADD COLUMN alarm_otomatis INTEGER NOT NULL DEFAULT 0")
+            if "rekam_suara" not in kolom:                   # suara di sekitar kata kasar: mati sampai admin menyalakannya
+                self._db.execute("ALTER TABLE sekolah ADD COLUMN rekam_suara INTEGER NOT NULL DEFAULT 0")
             if "ai_aktif" not in kolom:                      # pendapat kedua AI: mati sampai admin menyalakannya
                 self._db.execute("ALTER TABLE sekolah ADD COLUMN ai_aktif INTEGER NOT NULL DEFAULT 0")
             if "wa_nomor" not in kolom:                      # basis data dari versi sebelum notifikasi WhatsApp
@@ -252,13 +257,28 @@ class Toko:
     # ---- pengaturan sekolah dan perangkat browser ----
     def sekolah(self, sekolah_id: int) -> dict:
         with self._lock:
-            row = self._db.execute("SELECT id, nama, unggah_klip, samarkan_klip, retensi_hari, ai_aktif FROM sekolah WHERE id = ?",
+            row = self._db.execute("SELECT id, nama, unggah_klip, samarkan_klip, retensi_hari, ai_aktif, rekam_suara, alarm_otomatis FROM sekolah WHERE id = ?",
                                    (sekolah_id,)).fetchone()
         if not row:
             raise CloudError("Sekolah tidak ditemukan.")
         d = dict(row)
-        d["unggah_klip"], d["samarkan_klip"], d["ai_aktif"] = bool(d["unggah_klip"]), bool(d["samarkan_klip"]), bool(d["ai_aktif"])
+        d["unggah_klip"], d["samarkan_klip"], d["ai_aktif"], d["rekam_suara"], d["alarm_otomatis"] = (
+            bool(d["unggah_klip"]), bool(d["samarkan_klip"]), bool(d["ai_aktif"]), bool(d["rekam_suara"]), bool(d["alarm_otomatis"]))
         return d
+
+    def atur_alarm(self, sekolah_id: int, otomatis: bool) -> dict:
+        if not isinstance(otomatis, bool):
+            raise CloudError("otomatis harus true atau false.")
+        with self._lock:
+            self._db.execute("UPDATE sekolah SET alarm_otomatis = ? WHERE id = ?", (int(otomatis), sekolah_id))
+        return self.sekolah(sekolah_id)
+
+    def atur_suara(self, sekolah_id: int, aktif: bool) -> dict:
+        if not isinstance(aktif, bool):
+            raise CloudError("aktif harus true atau false.")
+        with self._lock:
+            self._db.execute("UPDATE sekolah SET rekam_suara = ? WHERE id = ?", (int(aktif), sekolah_id))
+        return self.sekolah(sekolah_id)
 
     def atur_ai(self, sekolah_id: int, aktif: bool) -> dict:
         if not isinstance(aktif, bool):
@@ -272,6 +292,8 @@ class Toko:
         for nama, nilai in (("unggah_klip", unggah_klip), ("samarkan_klip", samarkan_klip)):
             if nilai is not None and not isinstance(nilai, bool):
                 raise CloudError(f"{nama} harus true atau false.")
+        if samarkan_klip is True:
+            raise CloudError("Klip dipakai sebagai barang bukti: wajah dan video tidak disamarkan.")
         if retensi_hari is not None and (isinstance(retensi_hari, bool) or not isinstance(retensi_hari, int)
                                          or not 1 <= retensi_hari <= 365):
             raise CloudError("Retensi harus 1 sampai 365 hari.")
@@ -280,10 +302,10 @@ class Toko:
             for kolom, nilai in (("unggah_klip", unggah_klip), ("samarkan_klip", samarkan_klip), ("retensi_hari", retensi_hari)):
                 if nilai is not None:
                     self._db.execute(f"UPDATE sekolah SET {kolom} = ? WHERE id = ?", (int(nilai), sekolah_id))
-            if klip_baru:                                    # persetujuan orang tua (menyebut AI) baru saja diberikan: AI ikut menyala
-                self._db.execute("UPDATE sekolah SET ai_aktif = 1 WHERE id = ?", (sekolah_id,))
-            if unggah_klip is False:                         # AI memakai frame klip: tanpa klip, AI ikut mati
-                self._db.execute("UPDATE sekolah SET ai_aktif = 0 WHERE id = ?", (sekolah_id,))
+            if klip_baru:                                    # persetujuan orang tua (menyebut AI, wajah, dan suara) baru diberikan
+                self._db.execute("UPDATE sekolah SET ai_aktif = 1, rekam_suara = 1 WHERE id = ?", (sekolah_id,))
+            if unggah_klip is False:                         # tanpa klip, AI dan perekaman suara ikut mati
+                self._db.execute("UPDATE sekolah SET ai_aktif = 0, rekam_suara = 0 WHERE id = ?", (sekolah_id,))
         return self.sekolah(sekolah_id)
 
     # ---- notifikasi WhatsApp (token Fonnte ada di env server, bukan di sini; di sini hanya nomor penerima) ----

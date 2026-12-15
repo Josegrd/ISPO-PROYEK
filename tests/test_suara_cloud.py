@@ -279,7 +279,7 @@ def test_a_relay_device_token_cannot_open_a_microphone_session(lingkungan):
 # ------------------------------------------------------------------------------------------ pengenal untuk pembicara jauh
 def test_quiet_speech_is_amplified_to_a_comfortable_level_but_never_more_than_the_cap():
     from cloud.suara import MAKS_PENGUATAN, TARGET_PUNCAK, normalkan
-    pelan = (np.sin(np.linspace(0, 400, 16000)) * 0.02).astype(np.float32)
+    pelan = (np.sin(np.linspace(0, 400, 16000)) * 0.05).astype(np.float32)
     keras = normalkan(pelan)
     assert abs(np.percentile(np.abs(keras), 99) - TARGET_PUNCAK) < 0.02 and keras.dtype == np.float32
     sangat_pelan = (np.sin(np.linspace(0, 400, 16000)) * 0.0005).astype(np.float32)

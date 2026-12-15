@@ -77,8 +77,8 @@ def test_undecodable_bytes_become_empty_not_a_crash():
 
 
 def test_school_settings_pick_the_history_class_and_retention(tmp_path):
-    aman = buat_riwayat(tmp_path / "a", {"samarkan_klip": True, "unggah_klip": True, "retensi_hari": 14})
-    assert isinstance(aman, RiwayatSamar) and aman.keep_clips and aman.keep_days == 14
+    hidup = buat_riwayat(tmp_path / "a", {"samarkan_klip": True, "unggah_klip": True, "retensi_hari": 14})
+    assert type(hidup) is Riwayat and hidup.keep_clips and hidup.keep_days == 14      # tidak pernah disamarkan, apa pun isian lamanya
     terbuka = buat_riwayat(tmp_path / "b", {"samarkan_klip": False, "unggah_klip": False, "retensi_hari": 30})
     assert type(terbuka) is Riwayat and not terbuka.keep_clips
 

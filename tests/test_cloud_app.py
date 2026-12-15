@@ -158,20 +158,20 @@ def test_forwarded_header_is_ignored_unless_behind_our_own_proxy(toko):
 def test_school_defaults_are_the_privacy_friendly_ones(klien):
     daftar(klien)
     s = klien.get("/api/sekolah", headers=login(klien)).json()
-    assert s["unggah_klip"] is False and s["samarkan_klip"] is True and s["retensi_hari"] == 30
+    assert s["unggah_klip"] is False and s["samarkan_klip"] is False and s["retensi_hari"] == 30      # klip mati; bila nanti hidup: barang bukti, tanpa sensor
     assert klien.get("/api/sekolah").status_code == 401
 
 
-def test_saving_clips_or_showing_faces_needs_the_parent_consent_statement(klien):
+def test_saving_clips_needs_the_parent_consent_statement_and_faces_are_never_blurred(klien):
     daftar(klien)
     head = login(klien)
     assert klien.post("/api/sekolah/pengaturan", json={"unggah_klip": True}, headers=head).status_code == 400
     assert klien.post("/api/sekolah/pengaturan", json={"unggah_klip": True, "setuju_orang_tua": "ya"}, headers=head).status_code == 400
-    assert klien.post("/api/sekolah/pengaturan", json={"samarkan_klip": False}, headers=head).status_code == 400
     ok = klien.post("/api/sekolah/pengaturan", json={"unggah_klip": True, "retensi_hari": 14, "setuju_orang_tua": True}, headers=head).json()
-    assert ok["unggah_klip"] is True and ok["retensi_hari"] == 14 and ok["samarkan_klip"] is True
-    muka = klien.post("/api/sekolah/pengaturan", json={"samarkan_klip": False, "setuju_orang_tua": True}, headers=head).json()
-    assert muka["samarkan_klip"] is False
+    assert ok["unggah_klip"] is True and ok["retensi_hari"] == 14
+    assert ok["samarkan_klip"] is False and ok["rekam_suara"] is True      # barang bukti apa adanya; suara kata kasar ikut
+    tolak = klien.post("/api/sekolah/pengaturan", json={"samarkan_klip": True}, headers=head)
+    assert tolak.status_code == 400 and "barang bukti" in tolak.json()["error"]      # penyamaran tidak bisa dihidupkan
 
 
 def test_turning_things_off_never_needs_consent_and_bad_values_are_refused(klien):
@@ -189,3 +189,24 @@ def test_one_school_changing_settings_does_not_touch_another(klien):
     daftar(klien, email="b@b.id", sekolah="SMP B")
     klien.post("/api/sekolah/pengaturan", json={"unggah_klip": True, "setuju_orang_tua": True}, headers=login(klien))
     assert klien.get("/api/sekolah", headers=login(klien, email="b@b.id")).json()["unggah_klip"] is False
+
+
+def test_audio_and_ai_follow_the_clips(klien):
+    daftar(klien)
+    head = login(klien)
+    r = klien.post("/api/sekolah/pengaturan", json={"unggah_klip": True, "setuju_orang_tua": True}, headers=head).json()
+    assert r["rekam_suara"] is True and r["samarkan_klip"] is False
+    mati = klien.post("/api/sekolah/pengaturan", json={"unggah_klip": False}, headers=head).json()
+    assert mati["rekam_suara"] is False and mati["ai_aktif"] is False        # tanpa klip, suara dan AI ikut mati
+
+
+def test_audio_recording_needs_consent_and_clips_and_off_needs_nothing(klien):
+    daftar(klien)
+    head = login(klien)
+    assert klien.post("/api/sekolah/suara", json={"aktif": True, "setuju_orang_tua": True}, headers=head).status_code == 400   # belum ada klip
+    klien.post("/api/sekolah/pengaturan", json={"unggah_klip": True, "setuju_orang_tua": True}, headers=head)
+    assert klien.post("/api/sekolah/suara", json={"aktif": False}, headers=head).json()["rekam_suara"] is False
+    assert klien.post("/api/sekolah/suara", json={"aktif": True}, headers=head).status_code == 400                           # tanpa persetujuan
+    assert klien.post("/api/sekolah/suara", json={"aktif": True, "setuju_orang_tua": True}, headers=head).json()["rekam_suara"] is True
+    assert klien.post("/api/sekolah/suara", json={"aktif": "ya"}, headers=head).status_code == 400
+    assert klien.post("/api/sekolah/suara", json={"aktif": False}).status_code == 401

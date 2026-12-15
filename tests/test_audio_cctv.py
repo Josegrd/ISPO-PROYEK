@@ -15,6 +15,7 @@ import websockets
 from cloud.app import create_app
 from cloud.hub import Hub
 from cloud.pemroses import Kapasitas, pasang_kamera
+from cloud.riwayat_web import pasang_riwayat
 from cloud.store import Toko
 from cloud.suara import pasang_suara
 from penghubung import __main__ as cli
@@ -81,6 +82,7 @@ def server(tmp_path, dengan_suara=True, kapasitas_cctv=None):
     toko = Toko(tmp_path / "cloud.db")
     app = create_app(toko, kode_daftar=UNDANGAN)
     pasang_kamera(app, toko, tmp_path, buat_engine=engine_tiruan, kapasitas=Kapasitas(4, 4))
+    pasang_riwayat(app, toko, app.state.registri)
     if dengan_suara:
         pasang_suara(app, toko, buat_pengenal=PengenalTiruan, words_path=kata, kapasitas_cctv=kapasitas_cctv)
     srv = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=0, log_level="error"))

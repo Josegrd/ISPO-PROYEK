@@ -26,6 +26,7 @@ class Hub:
         self._penonton: dict[int, set[asyncio.Queue]] = {}
         self._terakhir: dict[tuple[int, str], tuple[float, str, int]] = {}   # (sekolah, kunci) -> (waktu, bar, alarm_seq)
         self._ack: dict[tuple[int, str], Callable[[], Awaitable[bool]]] = {}  # (sekolah, kunci) -> menutup alarm kamera itu
+        self._terlewat: dict[tuple[int, str], Callable[[], Awaitable[tuple[str, str]]]] = {}   # (sekolah, kunci) -> simpan kejadian terlewat
 
     # ---- penonton ----
     def daftar_penonton(self, sekolah_id: int) -> asyncio.Queue:
@@ -71,11 +72,20 @@ class Hub:
             del self._kamera[sekolah_id]
         self._terakhir.pop((sekolah_id, kunci), None)
         self._ack.pop((sekolah_id, kunci), None)
+        self._terlewat.pop((sekolah_id, kunci), None)
         self._kirim(sekolah_id, {"tipe": "hilang", "kunci": kunci})
 
     def daftar_ack(self, sekolah_id: int, kunci: str, fn: Callable[[], Awaitable[bool]]) -> None:
         """Pemilik kamera mendaftarkan cara menutup alarmnya, supaya halaman guru mana pun bisa menekan "Sudah diperiksa"."""
         self._ack[(sekolah_id, kunci)] = fn
+
+    def daftar_terlewat(self, sekolah_id: int, kunci: str, fn: Callable[[], Awaitable[tuple[str, str]]]) -> None:
+        self._terlewat[(sekolah_id, kunci)] = fn
+
+    async def terlewat(self, sekolah_id: int, kunci: str) -> tuple[str, str] | None:
+        """Menyimpan kejadian terlewat satu kamera: (status, id) atau None bila kameranya tidak ada (kunci dicari di sekolah pemanggil)."""
+        fn = self._terlewat.get((sekolah_id, kunci))
+        return None if fn is None else await fn()
 
     async def ack(self, sekolah_id: int, kunci: str) -> bool | None:
         """Menutup alarm satu kamera: True bila ada alarm yang ditutup, False bila tidak ada alarm, None bila kameranya tidak ada.

@@ -32,6 +32,7 @@ from starlette.concurrency import run_in_threadpool
 from sahabat.types import SKELETON_EDGES
 
 from .hub import Hub
+from .rekam_suara import CincinSuara
 from .sesi_kamera import SesiKamera, buat_riwayat, catat_kata_kasar
 from .store import Toko
 
@@ -154,6 +155,10 @@ def _daftar_kamera_sah(nilai) -> list[tuple[int, str]] | None:
     return hasil
 
 
+PESAN_TERLEWAT = {"ok": "Tersimpan: ±30 detik terakhir disimpan sebagai kejadian terlewat (cek di Riwayat).",
+                  "klip_mati": "Belum bisa: nyalakan Simpan klip di Pengaturan (butuh persetujuan orang tua).",
+                  "terlalu_sering": "Baru saja disimpan. Tunggu beberapa detik.", "tidak_ada": "Kamera itu sudah tidak tersambung.",
+                  "gagal": "Belum tersimpan (penyimpanan penuh atau tidak bisa ditulis)."}
 BIT_AUDIO = 0x40                      # byte pertama pesan biner: 0x40|id kamera = blok suara PCM; id saja = gambar JPEG
 
 
@@ -167,6 +172,8 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
     penghubung_aktif: dict[int, WebSocket] = {}
     sesi_aktif: dict[tuple[int, str], SesiKamera] = {}        # (sekolah, kunci kamera di Riwayat) -> sesi yang sedang berjalan
     kata_terakhir: dict[tuple[int, str], float] = {}
+    cincin = CincinSuara(toko)                                # suara beberapa detik terakhir di memori, hanya untuk sekolah yang menyalakan
+    app.state.cincin_suara = cincin
     app.state.hub, app.state.registri = hub, registri
 
     @app.middleware("http")
@@ -216,7 +223,7 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
             del sesi_aktif[(sekolah_id, sesi.kamera[0])]
         threading.Thread(target=sesi.tutup, name="tutup-sesi", daemon=True).start()
 
-    def catat_kata(sekolah_id: int, kamera_kunci: str, nama: str, notice: str) -> None:
+    def catat_kata(sekolah_id: int, kamera_kunci: str, nama: str, notice: str, note: str = "") -> None:
         """Kata kasar -> Riwayat (jalan di thread pool; tidak pernah melempar galat). Satu entri per kamera tiap 30 detik, supaya
         satu percakapan kasar tidak membanjiri Riwayat. Memakai sesi kamera yang sedang berjalan (klipnya ikut), atau Riwayat
         sekolah langsung (tanpa klip) bila mikrofon dipakai tanpa kamera."""
@@ -229,11 +236,15 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
             teks = notice.split(": ", 1)[-1][:80]
             sesi = sesi_aktif.get(kunci)
             if sesi is not None:
-                sesi.catat_kata(teks)
+                rec = sesi.catat_kata(teks, note)
+                if rec is not None:                              # suara di sekitar kata ini, bila sekolah menyalakannya
+                    cincin.simpan_di_sekitar(sekolah_id, kamera_kunci, sesi.riwayat, rec.id, sekarang)
                 return
             riwayat = registri.ambil(sekolah_id)
             try:
-                catat_kata_kasar(riwayat, sekarang, kamera_kunci, nama, teks)
+                rec = catat_kata_kasar(riwayat, sekarang, kamera_kunci, nama, teks, note)
+                if rec is not None:
+                    cincin.simpan_di_sekitar(sekolah_id, kamera_kunci, riwayat, rec.id, sekarang)
             finally:
                 registri.lepas(sekolah_id)
         except Exception as exc:
@@ -265,6 +276,7 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
             sesi = await buka_sesi(sekolah_id, toko.perangkat_browser(sekolah_id), ("", "Kamera browser"))
             hub.kamera_muncul(sekolah_id, kunci, "Kamera browser", "browser")
             hub.daftar_ack(sekolah_id, kunci, lambda sesi=sesi: run_in_threadpool(sesi.ack))
+            hub.daftar_terlewat(sekolah_id, kunci, lambda sesi=sesi: run_in_threadpool(sesi.simpan_terlewat))
             await ws.send_json({"ok": True, "sekolah": pengaturan["nama"], "klip": pengaturan["unggah_klip"],
                                 "samarkan": pengaturan["samarkan_klip"], "tulang": [list(e) for e in SKELETON_EDGES],
                                 "kunci": kunci})
@@ -382,13 +394,14 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
                 antre[cid] = asyncio.Queue(maxsize=1)
                 hub.kamera_muncul(sekolah_id, kunci_per[cid], nama, "cctv")
                 hub.daftar_ack(sekolah_id, kunci_per[cid], lambda sesi=sesi_per[cid]: run_in_threadpool(sesi.ack))
+                hub.daftar_terlewat(sekolah_id, kunci_per[cid], lambda sesi=sesi_per[cid]: run_in_threadpool(sesi.simpan_terlewat))
                 diterima.append(cid)
                 if cid in minta_audio and mulai_audio is not None:
                     kunci_k, loop = kunci_per[cid], asyncio.get_running_loop()
 
-                    def pada_kata(teks, k=kunci_k, n=nama, rk=f"cctv{dev_id}-{cid}"):
+                    def pada_kata(teks, note="", k=kunci_k, n=nama, rk=f"cctv{dev_id}-{cid}"):
                         hub.kata(sekolah_id, k, n, teks)
-                        loop.run_in_executor(None, catat_kata, sekolah_id, rk, n, teks)     # ke Riwayat, di luar event loop
+                        loop.run_in_executor(None, catat_kata, sekolah_id, rk, n, teks, note)     # ke Riwayat, di luar event loop
                     h = mulai_audio(sekolah_id, nama, pada_kata)
                     if h is not None:
                         audio_per[cid] = h
@@ -407,6 +420,7 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
                     h = audio_per.get(data[0] & 0x3F)
                     if h is not None:
                         h.masuk(bytes(data[1:]))
+                        cincin.masuk(sekolah_id, f"cctv{dev_id}-{data[0] & 0x3F}", bytes(data[1:]))
                 elif data is not None and len(data) > 1:
                     q = antre.get(data[0])
                     if q is not None:
@@ -492,6 +506,11 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
                 if isinstance(isi, dict) and isi.get("aksi") == "ack" and isinstance(isi.get("kunci"), str):
                     hasil = await hub.ack(sekolah_id, isi["kunci"])
                     antrean.put_nowait({"tipe": "ack", "kunci": isi["kunci"], "ok": hasil is not None, "ditutup": bool(hasil)})
+                elif isinstance(isi, dict) and isi.get("aksi") == "terlewat" and isinstance(isi.get("kunci"), str):
+                    hasil = await hub.terlewat(sekolah_id, isi["kunci"])
+                    status = "tidak_ada" if hasil is None else hasil[0]
+                    antrean.put_nowait({"tipe": "terlewat", "kunci": isi["kunci"], "status": status,
+                                        "pesan": PESAN_TERLEWAT.get(status, "Belum tersimpan.")})
 
         tugas = [asyncio.create_task(penyiar()), asyncio.create_task(pembaca())]
         try:

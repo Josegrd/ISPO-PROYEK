@@ -47,6 +47,7 @@ class ListenState:
     label: str             # tulisan tombol
     notice: str            # tulisan pita kuning; kosong bila tidak ada
     notice_seq: int        # naik 1 tiap peringatan baru; halaman memakainya untuk bunyi pendek
+    note: str = ""         # catatan pemeriksa tambahan untuk peringatan ini (kosong di aplikasi lokal)
 
 
 class Listener:
@@ -54,8 +55,10 @@ class Listener:
                  open_mic: Callable[[int | str | None], Mic], log: PredLog | None = None,
                  clip_dir: Path | None = None, on_toggle: Callable[[bool], None] | None = None,
                  clock: Callable[[], float] = time.monotonic, wall: Callable[[], float] = time.time,
-                 retry_s: float = 2.0) -> None:
+                 retry_s: float = 2.0, konfirmasi: Callable[[np.ndarray, Verdict], Verdict] | None = None) -> None:
         self.cfg = cfg
+        self._konfirmasi = konfirmasi          # pemeriksa kedua atas ucapan yang memuat kata kasar; None = langsung diumumkan
+        self._notice_note = ""
         self.words = load_words(words_path)
         self.prompt = build_prompt(self.words, cfg.words_prompt_limit)
         self.log = log
@@ -92,7 +95,7 @@ class Listener:
         with self._lock:
             status = self._status()
             shown = self._notice if self._clock() - self._notice_t < self.cfg.words_notice_s else ""
-            return ListenState(status, STATUS_LABEL[status], shown, self._notice_seq)
+            return ListenState(status, STATUS_LABEL[status], shown, self._notice_seq, self._notice_note if shown else "")
 
     def _status(self) -> str:
         if not self._enabled:
@@ -150,6 +153,11 @@ class Listener:
         except Exception:                                  # satu ucapan gagal: lewati, tetap mendengarkan
             self._report("pengenal ucapan")
             verdict = Verdict((), "galat", "")
+        if verdict.matches and self._konfirmasi is not None:     # pemeriksaan kedua; gagal memeriksa = keputusan semula berlaku
+            try:
+                verdict = self._konfirmasi(pcm.astype(np.float32) / 32768.0, verdict)
+            except Exception:
+                self._report("konfirmasi kata kasar")
         announced = False
         with self._lock:
             if input_version is not None and input_version != self._input_version:
@@ -158,6 +166,7 @@ class Listener:
                 shown = ", ".join(censor(m.word) for m in verdict.matches[:self.cfg.words_max_shown])
                 self._notice = NOTICE_TEXT.format(shown)
                 self._notice_t = self._clock()
+                self._notice_note = verdict.note
                 self._notice_seq += 1
                 announced = True
         if announced:

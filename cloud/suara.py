@@ -24,7 +24,9 @@ from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 
 from sahabat.config import WORDS_PATH, Config
 from sahabat.listener import Listener
+from sahabat.words import load_words
 
+from .kata_cloud import KonfirmasiKata
 from .pemroses import KODE_BELUM_MASUK, KODE_DITOLAK, KODE_PENUH, Kapasitas, _origin_sah
 from .store import Toko
 
@@ -120,8 +122,9 @@ class PengenalBersama:
 
 
 TARGET_PUNCAK = 0.5                  # ucapan diperkeras sampai persentil-99 amplitudonya setara ini (−6 dBFS)
-MAKS_PENGUATAN = 40.0               # paling banyak +32 dB; sinyal yang hampir hening tidak dikerasi jadi derau
+MAKS_PENGUATAN = 12.0               # paling banyak +22 dB; lebih dari ini derau ruangan ikut dikerasi jadi 'ucapan' (salah-alarm)
 LANTAI_SINYAL = 1e-4
+LANTAI_UCAPAN = 0.002                # puncak (persentil-99) di bawah ini = derau/hening: tidak dikenali sama sekali
 AMBANG_VAD = 0.4                    # penyaring suara internal Whisper: bawaan 0,5 membuang ucapan pelan; 0,25 menambah salah-alarm (diukur)
 LEBAR_BEAM = 3
 
@@ -147,6 +150,8 @@ def whisper_nyata(nama: str | None = None):
 
     class PengenalJauh(WhisperRecognizer):
         def transcribe(self, audio, prompt):
+            if audio.size == 0 or float(np.percentile(np.abs(audio), 99)) < LANTAI_UCAPAN:
+                return []                                       # terlalu pelan untuk ucapan: dikeraskan pun hanya derau
             segmen, _ = self._model.transcribe(
                 normalkan(audio), language="id", beam_size=LEBAR_BEAM, temperature=0.0, condition_on_previous_text=False,
                 initial_prompt=prompt or None, vad_filter=True, vad_parameters={"threshold": AMBANG_VAD},
@@ -162,7 +167,7 @@ def whisper_nyata(nama: str | None = None):
 class AudioKamera:
     """Pendengar kata kasar untuk audio satu kamera CCTV (suara datang dari penghubung). Dibuat di dalam event loop; `tutup` tanpa await."""
 
-    def __init__(self, sekolah_id: int, sumber: SumberSuara, listener: Listener, pada_kata: Callable[[str], None],
+    def __init__(self, sekolah_id: int, sumber: SumberSuara, listener: Listener, pada_kata: Callable[[str, str], None],
                  kapasitas: Kapasitas, hentikan: Callable) -> None:
         self.sekolah_id, self.sumber, self.listener, self._pada_kata = sekolah_id, sumber, listener, pada_kata
         self._kapasitas, self._hentikan, self._selesai = kapasitas, hentikan, False
@@ -179,7 +184,7 @@ class AudioKamera:
             if s.notice_seq != self._seq:
                 self._seq = s.notice_seq
                 try:
-                    self._pada_kata(s.notice)
+                    self._pada_kata(s.notice, s.note)
                 except Exception:                         # penyiaran gagal tidak boleh menghentikan pendengar
                     pass
             await asyncio.sleep(PERIKSA_S)
@@ -201,9 +206,12 @@ def pasang_suara(app: FastAPI, toko: Toko, buat_pengenal: Callable[[], object] =
     pengenal = PengenalBersama(buat_pengenal)
     app.state.pengenal_suara = pengenal
 
-    def buat_listener(sumber: SumberSuara) -> Listener:
+    daftar_kata = load_words(words_path)
+
+    def buat_listener(sumber: SumberSuara, sekolah_id: int = 0) -> Listener:
         cfg = Config()
-        return Listener(cfg, words_path, pengenal.pastikan, sumber.buka)              # tanpa log dan tanpa clip_dir: tidak ada yang disimpan
+        konfirmasi = KonfirmasiKata(pengenal, daftar_kata, getattr(app.state, "ai_cloud", None), sekolah_id)
+        return Listener(cfg, words_path, pengenal.pastikan, sumber.buka, konfirmasi=konfirmasi)   # tanpa log dan clip_dir: tidak ada yang disimpan
 
     def hentikan(listener: Listener | None, sumber: SumberSuara) -> None:
         sumber.tutup()
@@ -213,14 +221,14 @@ def pasang_suara(app: FastAPI, toko: Toko, buat_pengenal: Callable[[], object] =
             except Exception:
                 pass
 
-    def mulai_audio(sekolah_id: int, nama: str, pada_kata: Callable[[str], None]) -> AudioKamera | None:
+    def mulai_audio(sekolah_id: int, nama: str, pada_kata: Callable[[str, str], None]) -> AudioKamera | None:
         """Dipanggil rute /ws/penghubung untuk kamera yang audionya diaktifkan. None bila penuh atau pendengar gagal dibuat."""
         if not kapasitas_cctv.ambil(sekolah_id):
             print(f"[suara] audio CCTV '{nama}' ditolak: kapasitas penuh (sekolah {sekolah_id})", flush=True)
             return None
         sumber = SumberSuara()
         try:
-            listener = buat_listener(sumber)
+            listener = buat_listener(sumber, sekolah_id)
             listener.start()
             return AudioKamera(sekolah_id, sumber, listener, pada_kata, kapasitas_cctv, hentikan)
         except Exception as exc:
@@ -252,7 +260,7 @@ def pasang_suara(app: FastAPI, toko: Toko, buat_pengenal: Callable[[], object] =
             return
         sumber, listener, tugas = SumberSuara(), None, []
         try:
-            listener = buat_listener(sumber)
+            listener = buat_listener(sumber, sekolah_id)
             listener.start()
             awal_status = listener.snapshot()
             await ws.send_json({"ok": True, "status": awal_status.status, "label": awal_status.label})
@@ -270,7 +278,7 @@ def pasang_suara(app: FastAPI, toko: Toko, buat_pengenal: Callable[[], object] =
                         await ws.send_json({"tipe": "kata", "teks": s.notice, "seq": s.notice_seq})
                         catat = getattr(app.state, "catat_kata", None)
                         if catat is not None:                   # ke Riwayat (dengan klip kamera browser bila sedang jalan)
-                            asyncio.get_running_loop().run_in_executor(None, catat, sekolah_id, "", "Kamera browser", s.notice)
+                            asyncio.get_running_loop().run_in_executor(None, catat, sekolah_id, "", "Kamera browser", s.notice, s.note)
                         pemberi = getattr(app.state, "pemberi", None)
                         if pemberi is not None:                # teks kata tidak ikut: hanya jenis, sumber, dan waktu
                             try:
@@ -287,6 +295,9 @@ def pasang_suara(app: FastAPI, toko: Toko, buat_pengenal: Callable[[], object] =
                     data = pesan.get("bytes")
                     if data is not None and len(data) <= MAKS_PESAN_BYTE:
                         sumber.masuk(data)
+                        cincin = getattr(app.state, "cincin_suara", None)
+                        if cincin is not None:                  # ke penyangga memori (hanya bila sekolah menyalakan perekaman suara)
+                            cincin.masuk(sekolah_id, "", data)
 
             tugas = [asyncio.create_task(kirim_perubahan()), asyncio.create_task(terima())]
             await asyncio.wait(tugas, return_when=asyncio.FIRST_COMPLETED)

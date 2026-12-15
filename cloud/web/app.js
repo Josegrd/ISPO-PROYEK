@@ -140,7 +140,35 @@
     const hidup = $("utama").dataset.kamera === "hidup";
     $("grid").hidden = hidup || !cctv.length;
     $("strip").hidden = !hidup || !cctv.length;
-    renderGrid(cctv); renderStrip(cctv); renderDaftarCctv(cctv);
+    renderGrid(cctv); renderStrip(cctv); renderDaftarCctv(cctv); renderTerlewat();
+  }
+
+  // Tombol "kejadian terlewat": guru melihat bullying yang tidak dibunyikan alarm, lalu ±30 detik terakhir kamera itu disimpan sebagai data latih.
+  // Dibuat ulang hanya bila daftar kamera berubah (bukan tiap pembaruan status), supaya klik tidak hilang.
+  let tandaTerlewat = "";
+  function renderTerlewat() {
+    const daftar = [...sumber.entries()];
+    const box = $("terlewat");
+    box.hidden = !daftar.length;
+    const tanda = daftar.map(([k, s]) => k + "|" + s.nama).join(";");
+    if (tanda === tandaTerlewat) return;
+    tandaTerlewat = tanda; box.textContent = "";
+    for (const [kunci, s] of daftar) {
+      const b = node("button", daftar.length > 1 ? "Terlewat: " + s.nama : "Simpan kejadian terlewat");
+      b.type = "button"; b.title = "Ada bullying yang tidak membunyikan alarm? Simpan ±30 detik terakhir sebagai data latih.";
+      b.addEventListener("click", () => kirimTerlewat(kunci));
+      box.append(b);
+    }
+  }
+
+  function kabari(teks) {
+    galatServer = teks; perbaruiTampilan();
+    setTimeout(() => { if (galatServer === teks) { galatServer = ""; perbaruiTampilan(); } }, 5000);
+  }
+
+  function kirimTerlewat(kunci) {
+    if (wsPantau && wsPantau.readyState === WebSocket.OPEN) wsPantau.send(JSON.stringify({ aksi: "terlewat", kunci }));
+    else kabari("Belum tersambung ke server. Coba lagi sebentar.");
   }
 
   function renderGrid(cctv) {
@@ -195,6 +223,8 @@
         s2.status = d; sumber.set(d.kunci, s2); periksaAlarm(d.kunci, d);
       } else if (d.tipe === "hilang") {
         sumber.delete(d.kunci); alarmTerakhir.delete(d.kunci);
+      } else if (d.tipe === "terlewat") {
+        kabari(d.pesan || "Selesai.");
       } else if (d.tipe === "kata") {
         tampilKata((d.nama ? d.nama + ": " : "") + d.teks);      // suara kamera CCTV; teksnya sudah tersensor di server
       }
@@ -242,7 +272,7 @@
     if (d.ok === false && d.error) { galatServer = d.error; perbaruiTampilan(); if (!siap) hentikan(); return; }
     if (!siap) {
       siap = true; kunciSendiri = d.kunci || ""; tulang = d.tulang || [];
-      galatServer = d.klip ? "Terhubung. Klip kejadian disimpan" + (d.samarkan ? " (kepala dipikselkan)." : ".") : "Terhubung. Klip tidak disimpan.";
+      galatServer = d.klip ? "Terhubung. Klip kejadian disimpan" + " (apa adanya, sebagai barang bukti)." : "Terhubung. Klip tidak disimpan.";
       perbaruiTampilan(); kirimFrame();
       setTimeout(() => { if (jalan) { galatServer = ""; perbaruiTampilan(); } }, 4000);
       return;
@@ -493,7 +523,7 @@
 
   async function bukaAtur() {
     const r = await api("/api/sekolah");
-    if (r.status === 200) { $("atur-klip").checked = !!r.data.unggah_klip; $("atur-samar").checked = !!r.data.samarkan_klip; $("atur-hari").value = r.data.retensi_hari;
+    if (r.status === 200) { $("atur-klip").checked = !!r.data.unggah_klip; $("atur-suara").checked = !!r.data.rekam_suara; $("atur-alarm").checked = !!r.data.alarm_otomatis; $("atur-hari").value = r.data.retensi_hari;
       $("ai-aktif").checked = !!r.data.ai_aktif; $("ai-ortu").checked = false; $("ai-aktif").disabled = !r.data.ai_tersedia;
       $("ai-pesan").textContent = r.data.ai_tersedia ? "" : "Kunci AI belum dipasang di server, jadi fitur ini belum bisa dinyalakan."; }
     $("atur-pesan").textContent = ""; $("wa-pesan").textContent = "";
@@ -530,11 +560,28 @@
       : r.data.terkirim ? "Pesan tes terkirim. Periksa WhatsApp Anda." : "Belum terkirim: " + (r.data.keterangan || "alasan tidak diketahui");
   }
 
+  // Mencentang Simpan klip = persetujuan orang tua untuk wajah terlihat, suara kata kasar, dan AI: pilihan bawaannya ikut berubah
+  // (admin masih bisa mengubahnya sebelum menyimpan).
+  $("atur-klip").addEventListener("change", () => {
+    $("atur-suara").checked = $("atur-klip").checked;
+  });
+
   async function simpanAtur() {
-    const r = await api("/api/sekolah/pengaturan", { unggah_klip: $("atur-klip").checked, samarkan_klip: $("atur-samar").checked,
-      retensi_hari: parseInt($("atur-hari").value, 10), setuju_orang_tua: $("atur-ortu").checked });
-    $("atur-pesan").textContent = r.status === 200 ? "Tersimpan." : (r.data.error || "Gagal menyimpan.");
-    if (r.status === 200) { $("atur-ortu").checked = false; $("ai-aktif").checked = !!r.data.ai_aktif; perbaruiAi(); }
+    const setuju = $("atur-ortu").checked, suara = $("atur-suara").checked;
+    const r = await api("/api/sekolah/pengaturan", { unggah_klip: $("atur-klip").checked,
+      retensi_hari: parseInt($("atur-hari").value, 10), setuju_orang_tua: setuju });
+    let pesan = r.status === 200 ? "Tersimpan." : (r.data.error || "Gagal menyimpan.");
+    if (r.status === 200) {
+      const al = await api("/api/sekolah/alarm", { otomatis: $("atur-alarm").checked });
+      if (al.status !== 200) pesan = al.data.error || "Pilihan alarm belum tersimpan.";
+      let akhir = r.data;
+      if (suara !== !!r.data.rekam_suara) {                  // pilihan suara berbeda dari hasil otomatis: kirim sendiri
+        const u = await api("/api/sekolah/suara", { aktif: suara, setuju_orang_tua: setuju });
+        if (u.status === 200) akhir = u.data; else pesan = u.data.error || "Suara belum tersimpan.";
+      }
+      $("atur-ortu").checked = false; $("ai-aktif").checked = !!akhir.ai_aktif; $("atur-suara").checked = !!akhir.rekam_suara; perbaruiAi();
+    }
+    $("atur-pesan").textContent = pesan;
   }
 
   function tutupDialog(ev) { const id = ev.currentTarget.dataset.tutup; $(id).close(); }
@@ -567,7 +614,15 @@
     if (ctxAudio && ctxAudio.state === "suspended") ctxAudio.resume();
     if (ctxSuara && ctxSuara.state === "suspended") ctxSuara.resume();
   }, { passive: true });
-  document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") document.querySelectorAll("dialog[open]").forEach((d) => d.close()); });
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape") document.querySelectorAll("dialog[open]").forEach((d) => d.close());
+    // Spasi = "Sudah diperiksa" saat ada alarm (tidak saat mengetik, memilih, atau ada dialog terbuka)
+    if (ev.code === "Space" && !ev.repeat && !$("ack").hidden && !document.querySelector("dialog[open]")) {
+      const tag = ev.target && ev.target.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || tag === "BUTTON") return;
+      ev.preventDefault(); $("ack").click();
+    }
+  });
 
   token = baca(TOKEN_KEY);
   if (token) bukaUtama(); else layar("masuk");

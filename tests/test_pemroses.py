@@ -97,7 +97,7 @@ def test_frames_become_status_and_ack_is_answered(lingkungan):
         assert hello.pop("kunci").startswith("browser:")                    # supaya halaman tidak memproses statusnya dua kali
         tulang = hello.pop("tulang")                                       # sambungan titik tubuh untuk digambar di layar
         assert len(tulang) == 12 and all(len(e) == 2 for e in tulang)
-        assert hello == {"ok": True, "sekolah": "SMP 29", "klip": False, "samarkan": True}      # klip mati bawaan, kepala disamarkan
+        assert hello == {"ok": True, "sekolah": "SMP 29", "klip": False, "samarkan": False}      # klip mati bawaan; bila hidup: barang bukti apa adanya
         ws.send_bytes(jpeg())
         status = ws.receive_json()
         assert status["ok"] and status["bar"] in ("aman", "tidak_dinilai") and status["people"] == 0
