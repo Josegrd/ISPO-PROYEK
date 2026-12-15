@@ -4,7 +4,7 @@
 (() => {
   "use strict";
   const $ = (id) => document.getElementById(id);
-  let token = null, mode = "cari", merek = [], dipilih = null, sibuk = false, ulangiBuka = 0;
+  let token = null, mode = "cari", merek = [], dipilih = null, sibuk = false, ulangiBuka = 0, antri = new Set(), kejadianBuka = null, adaPenyambung = false;
 
   function node(tag, teks, kelas) {
     const e = document.createElement(tag);
@@ -45,7 +45,19 @@
 
   function kunci(sibukBaru) {
     sibuk = sibukBaru;
-    for (const id of ["kc-cari-tombol", "kc-tes", "kc-simpan", "ks-cari"]) $(id).disabled = sibukBaru;
+    for (const id of ["kc-tes", "kc-simpan"]) $(id).disabled = sibukBaru || !adaPenyambung;      // tombol cari tidak pernah dimatikan: tombol itu juga "muat ulang"
+    if (!sibukBaru && antri.size) { const f = antri.values().next().value; antri.delete(f); setTimeout(f, 0); }              // tekanan yang tertunda dijalankan setelah pekerjaan selesai
+  }
+
+  // Tombol cari selalu bisa ditekan. Penyambung belum tersambung: periksa ulang sambungan. Masih ada pekerjaan lain: ingat, jalankan setelah selesai.
+  async function bisaCari(fungsi, infoId) {
+    if (sibuk) { antri.add(fungsi); $(infoId).textContent = "Masih ada pekerjaan lain. Pencarian ini jalan sendiri setelah selesai."; return false; }
+    if (!adaPenyambung) {
+      $(infoId).textContent = "Memeriksa Penyambung…";
+      if (kejadianBuka) await buka(kejadianBuka);           // buka() mencari sendiri bila Penyambung sudah tersambung
+      return false;
+    }
+    return true;
   }
 
   function badanForm(aksi) {
@@ -83,6 +95,7 @@
   }
 
   async function cari() {
+    if (!(await bisaCari(cari, "kc-info"))) return;
     kunci(true); $("kc-info").textContent = "Mencari kamera di jaringan sekolah…"; $("kc-ditemukan").textContent = ""; dipilih = null; tampilkanMode();
     const r = await perintah({ aksi: "cari" });
     kunci(false);
@@ -178,6 +191,7 @@
   }
 
   async function cariSensor() {
+    if (!(await bisaCari(cariSensor, "ks-info"))) return;
     kunci(true); $("ks-info").textContent = "Mencari papan di sekitar… (sekitar 6 detik)"; $("ks-ditemukan").textContent = "";
     const r = await perintah({ aksi: "cari_sensor" });
     kunci(false);
@@ -205,7 +219,7 @@
   }
 
   async function buka(ev) {
-    const d = ev.detail || {}; token = d.token;
+    const d = ev.detail || {}; token = d.token; kejadianBuka = ev;
     $("kelola-cctv").hidden = !d.admin; $("kelola-sensor").hidden = !d.admin;
     if (!d.admin) return;
     const r = await api("/api/penghubung");
@@ -218,14 +232,14 @@
     for (const p of daftar) { const o = node("option", p.nama + (daring.has(p.id) ? " (tersambung)" : " (tidak tersambung)")); o.value = p.id; o.disabled = !daring.has(p.id); pilih.append(o); }
     const ada = daftar.some((p) => daring.has(p.id));
     if (ada) pilih.value = String(daftar.find((p) => daring.has(p.id)).id);
-    for (const id of ["kc-cari-tombol", "kc-tes", "kc-simpan"]) $(id).disabled = !ada;
-    const belum = "Belum ada Penyambung yang tersambung, jadi tombol cari belum bisa dipakai. Nyalakan program Penyambung di komputer sekolah. Halaman ini mencoba lagi sendiri tiap 5 detik.";
+    adaPenyambung = ada;
+    for (const id of ["kc-tes", "kc-simpan"]) $(id).disabled = !ada || sibuk;
+    const belum = "Belum ada Penyambung yang tersambung. Nyalakan program Penyambung di komputer sekolah, lalu tekan tombol cari lagi (halaman ini juga mencoba sendiri tiap 5 detik).";
     $("kc-info").textContent = ada ? "" : belum;
     $("ks-info").textContent = ada ? "" : belum;
     clearTimeout(ulangiBuka);
     if (!ada && $("dlg-kamera").open) ulangiBuka = setTimeout(() => buka(ev), 5000);          // penghubung baru dinyalakan: tombol aktif sendiri tanpa menutup dialog
     tampilkanMode();
-    $("ks-cari").disabled = !ada;
     if (ada) { await muatDaftar(); await muatSensor(); cari(); }                            // pencarian otomatis saat dialog dibuka; berurutan: penghubung menerima satu perintah sekaligus
   }
 
