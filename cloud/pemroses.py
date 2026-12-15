@@ -11,11 +11,12 @@ from __future__ import annotations
 import asyncio
 import json
 import threading
+import traceback
 from pathlib import Path
 from typing import Callable
 from urllib.parse import urlsplit
 
-from fastapi import FastAPI, WebSocket
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
@@ -130,6 +131,7 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
             sesi = SesiKamera(engine, riwayat, toko, toko.perangkat_browser(sekolah_id))
             await ws.send_json({"ok": True, "sekolah": pengaturan["nama"], "klip": pengaturan["unggah_klip"],
                                 "samarkan": pengaturan["samarkan_klip"]})
+            print(f"[kamera] sesi dimulai: sekolah {sekolah_id}, aktif {kapasitas.aktif()}", flush=True)
             while True:
                 pesan = await asyncio.wait_for(ws.receive(), IDLE_S)
                 if pesan["type"] == "websocket.disconnect":
@@ -145,11 +147,20 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
                         await ws.send_json({"ok": True, "ack": await run_in_threadpool(sesi.ack)})
         except asyncio.TimeoutError:
             pass                                          # sesi diam terlalu lama: ditutup
-        except Exception:
-            pass                                          # klien putus atau mesin gagal: sesi ditutup, server tetap hidup
+        except WebSocketDisconnect:
+            pass                                          # klien menutup sambungan: wajar
+        except Exception as exc:                          # mesin gagal: sesi ditutup, server tetap hidup, TAPI jangan diam
+            print(f"[kamera] sesi sekolah {sekolah_id} gagal: {exc.__class__.__name__}: {exc}", flush=True)
+            traceback.print_exc()
+            try:
+                await ws.send_json({"ok": False, "error": f"Mesin deteksi di server gagal ({exc.__class__.__name__}). "
+                                                          "Lapor ke pengelola; lognya sudah tercatat."})
+            except Exception:
+                pass                                      # sambungan sudah putus
         finally:
             if sesi is not None:
                 await run_in_threadpool(sesi.tutup)
+                print(f"[kamera] sesi selesai: sekolah {sekolah_id}", flush=True)
             kapasitas.lepas(sekolah_id)
             try:
                 await ws.close()

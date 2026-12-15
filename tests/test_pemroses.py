@@ -127,3 +127,35 @@ def test_capacity_counter_never_goes_negative():
     k.lepas(1)
     k.lepas(1)                                                                      # lepas ganda tidak membuat kapasitas negatif
     assert k.aktif() == 1 and k.ambil(1)
+
+
+def test_a_failing_engine_tells_the_browser_why_logs_it_and_releases_the_slot(tmp_path, capsys):
+    toko = Toko(tmp_path / "gagal.db")
+    app = create_app(toko, kode_daftar=UNDANGAN)
+
+    def engine_rusak(riwayat):
+        raise OSError("model tidak bisa dimuat")
+
+    kapasitas = pasang_kamera(app, toko, tmp_path, buat_engine=engine_rusak, kapasitas=Kapasitas(maks_total=1, maks_sekolah=1))
+    with TestClient(app) as c:
+        c.post("/api/daftar", json={"sekolah": "S", "email": "a@b.id", "sandi": "sandi-panjang-1", "undangan": UNDANGAN})
+        token = c.post("/api/masuk", json={"email": "a@b.id", "sandi": "sandi-panjang-1"}).json()["token"]
+        for _ in range(2):                                   # dua kali: tempatnya harus kembali setelah galat pertama
+            with c.websocket_connect("/ws/kamera", headers=ORIGIN) as ws:
+                ws.send_json({"token": token})
+                pesan = ws.receive_json()
+                assert pesan["ok"] is False and "OSError" in pesan["error"] and "gagal" in pesan["error"]
+        assert kapasitas.aktif() == 0
+    keluar = capsys.readouterr().out
+    assert "[kamera] sesi sekolah 1 gagal: OSError: model tidak bisa dimuat" in keluar        # tercatat di log, tidak diam
+    toko.tutup()
+
+
+def test_a_normal_session_is_logged_start_and_end(lingkungan, capsys):
+    c, token, _ = lingkungan
+    with c.websocket_connect("/ws/kamera", headers=ORIGIN) as ws:
+        ws.send_json({"token": token})
+        assert ws.receive_json()["ok"] is True
+    time.sleep(0.3)
+    keluar = capsys.readouterr().out
+    assert "[kamera] sesi dimulai: sekolah 1" in keluar and "[kamera] sesi selesai: sekolah 1" in keluar

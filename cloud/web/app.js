@@ -6,7 +6,7 @@
   const TOKEN_KEY = "sahabat-token";
   const FRAME_MS = 100;            // sasaran 10 frame per detik; frame berikutnya dikirim setelah jawaban datang
   let token = null, ws = null, stream = null, jalan = false, siap = false, alarmTerakhir = null, ctxAudio = null, kunciLayar = null;
-  let kirimMulai = 0;
+  let kirimMulai = 0, galatServer = "";
 
   const simpanToken = (t) => { try { t ? sessionStorage.setItem(TOKEN_KEY, t) : sessionStorage.removeItem(TOKEN_KEY); } catch (e) { /* diabaikan */ } };
   const bacaToken = () => { try { return sessionStorage.getItem(TOKEN_KEY); } catch (e) { return null; } };
@@ -95,7 +95,7 @@
     let d;
     try { d = JSON.parse(ev.data); } catch (e) { return; }
     if (d.ack !== undefined) return;
-    if (d.ok === false && d.error) { $("info").textContent = d.error; if (!siap) hentikan(); return; }
+    if (d.ok === false && d.error) { galatServer = d.error; $("info").textContent = d.error; if (!siap) hentikan(); return; }
     if (!siap) {
       siap = true;
       $("info").textContent = d.klip ? "Terhubung. Klip kejadian disimpan" + (d.samarkan ? " (kepala dipikselkan)." : ".") : "Terhubung. Klip tidak disimpan.";
@@ -116,12 +116,12 @@
     }
     const v = $("video"); v.srcObject = stream; await v.play().catch(() => {});
     try { if (navigator.wakeLock) kunciLayar = await navigator.wakeLock.request("screen"); } catch (e) { /* tidak wajib */ }
-    jalan = true; siap = false; alarmTerakhir = null;
+    jalan = true; siap = false; alarmTerakhir = null; galatServer = "";
     $("mulai").hidden = true; $("henti").hidden = false; $("setuju-rekam").disabled = true;
     ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws/kamera");
     ws.onopen = () => ws.send(JSON.stringify({ token }));
     ws.onmessage = terimaPesan;
-    ws.onclose = () => { if (jalan) { $("info").textContent = "Sambungan ke server terputus."; hentikan(); } };
+    ws.onclose = () => { if (jalan) { $("info").textContent = galatServer || "Sambungan ke server terputus."; hentikan(); } };
     ctxAudio = ctxAudio || new (window.AudioContext || window.webkitAudioContext)();   // dibuat dari klik pengguna
   }
 
