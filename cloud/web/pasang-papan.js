@@ -27,13 +27,14 @@ async function ambilBerkas(varian, b) {
   return data;
 }
 
-// Alamat siaran jaringan sekolah dari komputer penghubung (bila ada yang menyala); admin bisa mengubahnya.
+// Alamat komputer penghubung di jaringan sekolah (unicast), bila ada yang menyala; admin bisa mengubahnya. Alamat SIARAN (x.x.x.255) sengaja bukan bawaan:
+// diuji pada papan asli, paket yang sampai turun dari ±10 per detik (unicast) menjadi ±0,2 per detik, sehingga sensor sering terbaca "tanpa data".
 async function isiTujuan() {
   const d = await ambilJson("/api/penghubung");
   const daring = (d.data.daring || [])[0];
-  if (!daring) { $("tujuan-info").textContent = "Isi alamat siaran jaringan sekolah (mis. 192.168.1.255). Penghubung belum menyala, jadi tidak bisa diisi otomatis."; return; }
+  if (!daring) { $("tujuan-info").textContent = "Isi alamat komputer penghubung di jaringan sekolah (mis. 192.168.1.20). Penghubung belum menyala, jadi tidak bisa diisi otomatis."; return; }
   const r = await ambilJson(`/api/penghubung/${daring}/perintah`, { aksi: "info_jaringan" });
-  if (r.data.ok && r.data.siaran) { $("tujuan").value = r.data.siaran; $("tujuan-info").textContent = `Diisi otomatis dari komputer penghubung (${r.data.ip}). Alamat siaran membuat papan tetap terdengar walau komputer penghubung berganti.`; }
+  if (r.data.ok && r.data.ip) { $("tujuan").value = r.data.ip; $("tujuan-info").textContent = `Diisi otomatis: komputer penghubung (${r.data.ip}). Beri komputer ini alamat tetap di router (reservasi DHCP); bila alamatnya berubah, papan harus dipasang ulang.`; }
 }
 
 async function mulai() {

@@ -28,8 +28,8 @@
       <label>Nama WiFi sekolah (2,4 GHz) <input id="ssid" type="text" maxlength="32" required></label>
       <label>Kata sandi WiFi <input id="sandi" type="password" maxlength="63" autocomplete="new-password"> <span class="catatan">Kosongkan hanya untuk WiFi terbuka.</span></label>
       <label>Node ID papan <input id="node" type="number" min="0" max="255" value="1" required> <span class="catatan">Beda untuk tiap papan di jaringan yang sama (1, 2, 3…). Papan didaftarkan lewat angka ini.</span></label>
-      <label>Alamat tujuan paket <input id="tujuan" type="text" placeholder="192.168.1.255" required>
-        <span class="catatan" id="tujuan-info">Alamat siaran jaringan sekolah, supaya komputer penghubung boleh berganti tanpa mengubah papan.</span></label>
+      <label>Alamat tujuan paket <input id="tujuan" type="text" placeholder="192.168.1.20" required>
+        <span class="catatan" id="tujuan-info">Alamat komputer penghubung di jaringan sekolah (papan mengirim datanya ke sini).</span></label>
       <label class="setuju"><input id="mengerti" type="checkbox"> Saya mengerti ini menimpa isi papan yang dipilih.</label>
       <div class="baris"><button id="pasang-tombol" type="submit" disabled>Pilih papan dan pasang</button></div>
       <progress id="kemajuan" max="100" value="0" hidden></progress>

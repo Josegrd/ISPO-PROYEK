@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import asyncio
 import collections
+import functools
 import json
 import os
 import re
@@ -376,6 +377,21 @@ async def _sesi(konfig: dict, sumber: dict, henti: asyncio.Event, log, buka_audi
         alarm: dict[int, int] = {}
         nama = {k["id"]: k["nama"] for k in konfig["kamera"]}
 
+        kerja_perintah: set[asyncio.Task] = set()
+        minta_muat_ulang = asyncio.Event()
+
+        async def kerjakan_perintah(rid: int, d: dict) -> None:
+            """Perintah dari halaman web (pindai, kalibrasi 30-120 detik, dst.) berjalan di thread dan jawabannya dikirim bila sudah siap."""
+            from .perintah import jalankan_perintah
+            hasil = await asyncio.get_running_loop().run_in_executor(None, functools.partial(jalankan_perintah, sensors=sensors), d)
+            await ws.send(json.dumps({"jawab": rid, **hasil}))
+            if hasil.get("muat_ulang"):
+                minta_muat_ulang.set()
+
+        async def pemuat_ulang() -> None:
+            await minta_muat_ulang.wait()
+            raise MuatUlang()                                                        # daftar kamera atau sensor berubah: sambung ulang dengan daftar baru
+
         async def penerima() -> None:
             async for pesan in ws:
                 try:
@@ -385,11 +401,9 @@ async def _sesi(konfig: dict, sumber: dict, henti: asyncio.Event, log, buka_audi
                 if isinstance(d, dict) and "perintah" in d:
                     rid = d["perintah"]
                     if isinstance(rid, int) and not isinstance(rid, bool):
-                        from .perintah import jalankan_perintah
-                        hasil = await asyncio.get_running_loop().run_in_executor(None, jalankan_perintah, d)
-                        await ws.send(json.dumps({"jawab": rid, **hasil}))
-                        if hasil.get("muat_ulang"):
-                            raise MuatUlang()
+                        kerja = asyncio.create_task(kerjakan_perintah(rid, d))         # di tugas sendiri: pembaca pesan (konfirmasi frame) tidak boleh berhenti
+                        kerja_perintah.add(kerja)
+                        kerja.add_done_callback(kerja_perintah.discard)
                     continue
                 cid = d.get("kamera")
                 if cid not in balasan:
@@ -522,7 +536,7 @@ async def _sesi(konfig: dict, sumber: dict, henti: asyncio.Event, log, buka_audi
                         f"(~{s['byte'] * 8 / LAPOR_S / 1e6:.1f} Mbps), waktu jawab server {rtt}")
                     s.update(kirim=0, byte=0, rtt=0.0, jawab=0)
 
-        tugas = [asyncio.create_task(penerima())] + ([asyncio.create_task(pengirim_detak())] if not diterima and not sensors else []) \
+        tugas = [asyncio.create_task(penerima()), asyncio.create_task(pemuat_ulang())] + ([asyncio.create_task(pengirim_detak())] if not diterima and not sensors else []) \
             + ([asyncio.create_task(pelapor())] if diterima else []) + ([asyncio.create_task(pengirim_ruview())] if antre_ruview is not None else [])
         tugas = tugas + [asyncio.create_task(pengirim(c)) for c in diterima] \
             + [asyncio.create_task(pengirim_audio(c)) for c in audio_ok] + ([asyncio.create_task(pengirim_sensor())] if sensors else [])
@@ -530,6 +544,8 @@ async def _sesi(konfig: dict, sumber: dict, henti: asyncio.Event, log, buka_audi
         try:
             selesai, _ = await asyncio.wait([*tugas, penunggu], return_when=asyncio.FIRST_COMPLETED)
         finally:
+            for k in list(kerja_perintah):
+                k.cancel()
             for sn, fn in pendengar_ruview:                          # sensor hidup lebih lama dari sambungan: salinan lama tidak boleh menumpuk di sambungan berikutnya
                 sn.hapus_pendengar(fn)
             for t in [*tugas, penunggu]:

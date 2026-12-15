@@ -21,7 +21,7 @@ from sahabat.merek import MEREK, alamat_merek, pasang_login, samarkan
 from . import inti
 
 MAKS_PANJANG = 300
-AKSI = ("daftar", "cari", "uji", "tambah", "hapus", "daftar_sensor", "cari_sensor", "tambah_sensor", "hapus_sensor", "info_jaringan")
+AKSI = ("daftar", "cari", "uji", "tambah", "hapus", "daftar_sensor", "cari_sensor", "tambah_sensor", "hapus_sensor", "info_jaringan", "kalibrasi_sensor")
 PORT_SENSOR = 5005                  # port UDP bawaan firmware RuView
 
 
@@ -212,7 +212,15 @@ def cari_papan(sensor_terdaftar: list[dict], detik: float = 6.0, tidur: Callable
     return hasil
 
 
-def jalankan_perintah(d: dict, *, cari: Callable | None = None, pindai: Callable | None = None, cari_sensor: Callable | None = None, stream_onvif: Callable | None = None, uji: Callable | None = None,
+def kalibrasi_sensor(sensor, detik: int, tidur: Callable = None) -> dict | None:
+    """Merekam dasar ruangan tenang selama `detik` pada sensor yang SEDANG berjalan, lalu memakainya. None bila data kurang (papan tidak mengirim)."""
+    import time
+    (tidur or time.sleep)(detik)
+    return sensor.kalibrasi()
+
+
+def jalankan_perintah(d: dict, *, cari: Callable | None = None, pindai: Callable | None = None, cari_sensor: Callable | None = None,
+                      sensors: dict | None = None, tidur: Callable | None = None, stream_onvif: Callable | None = None, uji: Callable | None = None,
                       muat: Callable = inti.muat, simpan: Callable = inti.simpan) -> dict:
     """Satu perintah -> satu jawaban dict. Kesalahan yang boleh dilihat guru dikembalikan sebagai {"ok": False, "error": ...}."""
     try:
@@ -225,7 +233,24 @@ def jalankan_perintah(d: dict, *, cari: Callable | None = None, pindai: Callable
         if aksi == "info_jaringan":
             return {"ok": True, **info_jaringan()}
         if aksi == "daftar_sensor":
-            return {"ok": True, "sensor": [{"id": c["id"], "nama": c["nama"], **sumber_sensor(c)} for c in muat().get("sensor", [])]}
+            return {"ok": True, "sensor": [{"id": c["id"], "nama": c["nama"], "dikalibrasi": bool(c.get("dasar")), **sumber_sensor(c)} for c in muat().get("sensor", [])]}
+        if aksi == "kalibrasi_sensor":
+            nomor, detik = _angka(d, "id", -1, 0, 3), _angka(d, "detik", 30, 10, 120)
+            sensor = (sensors or {}).get(nomor)
+            if sensor is None:
+                raise inti.PenghubungError("Sensor itu belum berjalan di penghubung. Tunggu beberapa detik setelah menambahkannya, atau periksa penghubung.")
+            if sensor.status()["tingkat"] == "tanpa_data":
+                raise inti.PenghubungError("Papan belum mengirim data (chip masih 'tanpa data'). Periksa papan menyala dan tersambung WiFi, lalu ulangi.")
+            sensor.kosongkan_turbulensi()
+            dasar = kalibrasi_sensor(sensor, detik, tidur)
+            if dasar is None:
+                raise inti.PenghubungError("Data terlalu sedikit untuk kalibrasi. Pastikan papan mengirim data selama perekaman, lalu ulangi.")
+            data = muat()
+            for c in data.get("sensor", []):
+                if c["id"] == nomor:
+                    c["dasar"] = dasar                                # tersimpan: berlaku lagi saat penghubung dinyalakan ulang
+            simpan(data)
+            return {"ok": True, "dasar": {"median": round(dasar["median"], 4), "sebaran": round(dasar["sebaran"], 4), "n": dasar["n"]}}
         if aksi == "cari_sensor":
             return {"ok": True, "papan": (cari_sensor or cari_papan)(muat().get("sensor", []))}
         if aksi == "tambah_sensor":

@@ -593,9 +593,9 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
                 pass
 
     # ---------------------------------------------------------------- perintah dari halaman guru ke penghubung
-    AKSI_PERINTAH = ("daftar", "cari", "uji", "tambah", "hapus", "daftar_sensor", "cari_sensor", "tambah_sensor", "hapus_sensor", "info_jaringan")
+    AKSI_PERINTAH = ("daftar", "cari", "uji", "tambah", "hapus", "daftar_sensor", "cari_sensor", "tambah_sensor", "hapus_sensor", "info_jaringan", "kalibrasi_sensor")
     TUNGGU_PERINTAH_S = {"cari": 25.0, "uji": 30.0, "tambah": 40.0, "daftar": 10.0, "hapus": 10.0,
-                         "daftar_sensor": 10.0, "cari_sensor": 20.0, "tambah_sensor": 15.0, "hapus_sensor": 10.0, "info_jaringan": 10.0}
+                         "daftar_sensor": 10.0, "cari_sensor": 20.0, "tambah_sensor": 15.0, "hapus_sensor": 10.0, "info_jaringan": 10.0, "kalibrasi_sensor": 170.0}
 
     def admin_dari(request: Request, ubah: bool = False) -> dict | None:
         """Pengguna dari token Bearer, atau dari cookie sesi (halaman yang dibuka di tab baru, mis. Pasang papan). Permintaan yang MENGUBAH atau memerintah dan

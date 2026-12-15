@@ -143,8 +143,12 @@
     if (!r.data.sensor.length) ul.append(node("li", "Belum ada papan terdaftar."));
     for (const s of r.data.sensor) {
       const li = node("li");
-      li.append(node("div", s.nama, "judul"), node("div", s.node !== null ? `node ID ${s.node}` : (s.ip ? `alamat ${s.ip}` : "papan mana pun"), "rinci"));
-      const b = node("button", "Hapus"); b.type = "button";
+      li.append(node("div", s.nama, "judul"),
+                node("div", (s.node !== null ? `node ID ${s.node}` : (s.ip ? `alamat ${s.ip}` : "papan mana pun")) + (s.dikalibrasi ? " · sudah dikalibrasi" : " · BELUM dikalibrasi (chip abu-abu)"), "rinci"));
+      const kal = node("button", s.dikalibrasi ? "Kalibrasi ulang" : "Kalibrasi"); kal.type = "button"; kal.disabled = sibuk;
+      kal.addEventListener("click", () => kalibrasi(s));
+      li.append(kal);
+      const b = node("button", "Hapus"); b.type = "button"; b.disabled = sibuk;
       b.addEventListener("click", async () => {
         if (sibuk) return;
         kunci(true); $("ks-info").textContent = "Menghapus…";
@@ -154,6 +158,23 @@
       });
       li.append(b); ul.append(li);
     }
+  }
+
+  // Kalibrasi dasar: papan merekam seberapa "tenang" ruangan, sebagai pembanding untuk gerakan. Orang di area papan harus diam atau keluar selama perekaman,
+  // kalau tidak, dasarnya terlalu longgar dan gerakan kecil tidak terbaca.
+  const DETIK_KALIBRASI = 30, ABA_ABA_S = 8;
+  async function kalibrasi(s) {
+    if (sibuk) { $("ks-info").textContent = "Penghubung masih mengerjakan perintah lain (mis. pencarian kamera otomatis). Tunggu beberapa detik, lalu tekan Kalibrasi lagi."; return; }
+    kunci(true);
+    for (let n = ABA_ABA_S; n > 0; n--) { $("ks-info").textContent = `Kalibrasi "${s.nama}": KOSONGKAN area papan atau duduk tanpa bergerak. Mulai dalam ${n} detik…`; await new Promise((r) => setTimeout(r, 1000)); }
+    const mulai = Date.now();
+    const hitung = setInterval(() => { $("ks-info").textContent = `Merekam dasar ruangan… jangan bergerak. Sisa ${Math.max(0, DETIK_KALIBRASI - Math.round((Date.now() - mulai) / 1000))} detik.`; }, 500);
+    const r = await perintah({ aksi: "kalibrasi_sensor", id: s.id, detik: DETIK_KALIBRASI });
+    clearInterval(hitung);
+    kunci(false);
+    $("ks-info").textContent = r.data.ok ? `Selesai: dasar tersimpan (${r.data.dasar.n} detik data). Chip sensor sekarang menunjukkan "tenang"; coba berjalan di dekat papan.`
+                                         : (r.data.error || "Kalibrasi gagal.");
+    muatSensor();
   }
 
   async function cariSensor() {

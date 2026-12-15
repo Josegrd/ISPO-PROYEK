@@ -210,7 +210,7 @@ def test_tambah_sensor_lewat_node_id_menyimpan_sumber_node_dan_memuat_ulang():
     assert r == {"ok": True, "id": 0, "muat_ulang": True}
     assert p.data["sensor"][0]["port"] == "udp:5005#3" and p.data["sensor"][0]["nama"] == "Kelas 7A"
     r, _ = jalan({"aksi": "daftar_sensor"}, p)
-    assert r["sensor"] == [{"id": 0, "nama": "Kelas 7A", "node": 3, "ip": None}]
+    assert r["sensor"] == [{"id": 0, "nama": "Kelas 7A", "dikalibrasi": False, "node": 3, "ip": None}]
 
 
 @pytest.mark.parametrize("d", [{"nama": "A"}, {"nama": "A", "node": 256}, {"nama": "A", "node": -1}, {"nama": "A", "node": "1"}, {"nama": "A", "node": True},
@@ -290,3 +290,47 @@ def test_cookie_sesi_boleh_membaca_tetapi_perintah_wajib_dari_situs_yang_sama(li
         ws.receive_json()
         assert c.post(f"/api/penghubung/{pid}/perintah", json={"aksi": "daftar"}).status_code == 401                                  # tanpa Origin: ditolak
         assert c.post(f"/api/penghubung/{pid}/perintah", json={"aksi": "daftar"}, headers={"origin": "http://situs-asing.example"}).status_code == 401
+
+
+# ------------------------------------------------------------------------ kalibrasi dari halaman web
+class SensorTiruan:
+    def __init__(self, tingkat="belum_kalibrasi", dasar=None):
+        self._tingkat, self._dasar, self.dikosongkan = tingkat, dasar, False
+
+    def status(self):
+        return {"tingkat": self._tingkat}
+
+    def kosongkan_turbulensi(self):
+        self.dikosongkan = True
+
+    def kalibrasi(self):
+        return self._dasar
+
+
+def test_kalibrasi_sensor_merekam_selama_detik_yang_diminta_memakai_dasar_dan_menyimpannya():
+    p = Penyimpan()
+    jalan({"aksi": "tambah_sensor", "nama": "A", "node": 1}, p)
+    tidur = []
+    sensor = SensorTiruan(dasar={"median": 0.02, "sebaran": 0.002, "n": 30})
+    r, _ = jalan({"aksi": "kalibrasi_sensor", "id": 0, "detik": 30}, p, sensors={0: sensor}, tidur=tidur.append)
+    assert r == {"ok": True, "dasar": {"median": 0.02, "sebaran": 0.002, "n": 30}} and tidur == [30] and sensor.dikosongkan
+    assert p.data["sensor"][0]["dasar"]["n"] == 30                                          # tersimpan untuk penyalaan berikutnya
+    assert jalan({"aksi": "daftar_sensor"}, p)[0]["sensor"][0]["dikalibrasi"] is True
+
+
+def test_kalibrasi_sensor_menolak_sensor_tak_berjalan_papan_tanpa_data_dan_data_kurang():
+    p = Penyimpan()
+    jalan({"aksi": "tambah_sensor", "nama": "A", "node": 1}, p)
+    r, _ = jalan({"aksi": "kalibrasi_sensor", "id": 0}, p, sensors={}, tidur=lambda s: None)
+    assert r["ok"] is False and "belum berjalan" in r["error"]
+    r, _ = jalan({"aksi": "kalibrasi_sensor", "id": 0}, p, sensors={0: SensorTiruan("tanpa_data")}, tidur=lambda s: None)
+    assert r["ok"] is False and "belum mengirim data" in r["error"]
+    r, _ = jalan({"aksi": "kalibrasi_sensor", "id": 0}, p, sensors={0: SensorTiruan(dasar=None)}, tidur=lambda s: None)
+    assert r["ok"] is False and "terlalu sedikit" in r["error"] and "dasar" not in p.data["sensor"][0]
+
+
+@pytest.mark.parametrize("d", [{"id": 0, "detik": 9}, {"id": 0, "detik": 121}, {"id": 0, "detik": "30"}, {"id": 0, "detik": True}, {"id": 9}, {"id": "0"}])
+def test_kalibrasi_sensor_menolak_isian_di_luar_rentang(d):
+    p = Penyimpan()
+    r, _ = jalan({"aksi": "kalibrasi_sensor", **d}, p, sensors={0: SensorTiruan(dasar={"median": 1.0, "sebaran": 0.1, "n": 30})}, tidur=lambda s: None)
+    assert r["ok"] is False

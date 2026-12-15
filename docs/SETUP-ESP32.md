@@ -8,13 +8,13 @@ Dibuktikan pada papan ESP32-S3 (revisi v0.2, flash 16 MB) dengan firmware RuView
 ## Jalur cepat tanpa terminal (disarankan untuk sekolah)
 1. Di komputer sekolah, jalankan penghubung (`python -m penghubung jalan`) dan buka SAHABAT sebagai **admin** di **Chrome atau Edge**.
 2. Dialog **Kamera**, bagian **Sensor WiFi**, tombol **Pasang papan baru dari browser**. Colok papan (port COM, kabel data yang baik), isi nama dan kata sandi WiFi, lalu tekan Pasang.
-   Firmware ditulis langsung dari browser (Web Serial); kata sandi WiFi tidak dikirim ke server. Alamat tujuan terisi otomatis dengan **alamat siaran** jaringan sekolah.
+   Firmware ditulis langsung dari browser (Web Serial); kata sandi WiFi tidak dikirim ke server. Alamat tujuan terisi otomatis dengan **alamat komputer penghubung**.
 3. Tunggu ±30 detik, lalu di dialog yang sama tekan **Cari papan di jaringan** dan **Tambah**. Papan didaftarkan lewat **node ID** (bukan alamat IP), jadi tetap dikenali
    walau alamatnya berganti. Beri node ID berbeda untuk tiap papan di jaringan yang sama.
 
 Catatan jujur: pemasangan dari browser sudah diuji bagian-bagiannya (encoder konfigurasi identik byte demi byte dengan skrip resmi, firmware terverifikasi checksum, penemuan papan dan
 pendaftaran diuji dengan papan asli), tetapi **penulisan ke papan lewat Web Serial belum bisa saya uji sendiri** (butuh izin port dari tangan manusia). Bila gagal, jalur terminal di bawah tetap berlaku.
-Alamat siaran mengirim ke semua perangkat di jaringan dan memakai laju radio dasar: cukup untuk beberapa papan, tetapi untuk banyak papan lebih baik alamat unicast (komputer penghubung dengan alamat tetap di router).
+**Jangan memakai alamat siaran (x.x.x.255) sebagai tujuan:** diuji pada papan asli, paket yang sampai turun dari ±10 per detik (alamat komputer) menjadi ±0,2 per detik, sehingga sensor sering "tanpa data" dan kalibrasi gagal. Beri komputer penghubung alamat tetap di router (reservasi DHCP); bila alamatnya berubah, ulangi pemasangan papan.
 
 ## Yang dibutuhkan
 - 1 papan ESP32-S3 yang punya **dua** port USB: satu berlabel **COM/UART** (lewat chip penerjemah) dan satu berlabel **USB** (bawaan chip). Pakai **COM** untuk flash.
