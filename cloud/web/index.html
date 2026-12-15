@@ -138,6 +138,18 @@
         </form>
       </section>
 
+      <section id="kelola-sensor" hidden>
+        <h3>Sensor WiFi (opsional)</h3>
+        <p class="catatan">Papan ESP32-S3 berfirmware RuView memberi indikator gerak tanpa kamera. <b>Tidak wajib</b>: kamera dan alarm bekerja penuh tanpa papan ini.
+          Papan didaftarkan lewat <b>node ID</b>-nya, jadi tetap dikenali walau alamat IP-nya berganti. Cara memasang papan: <code>docs/SETUP-ESP32.md</code>.</p>
+        <h4>Papan terdaftar</h4>
+        <ul id="ks-daftar"></ul>
+        <div class="baris"><button id="ks-cari" type="button">Cari papan di jaringan</button>
+          <a class="tombol-tautan" href="/pasang-papan" target="_blank" rel="noopener">Pasang papan baru dari browser</a></div>
+        <p id="ks-info" class="catatan" role="status"></p>
+        <ul id="ks-ditemukan"></ul>
+      </section>
+
       <h3>Hubungkan penghubung baru</h3>
       <label>Kode dari layar penghubung <input id="kode-pairing" type="text" maxlength="12" autocomplete="off" placeholder="mis. K7M4QX2P"></label>
       <div class="baris"><button id="btn-pairing" type="button">Hubungkan</button></div>

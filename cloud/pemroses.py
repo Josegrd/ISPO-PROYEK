@@ -34,6 +34,7 @@ from sahabat import zone as zona_pantau
 from sahabat.profil_kamera import LABEL as LABEL_POSISI, POSISI
 from sahabat.types import SKELETON_EDGES
 
+from .app import COOKIE_SESI
 from .hub import Hub
 from .rekam_suara import CincinSuara
 from .sesi_kamera import SesiKamera, buat_riwayat, catat_kata_kasar
@@ -248,12 +249,16 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
         response = await call_next(request)
         if not request.url.path.startswith("/api/"):
             response.headers["Content-Security-Policy"] = CSP
-            response.headers["Permissions-Policy"] = "camera=(self), microphone=(self), geolocation=()"
+            response.headers["Permissions-Policy"] = "camera=(self), microphone=(self), serial=(self), geolocation=()"
         return response
 
     @app.get("/", include_in_schema=False)
     async def halaman():
         return FileResponse(WEB_DIR / "index.html")
+
+    @app.get("/pasang-papan", include_in_schema=False)
+    async def halaman_pasang_papan():
+        return FileResponse(WEB_DIR / "pasang-papan.html")
 
     if WEB_DIR.is_dir():
         app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
@@ -588,12 +593,21 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
                 pass
 
     # ---------------------------------------------------------------- perintah dari halaman guru ke penghubung
-    AKSI_PERINTAH = ("daftar", "cari", "uji", "tambah", "hapus")
-    TUNGGU_PERINTAH_S = {"cari": 25.0, "uji": 30.0, "tambah": 40.0, "daftar": 10.0, "hapus": 10.0}
+    AKSI_PERINTAH = ("daftar", "cari", "uji", "tambah", "hapus", "daftar_sensor", "cari_sensor", "tambah_sensor", "hapus_sensor", "info_jaringan")
+    TUNGGU_PERINTAH_S = {"cari": 25.0, "uji": 30.0, "tambah": 40.0, "daftar": 10.0, "hapus": 10.0,
+                         "daftar_sensor": 10.0, "cari_sensor": 20.0, "tambah_sensor": 15.0, "hapus_sensor": 10.0, "info_jaringan": 10.0}
 
-    def admin_dari(request: Request) -> dict | None:
+    def admin_dari(request: Request, ubah: bool = False) -> dict | None:
+        """Pengguna dari token Bearer, atau dari cookie sesi (halaman yang dibuka di tab baru, mis. Pasang papan). Permintaan yang MENGUBAH atau memerintah dan
+        memakai cookie wajib datang dari situs ini (Origin = Host), karena cookie ikut terkirim otomatis oleh situs lain."""
         auth = request.headers.get("authorization", "")
-        return toko.pengguna_dari_token(auth[7:].strip() if auth.lower().startswith("bearer ") else "")
+        if auth.lower().startswith("bearer "):
+            return toko.pengguna_dari_token(auth[7:].strip())
+        if ubah:
+            origin = request.headers.get("origin")
+            if origin is None or urlsplit(origin).netloc.lower() != (request.headers.get("host") or "").lower():
+                return None
+        return toko.pengguna_dari_token(request.cookies.get(COOKIE_SESI, ""))
 
     @app.get("/api/penghubung")
     async def penghubung_daring(request: Request):
@@ -608,7 +622,7 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
     async def perintah_penghubung(dev_id: int, request: Request):
         """Hanya admin sekolah. Meneruskan satu perintah (pindai, tes, tambah, hapus kamera) ke penghubung di jaringan sekolah dan menunggu
         jawabannya. Isi perintah (termasuk kata sandi kamera) tidak disimpan dan tidak dicatat di server."""
-        p = admin_dari(request)
+        p = admin_dari(request, ubah=True)
         if p is None:
             return JSONResponse({"ok": False, "error": "Belum masuk."}, status_code=401)
         if p["peran"] != "admin":
@@ -645,7 +659,7 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
     # ---------------------------------------------------------------- pengaturan per kamera: zona pantau dan posisi kamera
     def kamera_dari(request: Request, kunci, perlu_admin: bool):
         """(pengguna, kunci pengaturan tetap, sesi) untuk kamera yang sedang berjalan di sekolah pengguna, atau JSONResponse galat."""
-        p = admin_dari(request)
+        p = admin_dari(request, ubah=perlu_admin)
         if p is None:
             return JSONResponse({"ok": False, "error": "Belum masuk."}, status_code=401)
         if perlu_admin and p["peran"] != "admin":

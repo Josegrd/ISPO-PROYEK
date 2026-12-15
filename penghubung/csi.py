@@ -76,6 +76,23 @@ def parse_csi(baris: str, t: float) -> Paket | None:
 
 MAGIC_ADR018 = 0xC5110001
 HEADER_ADR018 = 20
+
+
+def node_udp(spek: str) -> int | None:
+    """Node ID dari 'udp:5005#3' (0-255), atau None bila tidak ada. ValueError bila bukan angka dalam rentang."""
+    _, pagar, node = spek.partition("#")
+    if not pagar:
+        return None
+    if not node.isdigit() or not 0 <= int(node) <= 255:
+        raise ValueError("node ID harus 0 sampai 255")
+    return int(node)
+
+
+def node_datagram(data: bytes) -> int | None:
+    """Node ID di dalam datagram RuView (bingkai CSI atau vitals; byte ke-5), atau None bila bukan salah satunya."""
+    if len(data) >= 5 and struct.unpack_from("<I", data, 0)[0] in (MAGIC_ADR018, 0xC5110002):
+        return data[4]
+    return None
 MAGIC_VITALS = 0xC5110002              # paket "vitals" 32 byte hasil olahan DI DALAM papan (firmware RuView, edge_processing.h)
 PANJANG_VITALS = 32
 RV_BASI_S = 5.0                        # tanpa paket vitals lebih lama dari ini: deteksi RuView dianggap tidak ada
@@ -110,10 +127,12 @@ def parse_adr018(data: bytes, t: float) -> Paket | None:
 
 
 def parse_udp(spek: str) -> tuple[str, int, str | None]:
-    """'udp:5005' atau 'udp:5005@192.168.100.40' -> (alamat dengar, port, alamat papan yang diterima atau None)."""
+    """'udp:5005', 'udp:5005@192.168.100.40', atau 'udp:5005#1' (node ID 1, dari alamat mana pun) -> (alamat dengar, port, alamat papan atau None).
+    Node ID dibaca terpisah oleh `node_udp`. Mendaftarkan papan lewat node ID tahan terhadap pergantian alamat IP (DHCP)."""
     if not spek.startswith("udp:"):
         raise ValueError("bukan sumber UDP")
-    port_s, _, dari = spek[4:].partition("@")
+    node_udp(spek)                                                    # memvalidasi bagian #node
+    port_s, _, dari = spek[4:].split("#", 1)[0].partition("@")
     port = int(port_s)
     if not 1024 <= port <= 65535:
         raise ValueError("port UDP harus 1024 sampai 65535")
@@ -179,6 +198,124 @@ class Penilai:
         return self.status, z
 
 
+class Penemuan:
+    """Papan RuView yang terdengar di jaringan (alamat + node ID), dari SEMUA datagram yang masuk ke pembaca UDP, terdaftar atau belum."""
+
+    def __init__(self) -> None:
+        self._kunci = threading.Lock()
+        self._papan: dict[tuple[str, int], dict] = {}
+
+    def lihat(self, ip: str, data: bytes, t: float) -> None:
+        node = node_datagram(data)
+        if node is None:
+            return
+        with self._kunci:
+            p = self._papan.setdefault((ip, node), {"ip": ip, "node": node, "paket": 0, "pertama": t, "terakhir": t, "vitals": False})
+            p["paket"] += 1
+            p["terakhir"] = t
+            p["vitals"] = p["vitals"] or struct.unpack_from("<I", data, 0)[0] == 0xC5110002
+
+    def daftar(self, sejak: float, sekarang: float) -> list[dict]:
+        """Papan yang terdengar sejak waktu `sejak` (cap waktu monotonic), terbaru dahulu."""
+        with self._kunci:
+            ada = [dict(p) for p in self._papan.values() if p["terakhir"] >= sejak]
+        return sorted(ada, key=lambda p: (-p["paket"], p["ip"]))
+
+    def kosongkan(self) -> None:
+        with self._kunci:
+            self._papan.clear()
+
+
+PENEMUAN = Penemuan()
+
+
+class PenerimaUdp:
+    """Satu pembaca UDP per port yang dipakai bersama semua Sensor di port itu (beberapa papan, atau papan baru yang belum didaftarkan).
+
+    Sebelumnya tiap Sensor membuka soketnya sendiri di port yang sama dan saling merebut paket. Kini datagram dibagikan ke tiap Sensor, yang menyaringnya
+    sendiri (alamat atau node ID), dan semua datagram RuView dicatat di PENEMUAN supaya papan yang belum terdaftar bisa ditawarkan di halaman admin."""
+    _semua: dict[int, "PenerimaUdp"] = {}
+    _kunci_kelas = threading.Lock()
+
+    @classmethod
+    def dapatkan(cls, port: int) -> "PenerimaUdp":
+        with cls._kunci_kelas:
+            p = cls._semua.get(port)
+            if p is None:
+                p = cls._semua[port] = cls(port)
+            return p
+
+    def __init__(self, port: int, clock=time.monotonic) -> None:
+        self.port, self._clock = port, clock
+        self._sensors: list = []
+        self._kunci = threading.Lock()
+        self._henti = threading.Event()
+        self._thread: threading.Thread | None = None
+        self.galat = ""
+
+    def daftar(self, sensor) -> None:
+        with self._kunci:
+            self._sensors.append(sensor)
+            if self._thread is None:
+                self._henti.clear()
+                self._thread = threading.Thread(target=self._jalan, name=f"udp-{self.port}", daemon=True)
+                self._thread.start()
+
+    def lepas(self, sensor) -> None:
+        with self._kunci:
+            if sensor in self._sensors:
+                self._sensors.remove(sensor)
+            kosong = not self._sensors
+            thread = self._thread if kosong else None
+            if kosong:
+                self._henti.set()
+                self._thread = None
+        if kosong:
+            with self._kunci_kelas:
+                if self._semua.get(self.port) is self:
+                    del self._semua[self.port]
+            if thread is not None:
+                thread.join(timeout=3.0)
+
+    def _sensors_sekarang(self) -> list:
+        with self._kunci:
+            return list(self._sensors)
+
+    def _atur_galat(self, pesan: str) -> None:
+        self.galat = pesan
+        for s in self._sensors_sekarang():
+            s.galat = pesan
+
+    def _jalan(self) -> None:
+        while not self._henti.is_set():
+            try:
+                sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+                sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+                sock.bind(("0.0.0.0", self.port))
+                sock.settimeout(1.0)
+                self._atur_galat("")
+            except OSError as exc:
+                self._atur_galat(f"UDP {self.port} tidak bisa dipakai: {_pesan(exc)}")
+                self._henti.wait(3.0)
+                continue
+            try:
+                while not self._henti.is_set():
+                    try:
+                        data, asal = sock.recvfrom(2048)
+                    except socket.timeout:
+                        for s in self._sensors_sekarang():
+                            s.tik()
+                        continue
+                    PENEMUAN.lihat(asal[0], data, self._clock())
+                    for s in self._sensors_sekarang():
+                        s.masuk_datagram(data, asal[0])
+            except OSError as exc:
+                self._atur_galat(_pesan(exc))
+            finally:
+                sock.close()
+            self._henti.wait(3.0)
+
+
 class Sensor:
     """Satu papan ESP32. `masuk_baris` dan `tik` bisa dipanggil langsung (tes); `mulai` menjalankan pembaca serial di thread sendiri."""
 
@@ -202,6 +339,9 @@ class Sensor:
         self._rv_t = -1e9
         self._riwayat_rv: list[dict] = []                  # semua vitals sejak dikosongkan (untuk uji jalan-lawan-diam)
         self._pendengar: list = []                         # fungsi(bytes) yang menerima salinan tiap datagram UDP mentah (server RuView, relay ke cloud)
+        self._penerima: "PenerimaUdp | None" = None
+        self._dari: str | None = None                      # penyaring alamat papan (udp:PORT@IP)
+        self._node: int | None = None                      # penyaring node ID (udp:PORT#N)
         self._kunci = threading.Lock()
         self._henti = threading.Event()
         self._thread: threading.Thread | None = None
@@ -310,14 +450,27 @@ class Sensor:
 
     # ---- pembaca serial ----
     def mulai(self) -> None:
-        if self._thread is not None:
+        if self._thread is not None or self._penerima is not None:
             return
         self._henti.clear()
+        if self.port.startswith("udp:"):
+            try:
+                _, port, self._dari = parse_udp(self.port)
+                self._node = node_udp(self.port)
+            except ValueError as exc:
+                self.galat = f"Sumber UDP tidak valid: {exc}"
+                return
+            self._penerima = PenerimaUdp.dapatkan(port)        # satu pembaca per port, dipakai bersama semua papan di port itu
+            self._penerima.daftar(self)
+            return
         self._thread = threading.Thread(target=self._baca, name=f"sensor-{self.nama}", daemon=True)
         self._thread.start()
 
     def tutup(self) -> None:
         self._henti.set()
+        if self._penerima is not None:
+            self._penerima.lepas(self)
+            self._penerima = None
         if self._thread is not None:
             self._thread.join(timeout=3.0)
             self._thread = None
@@ -352,44 +505,17 @@ class Sensor:
         self.paket_lain += 1
         self.tik()
 
-    def _baca_udp(self) -> None:
-        try:
-            alamat, port, dari = parse_udp(self.port)
-        except ValueError as exc:
-            self.galat = f"Sumber UDP tidak valid: {exc}"
+    def masuk_datagram(self, data: bytes, asal: str) -> None:
+        """Datagram dari pembaca UDP bersama: lolos bila sesuai penyaring papan ini (alamat `@IP` dan/atau node ID `#N`), selain itu dihitung sebagai asing."""
+        if self._dari and asal != self._dari:
+            self.paket_asing += 1                              # bukan dari papan yang dimaksud: diabaikan
             return
-        while not self._henti.is_set():
-            try:
-                sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-                sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-                sock.bind((alamat, port))
-                sock.settimeout(1.0)
-                self.galat = ""
-            except OSError as exc:
-                self.galat = f"UDP {port} tidak bisa dipakai: {_pesan(exc)}"
-                self._henti.wait(3.0)
-                continue
-            try:
-                while not self._henti.is_set():
-                    try:
-                        data, asal = sock.recvfrom(2048)
-                    except socket.timeout:
-                        self.tik()
-                        continue
-                    if dari and asal[0] != dari:
-                        self.paket_asing += 1                        # bukan dari papan yang dimaksud: diabaikan
-                        continue
-                    self.terima_datagram(data)
-            except OSError as exc:
-                self.galat = _pesan(exc)
-            finally:
-                sock.close()
-            self._henti.wait(3.0)
+        if self._node is not None and node_datagram(data) != self._node:
+            self.paket_asing += 1                              # papan lain di jaringan yang sama (node ID berbeda)
+            return
+        self.terima_datagram(data)
 
     def _baca(self) -> None:
-        if self.port.startswith("udp:"):
-            self._baca_udp()
-            return
         while not self._henti.is_set():
             try:
                 s = self._buka(self.port, self.baud)

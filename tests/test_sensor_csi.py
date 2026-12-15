@@ -726,3 +726,71 @@ def test_peneruskan_udp_mengirim_datagram_yang_sama_dan_menolak_tujuan_salah():
     for salah in ("tanpa-port", "127.0.0.1:abc", "127.0.0.1:0", ":5006", "127.0.0.1:70000"):
         with pytest.raises(PenghubungError):
             peneruskan_udp(salah)
+
+
+# ------------------------------------------------------------------------ papan didaftarkan lewat node ID, pembaca UDP bersama, penemuan papan
+def vitals_node(node, energi=5.0):
+    import struct
+    return struct.pack("<IBBHIbB2xffII", 0xC5110002, node, 0b101, 1800, 600000, -50, 1, energi, energi, 1, 0)
+
+
+def bebas_udp():
+    import socket
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    s.bind(("127.0.0.1", 0))
+    port = s.getsockname()[1]
+    s.close()
+    return port
+
+
+def tunggu(kondisi, batas=3.0):
+    mulai = time.monotonic()
+    while time.monotonic() - mulai < batas:
+        if kondisi():
+            return True
+        time.sleep(0.02)
+    return kondisi()
+
+
+def test_spesifikasi_node_dan_node_dalam_datagram():
+    from penghubung.csi import node_datagram, node_udp, parse_udp
+    assert node_udp("udp:5005#3") == 3 and node_udp("udp:5005") is None and parse_udp("udp:5005#3") == ("0.0.0.0", 5005, None)
+    for buruk in ("udp:5005#x", "udp:5005#256", "udp:5005#"):
+        with pytest.raises(ValueError):
+            node_udp(buruk)
+    assert node_datagram(vitals_node(7)) == 7 and node_datagram(b"\x06\x00\x11\xc5\x09") is None and node_datagram(b"ab") is None
+
+
+def test_dua_papan_di_satu_port_masing_masing_hanya_menerima_node_nya_dan_penemuan_mencatat_keduanya():
+    import socket
+    from penghubung.csi import PENEMUAN
+    port = bebas_udp()
+    PENEMUAN.kosongkan()
+    a, b = Sensor("A", f"udp:{port}#1"), Sensor("B", f"udp:{port}#2")
+    a.mulai(); b.mulai()
+    try:
+        time.sleep(0.4)                                                                                         # pembaca membuka soketnya
+        kirim = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        for _ in range(3):
+            kirim.sendto(vitals_node(1, 4.0), ("127.0.0.1", port))
+            kirim.sendto(vitals_node(2, 9.0), ("127.0.0.1", port))
+        assert tunggu(lambda: a.status()["rv"] is not None and b.status()["rv"] is not None)
+        assert a.status()["rv"]["energi"] == 4.0 and b.status()["rv"]["energi"] == 9.0                       # tidak tertukar
+        assert a.paket_asing >= 1 and b.paket_asing >= 1                                                       # paket papan lain dihitung asing
+        assert {(p["node"], p["vitals"]) for p in PENEMUAN.daftar(0.0, time.monotonic())} == {(1, True), (2, True)}
+    finally:
+        a.tutup(); b.tutup()
+    assert port not in __import__("penghubung.csi", fromlist=["x"]).PenerimaUdp._semua                         # pembaca ditutup bila tak ada sensor
+
+
+def test_papan_dengan_alamat_ip_lain_ditolak_walau_node_cocok():
+    import socket
+    port = bebas_udp()
+    s = Sensor("A", f"udp:{port}@10.9.9.9")
+    s.mulai()
+    try:
+        time.sleep(0.4)
+        socket.socket(socket.AF_INET, socket.SOCK_DGRAM).sendto(vitals_node(1), ("127.0.0.1", port))
+        assert tunggu(lambda: s.paket_asing >= 1) and s.status()["rv"] is None
+    finally:
+        s.tutup()

@@ -4,6 +4,14 @@
 # Berjalan sebagai pengguna biasa; semua data ada di /data (volume). Dengar di 0.0.0.0:8800 DI DALAM kontainer:
 # jangan dipetakan ke antarmuka publik, taruh di belakang proxy HTTPS (lihat docker-compose.yml).
 
+# ---- firmware RuView untuk halaman Pasang papan (flash dari browser): rilis resmi v0.8.16-esp32 (MIT), checksum dipin; build gagal bila berkas berubah ----
+FROM python:3.12-slim AS firmware
+ADD --checksum=sha256:75b4d274a90bb9a25f995b6a4a5bdae479116ad52886a696f9f904c2521afccc https://github.com/ruvnet/RuView/releases/download/v0.8.16-esp32/esp32-csi-node-firmware-8mb.tar.gz /tmp/8mb.tar.gz
+ADD --checksum=sha256:d9305ff9c9e9d0d736eb06c166c82e73a0aeef5c2377c63daff74426f9ceb53c https://github.com/ruvnet/RuView/releases/download/v0.8.16-esp32/esp32-csi-node-firmware-4mb.tar.gz /tmp/4mb.tar.gz
+RUN mkdir -p /opt/sahabat-firmware/8mb /opt/sahabat-firmware/4mb \
+    && tar xzf /tmp/8mb.tar.gz -C /opt/sahabat-firmware/8mb && tar xzf /tmp/4mb.tar.gz -C /opt/sahabat-firmware/4mb \
+    && cd /opt/sahabat-firmware/8mb && sha256sum -c SHA256SUMS.txt && cd ../4mb && sha256sum -c SHA256SUMS.txt
+
 FROM python:3.12-slim AS dasar
 # PIP_DEFAULT_TIMEOUT/PIP_RETRIES: koneksi VPS ke files.pythonhosted.org kadang lambat; bawaan pip (15 dtk, 5 kali) tidak cukup.
 # PIP_CACHE_DIR: HOME=/data (untuk layanan), jadi tanpa ini pip memakai /data/.cache/pip yang tak bisa ditulis dan cache-nya mati.
@@ -23,6 +31,7 @@ FROM dasar AS ringan
 COPY requirements-cloud.txt .
 RUN --mount=type=cache,target=/root/.cache/pip pip install -r requirements-cloud.txt
 COPY cloud ./cloud
+COPY --from=firmware /opt/sahabat-firmware /opt/sahabat-firmware
 USER sahabat
 CMD ["python", "-m", "cloud"]
 
@@ -65,6 +74,7 @@ RUN --mount=type=cache,target=/root/.cache/huggingface \
 COPY kata-kasar.txt ./
 COPY sahabat ./sahabat
 COPY cloud ./cloud
+COPY --from=firmware /opt/sahabat-firmware /opt/sahabat-firmware
 COPY models/fall_model.joblib models/violence_model.joblib ./models/
 COPY models/yolo11n-pose_416_openvino_model ./models/yolo11n-pose_416_openvino_model
 ENV SAHABAT_CLOUD_PEMROSES=1 SAHABAT_CLOUD_MAKS_KAMERA=3 SAHABAT_CLOUD_MAKS_PER_SEKOLAH=2 SAHABAT_CLOUD_SUARA=1 SAHABAT_CLOUD_MAKS_SUARA=2

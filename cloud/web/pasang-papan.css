@@ -1,0 +1,16 @@
+/* Halaman Pasang papan ESP32: halaman biasa (bukan layar penuh kamera) di atas gaya dasar SAHABAT. */
+body.halaman-statis { display: block; overflow: auto; height: auto; min-height: 100dvh; padding: 20px var(--pinggir, 16px) 60px; }
+#pasang { max-width: 720px; margin: 0 auto; }
+#pasang a { color: #7cc4ff; }
+#pasang h1 { font-size: clamp(22px, 5vw, 30px); margin: 8px 0; }
+#pasang .kartu { background: var(--panel, #1b2330); border-radius: 14px; padding: 16px 18px; margin: 16px 0; }
+#pasang h2 { font-size: 18px; margin: 0 0 8px; }
+#pasang ul { padding-left: 20px; line-height: 1.5; }
+#pasang label { display: block; margin: 12px 0; }
+#pasang input[type="text"], #pasang input[type="password"], #pasang input[type="number"] { width: 100%; margin-top: 4px; }
+#pasang input[type="number"] { max-width: 140px; }
+#pasang .catatan { display: block; margin-top: 4px; }
+#pasang progress { width: 100%; height: 14px; margin: 10px 0; }
+#pasang [data-galat="1"] { color: #ff6b61; }
+#log { background: #0b0f15; border-radius: 8px; padding: 10px; max-height: 200px; overflow: auto; font-size: 12px; white-space: pre-wrap; }
+#pasang [hidden] { display: none !important; }

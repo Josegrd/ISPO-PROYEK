@@ -55,6 +55,7 @@ def test_toko_menyimpan_hanya_isian_yang_diberikan(tmp_path):
 
 def test_butuh_masuk_dan_kamera_harus_menyala(lingkungan):
     c, h, dev, kunci, *_ = lingkungan
+    c.cookies.clear()                                                         # cookie dari proses masuk kini juga diterima: kasus "belum masuk" harus tanpa cookie
     assert c.get("/api/kamera/pengaturan", params={"kunci": kunci}).status_code == 401
     assert c.get("/api/kamera/pengaturan", params={"kunci": kunci}, headers=h).status_code == 404
     assert c.post("/api/kamera/pengaturan", json={"kunci": kunci, "posisi": "tinggi"}, headers=h).status_code == 404
@@ -113,6 +114,7 @@ def test_gambar_acuan_baru_ada_setelah_gambar_masuk(lingkungan):
         s.receive_json()
         r = c.get("/api/kamera/gambar", params={"kunci": kunci}, headers=h)
         assert r.status_code == 200 and r.headers["content-type"] == "image/jpeg" and r.content[:2] == b"\xff\xd8"
+        c.cookies.clear()
         assert c.get("/api/kamera/gambar", params={"kunci": kunci}).status_code == 401
     finally:
         ws.__exit__(None, None, None)
@@ -121,6 +123,7 @@ def test_gambar_acuan_baru_ada_setelah_gambar_masuk(lingkungan):
 def test_bingkai_cctv_membawa_gambar_dan_kerangka_dari_frame_yang_sama_tanpa_membanjiri_status(lingkungan):
     import base64
     c, h, dev, kunci, *_ = lingkungan
+    c.cookies.clear()
     assert c.get("/api/kamera/bingkai", params={"kunci": kunci}).status_code == 401
     ws, s = nyalakan(c, dev)
     try:

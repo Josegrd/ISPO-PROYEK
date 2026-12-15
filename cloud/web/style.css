@@ -243,3 +243,7 @@ dialog::backdrop { background: #000b; }
 #sensor-status { font-size: 20px; font-weight: 700; margin: 6px 0 2px; }
 a.tombol-ruview { display: inline-block; margin: 8px 0; padding: 12px 18px; border-radius: 10px; background: #1b6b7a; color: #fff; text-decoration: none; font-weight: 700; min-height: 44px; }
 #sensor-strip a.tombol-ruview-chip { text-decoration: none; color: inherit; cursor: pointer; }
+#kelola-sensor h4 { margin: 14px 0 4px; font-size: 15px; color: var(--muted); }
+#kelola-sensor [hidden] { display: none !important; }
+#ks-ditemukan input[type="text"] { width: auto; min-width: 140px; margin: 6px 8px 0 0; }
+a.tombol-tautan { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 10px; background: #2b3647; color: #fff; text-decoration: none; font-weight: 600; }

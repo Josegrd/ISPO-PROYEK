@@ -21,7 +21,8 @@ from sahabat.merek import MEREK, alamat_merek, pasang_login, samarkan
 from . import inti
 
 MAKS_PANJANG = 300
-AKSI = ("daftar", "cari", "uji", "tambah", "hapus")
+AKSI = ("daftar", "cari", "uji", "tambah", "hapus", "daftar_sensor", "cari_sensor", "tambah_sensor", "hapus_sensor", "info_jaringan")
+PORT_SENSOR = 5005                  # port UDP bawaan firmware RuView
 
 
 PORT_RTSP = (554, 8554)
@@ -157,7 +158,61 @@ def _alamat(d: dict, stream_onvif: Callable) -> list[tuple[str, str]]:
     raise inti.PenghubungError("Pilih cara: merek, onvif, atau alamat lengkap.")
 
 
-def jalankan_perintah(d: dict, *, cari: Callable | None = None, pindai: Callable | None = None, stream_onvif: Callable | None = None, uji: Callable | None = None,
+class _Pemantau:
+    """Pendengar sementara untuk PenerimaUdp saat belum ada sensor yang membuka port (hanya agar paket papan baru tercatat di PENEMUAN)."""
+    galat = ""
+
+    def tik(self) -> None:
+        pass
+
+    def masuk_datagram(self, data: bytes, asal: str) -> None:
+        pass
+
+
+def info_jaringan(alamat: str | None = None) -> dict:
+    """Alamat komputer penghubung di jaringan sekolah dan alamat siaran /24-nya (untuk mengisi tujuan paket papan di halaman Pasang papan). Kosong bila bukan jaringan pribadi."""
+    alamat = alamat or alamat_lokal()
+    try:
+        ip = ipaddress.ip_address(alamat or "")
+    except ValueError:
+        return {"ip": "", "siaran": ""}
+    if ip.version != 4 or not ip.is_private or ip.is_loopback or ip.is_link_local:
+        return {"ip": "", "siaran": ""}
+    return {"ip": str(ip), "siaran": str(ipaddress.ip_network(f"{ip}/24", strict=False).broadcast_address)}
+
+
+def sumber_sensor(cfg: dict) -> dict:
+    """Penyaring papan dari entri konfigurasi sensor: {'node': int|None, 'ip': str|None} (None dua-duanya = papan mana pun)."""
+    from .csi import node_udp, parse_udp
+    try:
+        return {"node": node_udp(cfg["port"]), "ip": parse_udp(cfg["port"])[2]}
+    except (ValueError, KeyError):
+        return {"node": None, "ip": None}
+
+
+def cari_papan(sensor_terdaftar: list[dict], detik: float = 6.0, tidur: Callable = None, jam: Callable = None) -> list[dict]:
+    """Papan RuView yang terdengar di jaringan penghubung selama `detik`: [{ip, node, paket, vitals, terdaftar, nama}].
+    Memakai pembaca UDP bersama (aman walau sensor lain sedang memakai port 5005); bila belum ada, membukanya sebentar."""
+    import time
+    from .csi import PENEMUAN, PenerimaUdp
+    tidur, jam = tidur or time.sleep, jam or time.monotonic
+    pemantau = _Pemantau()
+    PenerimaUdp.dapatkan(PORT_SENSOR).daftar(pemantau)
+    try:
+        sejak = jam()
+        tidur(detik)
+        ditemukan = PENEMUAN.daftar(sejak, jam())
+    finally:
+        PenerimaUdp.dapatkan(PORT_SENSOR).lepas(pemantau)
+    hasil = []
+    for p in ditemukan[:20]:
+        cocok = next((c for c in sensor_terdaftar if (lambda s: (s["node"] is not None and s["node"] == p["node"]) or (s["ip"] and s["ip"] == p["ip"]))(sumber_sensor(c))), None)
+        hasil.append({"ip": p["ip"], "node": p["node"], "paket": p["paket"], "vitals": p["vitals"], "terdaftar": cocok is not None,
+                      "nama": cocok["nama"] if cocok else ""})
+    return hasil
+
+
+def jalankan_perintah(d: dict, *, cari: Callable | None = None, pindai: Callable | None = None, cari_sensor: Callable | None = None, stream_onvif: Callable | None = None, uji: Callable | None = None,
                       muat: Callable = inti.muat, simpan: Callable = inti.simpan) -> dict:
     """Satu perintah -> satu jawaban dict. Kesalahan yang boleh dilihat guru dikembalikan sebagai {"ok": False, "error": ...}."""
     try:
@@ -167,6 +222,29 @@ def jalankan_perintah(d: dict, *, cari: Callable | None = None, pindai: Callable
         if aksi == "daftar":
             return {"ok": True, "kamera": [{"id": k["id"], "nama": k["nama"], "audio": bool(k.get("audio")), "alamat": samarkan(k["url"])}
                                            for k in muat()["kamera"]]}
+        if aksi == "info_jaringan":
+            return {"ok": True, **info_jaringan()}
+        if aksi == "daftar_sensor":
+            return {"ok": True, "sensor": [{"id": c["id"], "nama": c["nama"], **sumber_sensor(c)} for c in muat().get("sensor", [])]}
+        if aksi == "cari_sensor":
+            return {"ok": True, "papan": (cari_sensor or cari_papan)(muat().get("sensor", []))}
+        if aksi == "tambah_sensor":
+            from .csi import BAUD_BAWAAN
+            node = _angka(d, "node", -1, 0, 255)
+            if node < 0:
+                raise inti.PenghubungError("Isi node ID papan (0-255).")
+            data = muat()
+            if any(sumber_sensor(c)["node"] == node for c in data.get("sensor", [])):
+                raise inti.PenghubungError(f"Papan dengan node ID {node} sudah terdaftar.")
+            nomor = inti.tambah_sensor(data, _teks(d, "nama", 40, wajib=True), f"udp:{PORT_SENSOR}#{node}", BAUD_BAWAAN)
+            simpan(data)
+            return {"ok": True, "id": nomor, "muat_ulang": True}
+        if aksi == "hapus_sensor":
+            data = muat()
+            if not inti.hapus_sensor(data, _angka(d, "id", -1, 0, 3)):
+                raise inti.PenghubungError("Sensor itu tidak ada.")
+            simpan(data)
+            return {"ok": True, "muat_ulang": True}
         if aksi == "hapus":
             data = muat()
             if not inti.hapus_kamera(data, _angka(d, "id", -1, 0, inti.MAKS_ID)):

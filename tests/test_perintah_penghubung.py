@@ -201,3 +201,92 @@ def test_jawaban_dengan_nomor_salah_diabaikan_dan_penghubung_putus_menjawab_gala
         ws.send_json({"jawab": masuk["perintah"] + 99, "ok": True, "kamera": ["palsu"]})
     t.join(10)
     assert hasil["r"].json()["ok"] is False
+
+
+# ------------------------------------------------------------------------ sensor WiFi (papan ESP32) dari halaman web
+def test_tambah_sensor_lewat_node_id_menyimpan_sumber_node_dan_memuat_ulang():
+    p = Penyimpan()
+    r, _ = jalan({"aksi": "tambah_sensor", "nama": "Kelas 7A", "node": 3}, p)
+    assert r == {"ok": True, "id": 0, "muat_ulang": True}
+    assert p.data["sensor"][0]["port"] == "udp:5005#3" and p.data["sensor"][0]["nama"] == "Kelas 7A"
+    r, _ = jalan({"aksi": "daftar_sensor"}, p)
+    assert r["sensor"] == [{"id": 0, "nama": "Kelas 7A", "node": 3, "ip": None}]
+
+
+@pytest.mark.parametrize("d", [{"nama": "A"}, {"nama": "A", "node": 256}, {"nama": "A", "node": -1}, {"nama": "A", "node": "1"}, {"nama": "A", "node": True},
+                               {"nama": "", "node": 1}, {"nama": "x" * 41, "node": 1}, {"nama": "a\nb", "node": 1}])
+def test_tambah_sensor_menolak_isian_tidak_sah(d):
+    p = Penyimpan()
+    r, _ = jalan({"aksi": "tambah_sensor", **d}, p)
+    assert r["ok"] is False and p.data.get("sensor", []) == []
+
+
+def test_node_id_yang_sama_tidak_boleh_didaftarkan_dua_kali_dan_batas_empat_papan():
+    p = Penyimpan()
+    assert jalan({"aksi": "tambah_sensor", "nama": "A", "node": 1}, p)[0]["ok"]
+    assert jalan({"aksi": "tambah_sensor", "nama": "B", "node": 1}, p)[0]["ok"] is False
+    for n in (2, 3, 4):
+        assert jalan({"aksi": "tambah_sensor", "nama": f"S{n}", "node": n}, p)[0]["ok"]
+    assert jalan({"aksi": "tambah_sensor", "nama": "Lima", "node": 5}, p)[0]["ok"] is False
+
+
+def test_hapus_sensor_dan_sensor_yang_tidak_ada():
+    p = Penyimpan()
+    jalan({"aksi": "tambah_sensor", "nama": "A", "node": 1}, p)
+    assert jalan({"aksi": "hapus_sensor", "id": 0}, p)[0] == {"ok": True, "muat_ulang": True} and p.data["sensor"] == []
+    assert jalan({"aksi": "hapus_sensor", "id": 0}, p)[0]["ok"] is False and jalan({"aksi": "hapus_sensor", "id": "0"}, p)[0]["ok"] is False
+
+
+def test_cari_sensor_memakai_pencari_yang_diberikan_dan_membawa_status_terdaftar():
+    r, _ = jalan({"aksi": "cari_sensor"}, cari_sensor=lambda terdaftar: [{"ip": "192.168.100.44", "node": 1, "paket": 40, "vitals": True, "terdaftar": False, "nama": ""}])
+    assert r["ok"] and r["papan"][0]["node"] == 1
+
+
+def test_cari_papan_mendengar_papan_sungguhan_dan_menandai_yang_sudah_terdaftar(monkeypatch):
+    import socket
+    import threading
+    import time as waktu
+    from penghubung import perintah
+    from penghubung.csi import PENEMUAN
+    from tests.test_sensor_csi import bebas_udp, vitals_node
+    port = bebas_udp()
+    monkeypatch.setattr(perintah, "PORT_SENSOR", port)
+    PENEMUAN.kosongkan()
+
+    def kirim():
+        waktu.sleep(0.5)
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        for _ in range(5):
+            s.sendto(vitals_node(1), ("127.0.0.1", port))
+            s.sendto(vitals_node(2), ("127.0.0.1", port))
+            waktu.sleep(0.05)
+    threading.Thread(target=kirim).start()
+    terdaftar = [{"id": 0, "nama": "Kelas 7A", "port": f"udp:{port}#1"}]
+    hasil = perintah.cari_papan(terdaftar, detik=1.6)
+    per_node = {h["node"]: h for h in hasil}
+    assert set(per_node) == {1, 2} and per_node[1]["terdaftar"] and per_node[1]["nama"] == "Kelas 7A" and not per_node[2]["terdaftar"]
+    assert per_node[1]["ip"] == "127.0.0.1" and per_node[1]["vitals"] is True
+
+
+# ------------------------------------------------------------------------ info jaringan dan cookie sesi untuk halaman yang dibuka di tab baru
+def test_info_jaringan_memberi_alamat_siaran_hanya_untuk_jaringan_pribadi():
+    from penghubung.perintah import info_jaringan
+    assert info_jaringan("192.168.100.37") == {"ip": "192.168.100.37", "siaran": "192.168.100.255"}
+    assert info_jaringan("10.1.2.3") == {"ip": "10.1.2.3", "siaran": "10.1.2.255"}
+    for luar in ("8.8.8.8", "127.0.0.1", "169.254.3.4", "bukan-ip"):
+        assert info_jaringan(luar) == {"ip": "", "siaran": ""}
+    r, _ = jalan({"aksi": "info_jaringan"})
+    assert r["ok"] and set(r) == {"ok", "ip", "siaran"}
+
+
+def test_cookie_sesi_boleh_membaca_tetapi_perintah_wajib_dari_situs_yang_sama(lingkungan):
+    c, h, dev = lingkungan
+    pid = id_perangkat(c, h)
+    c.cookies.clear()
+    c.post("/api/masuk", json={"email": "a@b.id", "sandi": "sandi-panjang-1"})            # cookie HttpOnly saja, tanpa header Authorization
+    assert c.get("/api/penghubung").status_code == 200                                      # membaca: cookie cukup
+    with c.websocket_connect("/ws/penghubung") as ws:
+        ws.send_json({"token": dev, "kamera": []})
+        ws.receive_json()
+        assert c.post(f"/api/penghubung/{pid}/perintah", json={"aksi": "daftar"}).status_code == 401                                  # tanpa Origin: ditolak
+        assert c.post(f"/api/penghubung/{pid}/perintah", json={"aksi": "daftar"}, headers={"origin": "http://situs-asing.example"}).status_code == 401

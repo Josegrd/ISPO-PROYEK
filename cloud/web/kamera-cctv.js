@@ -45,7 +45,7 @@
 
   function kunci(sibukBaru) {
     sibuk = sibukBaru;
-    for (const id of ["kc-cari-tombol", "kc-tes", "kc-simpan"]) $(id).disabled = sibukBaru;
+    for (const id of ["kc-cari-tombol", "kc-tes", "kc-simpan", "ks-cari"]) $(id).disabled = sibukBaru;
   }
 
   function badanForm(aksi) {
@@ -135,9 +135,57 @@
     sesuaikanMerek();
   }
 
+  // ---- Sensor WiFi (papan ESP32): daftar, cari di jaringan, tambah lewat node ID, hapus ----
+  async function muatSensor() {
+    const r = await perintah({ aksi: "daftar_sensor" });
+    const ul = $("ks-daftar"); ul.textContent = "";
+    if (!r.data.ok) { ul.append(node("li", r.data.error || "Daftar sensor belum bisa dimuat.")); return; }
+    if (!r.data.sensor.length) ul.append(node("li", "Belum ada papan terdaftar."));
+    for (const s of r.data.sensor) {
+      const li = node("li");
+      li.append(node("div", s.nama, "judul"), node("div", s.node !== null ? `node ID ${s.node}` : (s.ip ? `alamat ${s.ip}` : "papan mana pun"), "rinci"));
+      const b = node("button", "Hapus"); b.type = "button";
+      b.addEventListener("click", async () => {
+        if (sibuk) return;
+        kunci(true); $("ks-info").textContent = "Menghapus…";
+        const h = await perintah({ aksi: "hapus_sensor", id: s.id });
+        $("ks-info").textContent = h.data.ok ? "Papan dihapus. Penghubung menyambung ulang." : (h.data.error || "Gagal menghapus.");
+        kunci(false); setTimeout(muatSensor, h.data.ok ? 4000 : 0);
+      });
+      li.append(b); ul.append(li);
+    }
+  }
+
+  async function cariSensor() {
+    kunci(true); $("ks-info").textContent = "Mendengarkan papan di jaringan sekolah (±6 detik)…"; $("ks-ditemukan").textContent = "";
+    const r = await perintah({ aksi: "cari_sensor" });
+    kunci(false);
+    if (!r.data.ok) { $("ks-info").textContent = r.data.error || "Pencarian gagal."; return; }
+    const papan = r.data.papan || [];
+    $("ks-info").textContent = papan.length ? `Terdengar ${papan.length} papan.` : "Tidak ada papan yang terdengar. Pastikan papan menyala, sudah diberi WiFi sekolah, dan mengirim ke jaringan ini (docs/SETUP-ESP32.md).";
+    for (const p of papan) {
+      const li = node("li");
+      li.append(node("div", `Node ID ${p.node} · ${p.ip}`, "judul"),
+                node("div", `${p.paket} paket${p.vitals ? " · mengirim deteksi RuView" : ""}` + (p.terdaftar ? ` · sudah terdaftar sebagai "${p.nama}"` : ""), "rinci"));
+      if (!p.terdaftar) {
+        const nama = node("input"); nama.type = "text"; nama.maxLength = 40; nama.value = `Papan ${p.node}`; nama.setAttribute("aria-label", "Nama papan");
+        const b = node("button", "Tambah"); b.type = "button";
+        b.addEventListener("click", async () => {
+          if (sibuk) return;
+          kunci(true); $("ks-info").textContent = "Menambahkan…";
+          const h = await perintah({ aksi: "tambah_sensor", nama: nama.value.trim(), node: p.node });
+          $("ks-info").textContent = h.data.ok ? "Papan ditambahkan. Penghubung menyambung ulang; chip sensor muncul beberapa detik lagi." : (h.data.error || "Gagal menambahkan.");
+          kunci(false); if (h.data.ok) setTimeout(() => { muatSensor(); $("ks-ditemukan").textContent = ""; }, 4000);
+        });
+        li.append(nama, b);
+      }
+      $("ks-ditemukan").append(li);
+    }
+  }
+
   async function buka(ev) {
     const d = ev.detail || {}; token = d.token;
-    $("kelola-cctv").hidden = !d.admin;
+    $("kelola-cctv").hidden = !d.admin; $("kelola-sensor").hidden = !d.admin;
     if (!d.admin) return;
     const r = await api("/api/penghubung");
     const pilih = $("kc-penghubung"); pilih.textContent = "";
@@ -152,12 +200,14 @@
     for (const id of ["kc-cari-tombol", "kc-tes", "kc-simpan"]) $(id).disabled = !ada;
     $("kc-info").textContent = ada ? "" : "Belum ada penghubung yang menyala. Di komputer sekolah jalankan: python -m penghubung jalan";
     tampilkanMode();
-    if (ada) { await muatDaftar(); cari(); }                            // pencarian otomatis saat dialog dibuka; berurutan: penghubung menerima satu perintah sekaligus
+    $("ks-cari").disabled = !ada;
+    if (ada) { await muatDaftar(); await muatSensor(); cari(); }                            // pencarian otomatis saat dialog dibuka; berurutan: penghubung menerima satu perintah sekaligus
   }
 
   document.addEventListener("sahabat-kamera-dibuka", buka);
   document.querySelectorAll("[data-kc-mode]").forEach((b) => b.addEventListener("click", () => { mode = b.dataset.kcMode; dipilih = null; aturPesanUji("", true, ""); tampilkanMode(); }));
   $("kc-cari-tombol").addEventListener("click", cari);
+  $("ks-cari").addEventListener("click", cariSensor);
   $("kc-tes").addEventListener("click", tes);
   $("kc-form").addEventListener("submit", simpan);
   $("kc-merek").addEventListener("change", sesuaikanMerek);

@@ -300,3 +300,9 @@ Kontainer dibatasi 1 CPU dan 1 GB bawaan (`SAHABAT_RUVIEW_CPUS`, `SAHABAT_RUVIEW
    - `docker logs sahabat-ruview | tail` tidak boleh penuh galat; buka dasbor, tab **Sensing** harus menampilkan "LIVE — ESP32 HARDWARE".
    - Di halaman SAHABAT (admin), chip sensor punya tautan "Dasbor RuView ↗".
 7. **Mematikan:** hapus `SAHABAT_RUVIEW_UDP` dari `.env` lalu `make up-caddy` (relay dan tombol mati), dan `docker compose --profile ruview stop ruview`.
+
+## Pasang papan dari browser (firmware di dalam image)
+Halaman `/pasang-papan` (tombol di dialog Kamera, bagian Sensor WiFi, hanya admin) menulis firmware RuView ke papan ESP32-S3 dari browser lewat Web Serial. Firmware v0.8.16 (8 MB dan 4 MB) ikut
+di dalam image (`/opt/sahabat-firmware`), diunduh saat `docker build` dari rilis resmi dengan checksum yang dipin: build gagal bila berkas berubah. Server hanya menyajikan berkas yang cocok dengan
+`SHA256SUMS.txt`, dan browser memeriksanya lagi sebelum menulis. Kata sandi WiFi tidak melewati server. Untuk menjalankan tanpa Docker: `SAHABAT_FIRMWARE_DIR=data/esp32`.
+Permissions-Policy situs mengizinkan `serial=(self)`. Perlu HTTPS (sudah, lewat Caddy).
