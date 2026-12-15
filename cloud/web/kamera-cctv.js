@@ -4,7 +4,7 @@
 (() => {
   "use strict";
   const $ = (id) => document.getElementById(id);
-  let token = null, mode = "cari", merek = [], dipilih = null, sibuk = false;
+  let token = null, mode = "cari", merek = [], dipilih = null, sibuk = false, ulangiBuka = 0;
 
   function node(tag, teks, kelas) {
     const e = document.createElement(tag);
@@ -198,7 +198,11 @@
     const ada = daftar.some((p) => daring.has(p.id));
     if (ada) pilih.value = String(daftar.find((p) => daring.has(p.id)).id);
     for (const id of ["kc-cari-tombol", "kc-tes", "kc-simpan"]) $(id).disabled = !ada;
-    $("kc-info").textContent = ada ? "" : "Belum ada penghubung yang menyala. Di komputer sekolah jalankan: python -m penghubung jalan";
+    const belum = "Belum ada penghubung yang tersambung, jadi tombol pindai belum bisa dipakai. Di komputer sekolah jalankan: python -m penghubung jalan (halaman ini mencoba lagi sendiri tiap 5 detik).";
+    $("kc-info").textContent = ada ? "" : belum;
+    $("ks-info").textContent = ada ? "" : belum;
+    clearTimeout(ulangiBuka);
+    if (!ada && $("dlg-kamera").open) ulangiBuka = setTimeout(() => buka(ev), 5000);          // penghubung baru dinyalakan: tombol aktif sendiri tanpa menutup dialog
     tampilkanMode();
     $("ks-cari").disabled = !ada;
     if (ada) { await muatDaftar(); await muatSensor(); cari(); }                            // pencarian otomatis saat dialog dibuka; berurutan: penghubung menerima satu perintah sekaligus
