@@ -322,11 +322,11 @@ def test_kalibrasi_sensor_menolak_sensor_tak_berjalan_papan_tanpa_data_dan_data_
     p = Penyimpan()
     jalan({"aksi": "tambah_sensor", "nama": "A", "node": 1}, p)
     r, _ = jalan({"aksi": "kalibrasi_sensor", "id": 0}, p, sensors={}, tidur=lambda s: None)
-    assert r["ok"] is False and "belum berjalan" in r["error"]
+    assert r["ok"] is False and "belum aktif" in r["error"]
     r, _ = jalan({"aksi": "kalibrasi_sensor", "id": 0}, p, sensors={0: SensorTiruan("tanpa_data")}, tidur=lambda s: None)
-    assert r["ok"] is False and "belum mengirim data" in r["error"]
+    assert r["ok"] is False and "belum mengirim kabar" in r["error"]
     r, _ = jalan({"aksi": "kalibrasi_sensor", "id": 0}, p, sensors={0: SensorTiruan(dasar=None)}, tidur=lambda s: None)
-    assert r["ok"] is False and "terlalu sedikit" in r["error"] and "dasar" not in p.data["sensor"][0]
+    assert r["ok"] is False and "kurang" in r["error"] and "dasar" not in p.data["sensor"][0]
 
 
 @pytest.mark.parametrize("d", [{"id": 0, "detik": 9}, {"id": 0, "detik": 121}, {"id": 0, "detik": "30"}, {"id": 0, "detik": True}, {"id": 9}, {"id": "0"}])

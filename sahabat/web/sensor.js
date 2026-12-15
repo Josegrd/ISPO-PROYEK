@@ -6,7 +6,7 @@
 (() => {
   "use strict";
   const $ = (id) => document.getElementById(id);
-  const TEKS = { belum_kalibrasi: "belum dikalibrasi", tenang: "tenang", ada_gerak: "ada gerakan", tanpa_data: "tanpa data" };
+  const TEKS = { belum_kalibrasi: "belum disetel", tenang: "tenang", ada_gerak: "ada gerakan", tanpa_data: "tidak ada kabar" };
   const WARNA = { tenang: "#34c759", ada_gerak: "#f2c46d", belum_kalibrasi: "#a0a0a0", tanpa_data: "#a0a0a0" };
   const Z_MASUK = 4, Z_KELUAR = 2;                       // sama dengan penghubung/csi.py
   const BASI_MS = 5000, MAKS_TITIK = 180, MIN_SUMBU = 12, MAKS_SUMBU = 20;      // sumbu 12-20σ: nilai ekstrem dipotong di atas supaya ambang tetap terbaca
@@ -31,14 +31,13 @@
     kanvasRv = el("canvas"); kanvasRv.id = "sensor-grafik-rv"; kanvasRv.width = 720; kanvasRv.height = 130;
     kanvasRv.setAttribute("aria-label", "Grafik energi gerak menurut RuView");
     const rv = el("p", undefined, "catatan"); rv.id = "sensor-rv";
-    const rvCatatan = el("p", "Deteksi RuView dihitung di dalam papan oleh firmware RuView. Ini estimasi yang belum divalidasi di proyek ini: napas dan detak dari WiFi "
-      + "bukan data medis, jumlah orang dan indikasi jatuh bisa keliru, dan tidak satu pun dari ini membunyikan alarm.", "catatan");
+    const rvCatatan = el("p", "Tulisan di bagian ini hanya perkiraan dari alat di dalam papan, jadi bisa salah. Belum kami uji, dan tidak ada yang membunyikan alarm.", "catatan");
     const rinci = el("p", undefined, "catatan"); rinci.id = "sensor-rinci";
-    const arti = el("p", `Skor = berapa kali sebaran sinyal dibanding saat ruangan tenang. Di atas ${Z_MASUK}σ selama 2 detik dianggap ada gerakan, di bawah ${Z_KELUAR}σ selama 3 detik kembali tenang. `
-      + "Sensor ini hanya menunjukkan gerak di dekat jalur sinyal antara papan dan router. Ia tidak mendeteksi jatuh, tidak mendeteksi orang yang diam, dan tidak membunyikan alarm.", "catatan");
-    const tautanDasbor = el("a", "Buka dasbor RuView", "tombol-ruview"); tautanDasbor.id = "sensor-ruview-link";
+    const arti = el("p", "Cara membaca: kalau garis putih naik melewati garis kuning, berarti ada gerakan di dekat papan. Kalau sudah turun di bawah garis abu-abu, berarti kembali tenang. "
+      + "Sensor ini hanya merasakan gerakan di dekat papan. Ia tidak tahu kalau ada yang jatuh, tidak merasakan orang yang diam, dan tidak membunyikan alarm.", "catatan");
+    const tautanDasbor = el("a", "Buka tampilan lengkap RuView", "tombol-ruview"); tautanDasbor.id = "sensor-ruview-link";
     tautanDasbor.target = "_blank"; tautanDasbor.rel = "noopener noreferrer";
-    dialog.append(kepala, kanvas, status, rinci, el("h3", "Deteksi RuView (di dalam papan)"), kanvasRv, rv, rvCatatan, tautanDasbor, arti);
+    dialog.append(kepala, kanvas, status, rinci, el("h3", "Alat pintar di dalam papan (RuView)"), kanvasRv, rv, rvCatatan, tautanDasbor, arti);
     dialog.addEventListener("close", () => { terbuka = null; });
     document.body.append(dialog);
   }
@@ -53,7 +52,7 @@
     c.fillStyle = "#0b0f15"; c.fillRect(0, 0, w, h);
     c.fillStyle = "rgba(242,196,109,0.10)"; c.fillRect(p, y(puncak), w - p - 6, y(Z_MASUK) - y(puncak));      // zona "ada gerakan"
     c.font = "12px system-ui, sans-serif"; c.lineWidth = 1;
-    for (const [v, warna, label] of [[Z_MASUK, "#f2c46d", `${Z_MASUK}σ masuk`], [Z_KELUAR, "#7d7d7d", `${Z_KELUAR}σ keluar`]]) {
+    for (const [v, warna, label] of [[Z_MASUK, "#f2c46d", "batas gerakan"], [Z_KELUAR, "#7d7d7d", "batas tenang"]]) {
       c.strokeStyle = warna; c.setLineDash([5, 4]); c.beginPath(); c.moveTo(p, y(v)); c.lineTo(w - 6, y(v)); c.stroke();
       c.fillStyle = warna; c.fillText(label, p + 4, v === Z_MASUK ? y(v) - 4 : y(v) + 13);          // label masuk di atas garisnya, keluar di bawahnya
     }
@@ -73,12 +72,12 @@
     const z = daftarTerakhir.find((d) => d.kunci === terbuka);
     $("sensor-judul").textContent = "Sensor WiFi: " + r.nama;
     if (z) {
-      $("sensor-status").textContent = `${TEKS[z.tingkat] || z.tingkat}` + (z.tingkat === "ada_gerak" ? ` · ${z.skor}σ` : "");
+      $("sensor-status").textContent = `${TEKS[z.tingkat] || z.tingkat}`;
       $("sensor-status").style.color = WARNA[z.tingkat] || "#fff";
       const rv = z.rv;
-      $("sensor-rv").textContent = !rv ? "Belum ada data RuView." : `${rv.hadir ? "Ada orang" : "Kosong"} (skor kehadiran ${rv.skor_hadir}) · orang: ${rv.orang} · gerak: ${rv.gerak ? "ya" : "tidak"} · energi gerak ${rv.energi}`
-        + ` · napas ${rv.napas > 0 ? rv.napas + "/menit" : "-"} · detak ${rv.detak > 0 ? rv.detak + "/menit" : "-"}` + (rv.jatuh ? " · RuView menandai INDIKASI JATUH (tidak membunyikan alarm)" : "");
-      $("sensor-rinci").textContent = `${z.paket} paket/dtk · RSSI ${z.rssi} dBm` + (z.tingkat === "belum_kalibrasi" ? " · dasar ruangan belum direkam (python -m penghubung sensor kalibrasi)" : "");
+      $("sensor-rv").textContent = !rv ? "Belum ada kabar dari alat pintar di papan ini." : `${rv.hadir ? "Ada orang di dekat papan" : "Ruangan kosong"} · perkiraan jumlah orang: ${rv.orang} · gerakan: ${rv.gerak ? "ada" : "tidak ada"}`
+        + (rv.jatuh ? " · papan mengira ada yang jatuh (hanya perkiraan, tidak membunyikan alarm)" : "");
+      $("sensor-rinci").textContent = `Sinyal ${z.rssi >= -60 ? "kuat" : (z.rssi >= -72 ? "sedang" : "lemah")} · data masuk ${z.paket} kali per detik` + (z.tingkat === "belum_kalibrasi" ? " · papan belum disetel: buka Kamera, bagian Sensor WiFi, lalu tekan Setel awal" : "");
     }
   }
 
@@ -88,11 +87,11 @@
     c.clearRect(0, 0, w, h); c.fillStyle = "#0b0f15"; c.fillRect(0, 0, w, h);
     const ada = r.titik.filter((t) => t.energi !== null);
     c.font = "12px system-ui, sans-serif"; c.fillStyle = "#a0a0a0";
-    if (ada.length < 2) { c.fillText("Belum ada data RuView dari papan ini (firmware RuView mengirim paket vitals ±1 per detik).", p, h / 2); return; }
+    if (ada.length < 2) { c.fillText("Papan ini belum mengirim data dari alat pintarnya.", p, h / 2); return; }
     const puncak = Math.max(10, ...ada.map((t) => t.energi)) * 1.1;
     const y = (v) => h - p - (v / puncak) * (h - p - 8), x = (i) => p + (i / (MAKS_TITIK - 1)) * (w - p - 6), mulai = MAKS_TITIK - r.titik.length;
     c.strokeStyle = "#555"; c.beginPath(); c.moveTo(p, 8); c.lineTo(p, h - p); c.lineTo(w - 6, h - p); c.stroke();
-    c.fillText("0", 12, h - p + 4); c.fillText(String(Math.round(puncak)), 4, 16); c.fillText("energi gerak (RuView)", w - 150, h - 8);
+    c.fillText("0", 12, h - p + 4); c.fillText(String(Math.round(puncak)), 4, 16); c.fillText("tingkat gerakan", w - 120, h - 8);
     c.lineWidth = 2.5; c.lineJoin = "round"; c.strokeStyle = "#7cc4ff"; c.beginPath();
     let buka = false;
     r.titik.forEach((t, i) => { if (t.energi === null) { buka = false; return; } const px = x(mulai + i), py = y(t.energi); buka ? c.lineTo(px, py) : c.moveTo(px, py); buka = true; });
@@ -100,8 +99,8 @@
   }
 
   function teksRv(rv) {
-    if (!rv) return "RuView: belum ada data";
-    return `RuView: ${rv.hadir ? "ada orang" : "kosong"}` + (rv.hadir && rv.orang ? ` (${rv.orang})` : "") + (rv.gerak ? " · gerak" : "");
+    if (!rv) return "Alat pintar: belum ada kabar";
+    return `Alat pintar: ${rv.hadir ? "ada orang" : "ruangan kosong"}`;
   }
 
   // Alamat dasbor RuView (server RuView terpisah): diisi halaman lewat window.SahabatRuViewUrl. Kosong = tombol tidak tampil.
@@ -126,14 +125,14 @@
     }
     let jalan = box.querySelector("a.tombol-ruview-chip");
     const alamat = urlDasbor();
-    if (alamat && !jalan) { jalan = el("a", "Dasbor RuView ↗", "cip tombol-ruview-chip"); jalan.target = "_blank"; jalan.rel = "noopener noreferrer"; box.append(jalan); }
+    if (alamat && !jalan) { jalan = el("a", "Tampilan RuView ↗", "cip tombol-ruview-chip"); jalan.target = "_blank"; jalan.rel = "noopener noreferrer"; box.append(jalan); }
     if (jalan) { jalan.hidden = !alamat; if (alamat) jalan.href = alamat; }
     for (const z of daftar) {
       const b = box.querySelector(`[data-kunci="${CSS.escape(z.kunci)}"]`);
       if (!b) continue;
       const basi = z.tingkat === "tanpa_data";
       b.dataset.sensor = basi ? "tanpa_data" : (z.tingkat === "ada_gerak" || (z.rv && z.rv.hadir) ? "ada_gerak" : z.tingkat);     // kuning bila salah satu penilai melihat orang atau gerak
-      b.textContent = `Wi-Fi ${z.nama}: ${TEKS[z.tingkat] || z.tingkat}` + (z.tingkat === "ada_gerak" ? ` · ${z.skor}σ` : "") + (z.rv ? ` · ${teksRv(z.rv)}` : "");
+      b.textContent = `Sensor WiFi ${z.nama}: ${TEKS[z.tingkat] || z.tingkat}` + (z.rv ? ` · ${teksRv(z.rv)}` : "");
     }
   }
 

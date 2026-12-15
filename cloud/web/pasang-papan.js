@@ -32,17 +32,17 @@ async function ambilBerkas(varian, b) {
 async function isiTujuan() {
   const d = await ambilJson("/api/penghubung");
   const daring = (d.data.daring || [])[0];
-  if (!daring) { $("tujuan-info").textContent = "Isi alamat komputer penghubung di jaringan sekolah (mis. 192.168.1.20). Penghubung belum menyala, jadi tidak bisa diisi otomatis."; return; }
+  if (!daring) { $("tujuan-info").textContent = "Isi alamat komputer Penyambung (misalnya 192.168.1.20). Penyambung belum menyala, jadi alamatnya belum bisa diisi otomatis."; return; }
   const r = await ambilJson(`/api/penghubung/${daring}/perintah`, { aksi: "info_jaringan" });
-  if (r.data.ok && r.data.ip) { $("tujuan").value = r.data.ip; $("tujuan-info").textContent = `Diisi otomatis: komputer penghubung (${r.data.ip}). Beri komputer ini alamat tetap di router (reservasi DHCP); bila alamatnya berubah, papan harus dipasang ulang.`; }
+  if (r.data.ok && r.data.ip) { $("tujuan").value = r.data.ip; $("tujuan-info").textContent = `Sudah diisi otomatis dari komputer Penyambung (${r.data.ip}). Minta guru TIK membuat alamat komputer ini tidak berubah-ubah. Kalau alamatnya berubah, papan harus dipasang ulang.`; }
 }
 
 async function mulai() {
-  if (!("serial" in navigator)) { $("status-awal").textContent = "Peramban ini tidak mendukung Web Serial. Buka halaman ini di Chrome atau Edge di komputer."; $("status-awal").dataset.galat = "1"; return; }
+  if (!("serial" in navigator)) { $("status-awal").textContent = "Browser ini tidak bisa dipakai untuk memasang papan. Buka halaman ini di Chrome atau Edge di komputer."; $("status-awal").dataset.galat = "1"; return; }
   const m = await ambilJson("/api/firmware/manifes");
-  if (m.status === 401) { $("status-awal").textContent = "Masuk dulu di halaman SAHABAT (admin sekolah), lalu buka halaman ini lagi."; $("status-awal").dataset.galat = "1"; return; }
+  if (m.status === 401) { $("status-awal").textContent = "Masuk dulu ke SAHABAT sebagai admin sekolah, lalu buka halaman ini lagi."; $("status-awal").dataset.galat = "1"; return; }
   if (m.status === 403) { $("status-awal").textContent = "Hanya admin sekolah yang boleh memasang papan."; $("status-awal").dataset.galat = "1"; return; }
-  if (m.status !== 200 || !m.data.ok) { $("status-awal").textContent = m.data.error || "Firmware belum tersedia di server ini."; $("status-awal").dataset.galat = "1"; return; }
+  if (m.status !== 200 || !m.data.ok) { $("status-awal").textContent = m.data.error || "Program untuk papan belum tersedia. Hubungi admin."; $("status-awal").dataset.galat = "1"; return; }
   manifes = m.data; $("versi").textContent = manifes.versi || "?"; $("form").hidden = false; $("status-awal").textContent = "";
   isiTujuan();
 }
@@ -52,7 +52,7 @@ function pilihVarian(ukuranFlash) {
   const tersedia = Object.keys(manifes.varian);
   if (mb && Number(mb[1]) >= 8 && tersedia.includes("8mb")) return "8mb";
   if (mb && Number(mb[1]) === 4 && tersedia.includes("4mb")) return "4mb";
-  throw new Error(`Ukuran flash papan (${ukuranFlash || "tidak terbaca"}) tidak punya firmware yang cocok di server ini (tersedia: ${tersedia.join(", ")}).`);
+  throw new Error(`Jenis papan ini tidak cocok dengan program yang tersedia (${ukuranFlash || "tidak terbaca"}).`);
 }
 
 async function pasang(ev) {
@@ -64,33 +64,33 @@ async function pasang(ev) {
   let transport = null;
   try {
     const nvs = buatNvs(masukan);                                                  // dibuat dulu: salah isian ketahuan sebelum menyentuh papan
-    pesan("Pilih papan di jendela peramban (port berlabel COM/UART)…");
+    pesan("Pilih papan di jendela yang muncul (yang bertuliskan COM)…");
     const port = await navigator.serial.requestPort();
     transport = new Transport(port, false);
     const loader = new ESPLoader({ transport, baudrate: 460800, romBaudrate: 115200, terminal: { clean() {}, writeLine: catat, write: (t) => { if (t.trim()) catat(t.trim()); } } });
-    pesan("Menghubungi papan…");
+    pesan("Menyapa papan…");
     const chip = await loader.main();
     catat(`Chip: ${chip}`);
-    if (!/ESP32-S3/i.test(chip)) throw new Error(`Chip ini bukan ESP32-S3 (${chip}). Firmware RuView untuk S3 tidak boleh ditulis ke chip lain.`);
+    if (!/ESP32-S3/i.test(chip)) throw new Error(`Ini bukan papan yang cocok (${chip}). Program ini hanya untuk papan ESP32-S3.`);
     const ukuranFlash = await loader.getFlashSize();
     const varian = pilihVarian(ukuranFlash);
     catat(`Flash: ${ukuranFlash}; memakai firmware ${varian}.`);
-    pesan("Mengunduh dan memeriksa firmware…");
+    pesan("Mengambil dan memeriksa program papan…");
     const bagian = [];
     for (const b of manifes.varian[varian]) bagian.push({ address: b.alamat, data: keStringBiner(await ambilBerkas(varian, b)), nama: b.nama });
     bagian.push({ address: manifes.alamat_nvs, data: keStringBiner(nvs), nama: "konfigurasi WiFi (NVS)" });
-    pesan("Menulis ke papan. Jangan cabut kabel…");
+    pesan("Sedang mengisi papan. Jangan cabut kabel!");
     await loader.writeFlash({
       fileArray: bagian.map(({ address, data }) => ({ address, data })), flashSize: "keep", flashMode: "dio", flashFreq: "keep", eraseAll: false, compress: true,
       reportProgress: (i, tertulis, total) => { $("kemajuan").value = Math.round(((i + tertulis / total) / bagian.length) * 100); if (tertulis === total) catat(`Selesai: ${bagian[i].nama}`); },
     });
     await loader.after("hard_reset");
     $("kemajuan").value = 100;
-    pesan("Selesai. Papan restart dan bergabung ke WiFi dalam ±30 detik. Lalu buka SAHABAT, dialog Kamera, bagian Sensor WiFi, dan tekan \"Cari papan di jaringan\".");
+    pesan("Selesai! Tunggu sekitar 30 detik sampai papan tersambung ke WiFi. Lalu buka SAHABAT, pilih Kamera, cari bagian Sensor WiFi, dan tekan \"Cari papan\".");
     $("sandi").value = "";                                                          // kata sandi tidak disimpan lebih lama dari perlu
   } catch (e) {
     const t = String(e && e.message ? e.message : e);
-    pesan(/No port selected|cancel/i.test(t) ? "Pemilihan papan dibatalkan." : `Gagal: ${t}. Coba ganti kabel atau port, tahan tombol BOOT lalu tekan RST, lalu ulangi.`, true);
+    pesan(/No port selected|cancel/i.test(t) ? "Pemasangan dibatalkan." : `Belum berhasil: ${t}. Coba ganti kabel atau pindah lubang USB. Kalau masih gagal, tahan tombol BOOT di papan, tekan tombol RST sebentar, lalu coba lagi.`, true);
   } finally {
     try { if (transport) await transport.disconnect(); } catch (e) { /* port sudah tertutup */ }
     sibuk = false; $("pasang-tombol").disabled = !$("mengerti").checked;

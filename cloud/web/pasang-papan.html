@@ -3,35 +3,35 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Pasang papan ESP32</title>
+  <title>Pasang papan sensor</title>
   <link rel="stylesheet" href="/static/style.css">
   <link rel="stylesheet" href="/static/pasang-papan.css">
 </head>
 <body class="halaman-statis">
   <main id="pasang">
-    <h1>Pasang papan ESP32 (sensor WiFi RuView)</h1>
+    <h1>Pasang papan sensor WiFi</h1>
     <p class="catatan"><a href="/">&larr; Kembali ke SAHABAT</a></p>
 
     <section id="syarat" class="kartu">
       <h2>Sebelum mulai</h2>
       <ul>
-        <li>Pakai <b>Chrome atau Edge di komputer</b> (Firefox, Safari, dan HP tidak mendukung Web Serial).</li>
-        <li>Colok papan dengan <b>kabel USB data yang baik</b> ke port berlabel <b>COM/UART</b>. Kabel yang hanya untuk mengisi daya adalah penyebab terbanyak papan tidak terdeteksi.</li>
-        <li>Pemasangan <b>menimpa isi papan</b> (firmware RuView v<span id="versi">…</span>, lalu WiFi dan alamat tujuan). Kata sandi WiFi <b>tidak dikirim ke server</b>: dibuat dan ditulis ke papan langsung dari browser ini.</li>
-        <li>Sensor ini <b>opsional</b> dan hanya indikator gerak (tidak mendeteksi jatuh dan tidak membunyikan alarm).</li>
+        <li>Pakai <b>Chrome atau Edge di komputer</b>. Di HP atau browser lain halaman ini tidak bisa dipakai.</li>
+        <li>Colok papan ke komputer dengan <b>kabel yang bisa memindahkan data</b>, di lubang yang bertuliskan <b>COM</b>. Kabel yang hanya untuk mengisi baterai sering membuat papan tidak terbaca.</li>
+        <li>Memasang akan <b>menghapus isi lama papan</b> dan mengisinya dengan program RuView versi <span id="versi">…</span> serta WiFi sekolah. Sandi WiFi <b>tidak dikirim ke internet</b>, hanya ditulis langsung ke papan.</li>
+        <li>Sensor ini <b>boleh tidak dipakai</b>. Ia hanya merasakan ada gerakan, tidak tahu kalau ada yang jatuh, dan tidak membunyikan alarm.</li>
       </ul>
       <p id="status-awal" role="status"></p>
     </section>
 
     <form id="form" class="kartu" autocomplete="off" hidden>
-      <h2>Konfigurasi papan</h2>
-      <label>Nama WiFi sekolah (2,4 GHz) <input id="ssid" type="text" maxlength="32" required></label>
-      <label>Kata sandi WiFi <input id="sandi" type="password" maxlength="63" autocomplete="new-password"> <span class="catatan">Kosongkan hanya untuk WiFi terbuka.</span></label>
-      <label>Node ID papan <input id="node" type="number" min="0" max="255" value="1" required> <span class="catatan">Beda untuk tiap papan di jaringan yang sama (1, 2, 3…). Papan didaftarkan lewat angka ini.</span></label>
-      <label>Alamat tujuan paket <input id="tujuan" type="text" placeholder="192.168.1.20" required>
-        <span class="catatan" id="tujuan-info">Alamat komputer penghubung di jaringan sekolah (papan mengirim datanya ke sini).</span></label>
-      <label class="setuju"><input id="mengerti" type="checkbox"> Saya mengerti ini menimpa isi papan yang dipilih.</label>
-      <div class="baris"><button id="pasang-tombol" type="submit" disabled>Pilih papan dan pasang</button></div>
+      <h2>Isi data papan</h2>
+      <label>Nama WiFi sekolah (harus yang 2,4 GHz) <input id="ssid" type="text" maxlength="32" required></label>
+      <label>Kata sandi WiFi <input id="sandi" type="password" maxlength="63" autocomplete="new-password"> <span class="catatan">Kosongkan kalau WiFi-nya tidak pakai sandi.</span></label>
+      <label>Nomor papan <input id="node" type="number" min="0" max="255" value="1" required> <span class="catatan">Beri nomor berbeda untuk tiap papan (1, 2, 3…). Nomor ini dipakai supaya papan mudah dikenali.</span></label>
+      <label>Alamat komputer Penyambung <input id="tujuan" type="text" placeholder="misalnya 192.168.1.20" required>
+        <span class="catatan" id="tujuan-info">Papan mengirim datanya ke alamat ini.</span></label>
+      <label class="setuju"><input id="mengerti" type="checkbox"> Saya mengerti isi lama papan akan terhapus.</label>
+      <div class="baris"><button id="pasang-tombol" type="submit" disabled>Pilih papan lalu pasang</button></div>
       <progress id="kemajuan" max="100" value="0" hidden></progress>
       <p id="pesan" role="status"></p>
       <pre id="log" aria-label="Catatan pemasangan" hidden></pre>

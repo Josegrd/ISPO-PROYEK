@@ -136,13 +136,13 @@ def _alamat(d: dict, stream_onvif: Callable) -> list[tuple[str, str]]:
     if cara == "alamat":
         url = _teks(d, "alamat", 500, wajib=True).strip()
         if "://" not in url:
-            raise inti.PenghubungError("Alamat lengkap harus diawali rtsp:// atau http://.")
+            raise inti.PenghubungError("Alamat kamera harus diawali rtsp:// atau http://.")
         sudah_login = "@" in url.split("://", 1)[1].split("/", 1)[0]
         return [("", url if sudah_login else pasang_login(url, pengguna, sandi))]
     if cara == "onvif":
         xaddr = _teks(d, "xaddr", 300, wajib=True)
         if not xaddr.lower().startswith(("http://", "https://")):
-            raise inti.PenghubungError("Alamat ONVIF kamera tidak valid.")
+            raise inti.PenghubungError("Alamat kamera yang dipilih tidak benar.")
         uri = stream_onvif(xaddr, pengguna, sandi, substream=not utama, channel=_angka(d, "channel", 1, 1, 64))
         return [("", pasang_login(uri, pengguna, sandi))]
     if cara == "merek":
@@ -151,11 +151,11 @@ def _alamat(d: dict, stream_onvif: Callable) -> list[tuple[str, str]]:
             raise inti.PenghubungError("Merek kamera tidak dikenal.")
         host = _teks(d, "host", 120, wajib=True).strip()
         if any(c in host for c in "/@?# "):
-            raise inti.PenghubungError("Alamat IP hanya berisi nama atau angka alamat, tanpa tanda khusus.")
+            raise inti.PenghubungError("Alamat kamera hanya boleh berisi angka dan titik, tanpa tanda lain.")
         port = _angka(d, "port", MEREK[merek]["port"], 1, 65535)
         kanal = inti.rentang_channel(str(d.get("channel") or "1")) if MEREK[merek]["channel"] else [1]
         return [(f" {ch}" if len(kanal) > 1 else "", alamat_merek(merek, host, port, ch, not utama, pengguna, sandi)) for ch in kanal]
-    raise inti.PenghubungError("Pilih cara: merek, onvif, atau alamat lengkap.")
+    raise inti.PenghubungError("Pilih salah satu cara menambah kamera.")
 
 
 class _Pemantau:
@@ -238,13 +238,13 @@ def jalankan_perintah(d: dict, *, cari: Callable | None = None, pindai: Callable
             nomor, detik = _angka(d, "id", -1, 0, 3), _angka(d, "detik", 30, 10, 120)
             sensor = (sensors or {}).get(nomor)
             if sensor is None:
-                raise inti.PenghubungError("Sensor itu belum berjalan di penghubung. Tunggu beberapa detik setelah menambahkannya, atau periksa penghubung.")
+                raise inti.PenghubungError("Papan itu belum aktif. Tunggu beberapa detik setelah menambahkannya, atau periksa Penyambung.")
             if sensor.status()["tingkat"] == "tanpa_data":
-                raise inti.PenghubungError("Papan belum mengirim data (chip masih 'tanpa data'). Periksa papan menyala dan tersambung WiFi, lalu ulangi.")
+                raise inti.PenghubungError("Papan belum mengirim kabar. Periksa papan menyala dan tersambung ke WiFi, lalu coba lagi.")
             sensor.kosongkan_turbulensi()
             dasar = kalibrasi_sensor(sensor, detik, tidur)
             if dasar is None:
-                raise inti.PenghubungError("Data terlalu sedikit untuk kalibrasi. Pastikan papan mengirim data selama perekaman, lalu ulangi.")
+                raise inti.PenghubungError("Data dari papan kurang. Pastikan papan tetap menyala selama waktu itu, lalu coba lagi.")
             data = muat()
             for c in data.get("sensor", []):
                 if c["id"] == nomor:
@@ -257,10 +257,10 @@ def jalankan_perintah(d: dict, *, cari: Callable | None = None, pindai: Callable
             from .csi import BAUD_BAWAAN
             node = _angka(d, "node", -1, 0, 255)
             if node < 0:
-                raise inti.PenghubungError("Isi node ID papan (0-255).")
+                raise inti.PenghubungError("Isi nomor papan (0 sampai 255).")
             data = muat()
             if any(sumber_sensor(c)["node"] == node for c in data.get("sensor", [])):
-                raise inti.PenghubungError(f"Papan dengan node ID {node} sudah terdaftar.")
+                raise inti.PenghubungError(f"Papan nomor {node} sudah dipasang.")
             nomor = inti.tambah_sensor(data, _teks(d, "nama", 40, wajib=True), f"udp:{PORT_SENSOR}#{node}", BAUD_BAWAAN)
             simpan(data)
             return {"ok": True, "id": nomor, "muat_ulang": True}

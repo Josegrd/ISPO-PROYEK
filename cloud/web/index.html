@@ -31,14 +31,13 @@
 
     <div id="mulai-kartu">
       <h2 id="nama-sekolah">SAHABAT Sekolah</h2>
-      <p>Pilih sumber gambar: kamera perangkat ini, atau CCTV sekolah lewat penghubung.</p>
-      <label class="setuju"><input type="checkbox" id="setuju-rekam"> Semua orang yang terekam kamera (dan suaranya, bila Kata kasar dinyalakan) sudah mengetahui dan menyetujuinya.</label>
+      <p>Pilih kamera yang mau dipakai: kamera di perangkat ini, atau kamera CCTV sekolah.</p>
+      <label class="setuju"><input type="checkbox" id="setuju-rekam"> Semua orang yang terlihat kamera (dan terdengar suaranya, kalau fitur Kata kasar menyala) sudah tahu dan setuju.</label>
       <div class="baris">
         <button id="mulai" type="button" disabled>Mulai kamera</button>
         <button id="pilih-sumber" type="button">Pilih kamera atau CCTV…</button>
       </div>
-      <p class="catatan">Gambar dikirim ke server untuk dinilai. Suara (hanya bila Kata kasar dinyalakan) dikenali di server lalu dibuang: tidak direkam dan teksnya tidak disimpan. Klip kejadian hanya disimpan bila sekolah menyalakannya
-        (wajah dan video tidak disamarkan: dipakai sebagai barang bukti). Hentikan kamera bila tidak dipakai.</p>
+      <p class="catatan">Gambar dikirim lewat internet untuk diperiksa. Suara hanya didengarkan lalu dibuang, tidak disimpan, dan hanya kalau fitur Kata kasar menyala. Rekaman kejadian hanya disimpan kalau sekolah mengizinkan, dan wajahnya tidak ditutup karena dipakai sebagai bukti. Matikan kamera kalau tidak dipakai.</p>
     </div>
 
     <div id="atas">
@@ -74,40 +73,38 @@
     <div class="dlg-isi">
       <h3>Kamera perangkat ini</h3>
       <label>Pilih kamera <select id="pilih-webcam"></select></label>
-      <label class="setuju"><input type="checkbox" id="setuju-rekam-2"> Semua orang yang terekam kamera (dan suaranya, bila Kata kasar dinyalakan) sudah mengetahui dan menyetujuinya.</label>
+      <label class="setuju"><input type="checkbox" id="setuju-rekam-2"> Semua orang yang terlihat kamera (dan terdengar suaranya, kalau fitur Kata kasar menyala) sudah tahu dan setuju.</label>
       <div class="baris"><button id="pakai-webcam" type="button" disabled>Pakai kamera ini</button></div>
-      <p class="catatan">Di HP, kamera depan dan belakang muncul sebagai pilihan terpisah.</p>
+      <p class="catatan">Di HP, kamera depan dan kamera belakang jadi dua pilihan.</p>
 
       <h3>Tampilan dan suara perangkat ini</h3>
       <label>Mikrofon (untuk Kata kasar) <select id="pilih-mik"></select></label>
-      <label class="setuju"><input type="checkbox" id="opsi-balik"> Balik kiri-kanan gambar kamera (untuk webcam yang tercermin); berlaku saat kamera dimulai ulang</label>
+      <label class="setuju"><input type="checkbox" id="opsi-balik"> Balik gambar kiri-kanan (kalau gambarnya terlihat seperti cermin). Berlaku setelah kamera dinyalakan lagi.</label>
       <label>Volume alarm: <span id="volume-nilai">100%</span>
         <input id="opsi-volume" type="range" min="0" max="100" step="5" value="100"></label>
       <div class="baris"><button id="tes-bunyi" type="button">Coba bunyi</button></div>
       <p class="catatan">Pilihan ini diingat di perangkat ini.</p>
 
-      <h3>CCTV sekolah (lewat penghubung)</h3>
+      <h3>Kamera CCTV sekolah</h3>
       <div id="daftar-cctv"></div>
-      <p class="catatan" id="cctv-kosong">Belum ada CCTV yang tersambung. NVR/DVR dan IP camera (WiFi atau kabel) tersambung lewat
-        program penghubung kecil di jaringan sekolah; sandi kamera disimpan di komputer penghubung, bukan di server. Bila kamera ditambah lewat halaman ini, sandi diteruskan sekali lewat server (terenkripsi, tidak disimpan, tidak dicatat); bila ditambah lewat terminal, sandi tidak lewat server sama sekali.</p>
+      <p class="catatan" id="cctv-kosong">Belum ada kamera CCTV yang tersambung. Kamera CCTV disambungkan lewat satu program kecil bernama <b>Penyambung</b> yang dipasang di komputer sekolah. Sandi kamera disimpan di komputer itu.</p>
 
       <section id="kelola-cctv" hidden>
-        <h3>Atur kamera CCTV</h3>
-        <p class="catatan">Pencarian dan pengujian dijalankan oleh penghubung di jaringan sekolah, bukan oleh server. Kata sandi kamera yang Anda ketik di sini
-          diteruskan lewat sambungan terenkripsi ke penghubung dan disimpan di komputer penghubung; server tidak menyimpannya dan tidak mencatatnya.</p>
-        <label>Penghubung <select id="kc-penghubung"></select></label>
+        <h3>Tambah atau atur kamera CCTV</h3>
+        <p class="catatan">Kamera dicari oleh Penyambung di komputer sekolah. Sandi kamera yang kamu ketik di sini dikirim lewat jalur aman ke komputer itu dan tidak disimpan di internet.</p>
+        <label>Penyambung (komputer sekolah) <select id="kc-penghubung"></select></label>
         <p id="kc-info" class="catatan" role="status"></p>
-        <h4>Kamera tersimpan di penghubung</h4>
+        <h4>Kamera yang sudah terdaftar</h4>
         <ul id="kc-daftar"></ul>
         <h4 id="kc-judul-form">Tambah kamera</h4>
         <div class="kc-mode" role="group" aria-label="Cara menambah kamera">
           <button type="button" data-kc-mode="cari">Cari otomatis</button>
-          <button type="button" data-kc-mode="merek">Pilih merek</button>
-          <button type="button" data-kc-mode="alamat">Alamat lengkap</button>
+          <button type="button" data-kc-mode="merek">Pilih merek kamera</button>
+          <button type="button" data-kc-mode="alamat">Ketik alamat kamera</button>
         </div>
         <div id="kc-cari" hidden>
-          <p class="catatan">Mencari kamera ONVIF di jaringan sekolah. Kamera atau DVR murah sering tidak mendukungnya; bila tidak ketemu, pakai <b>Pilih merek</b>.</p>
-          <div class="baris"><button id="kc-cari-tombol" type="button">Cari di jaringan</button></div>
+          <p class="catatan">Mencari kamera di jaringan sekolah. Kalau kameramu tidak ketemu, coba <b>Pilih merek kamera</b>.</p>
+          <div class="baris"><button id="kc-cari-tombol" type="button">Cari kamera</button></div>
           <ul id="kc-ditemukan"></ul>
         </div>
         <form id="kc-form" autocomplete="off">
@@ -115,44 +112,43 @@
           <div data-kc-hanya="merek">
             <label>Merek <select id="kc-merek"></select></label>
             <div class="baris">
-              <label>Alamat IP <input id="kc-host" type="text" placeholder="192.168.100.2"></label>
-              <label>Port <input id="kc-port" type="number" min="1" max="65535"></label>
-              <label id="kc-channel-bungkus">Channel <input id="kc-channel" type="text" value="1" inputmode="numeric" placeholder="1 atau 1-4"></label>
+              <label>Alamat kamera (angka, misalnya 192.168.1.64) <input id="kc-host" type="text" placeholder="192.168.100.2"></label>
+              <label>Nomor jalur (biarkan kosong kalau tidak tahu) <input id="kc-port" type="number" min="1" max="65535"></label>
+              <label id="kc-channel-bungkus">Nomor kamera di alat rekam <input id="kc-channel" type="text" value="1" inputmode="numeric" placeholder="1 atau 1-4"></label>
             </div>
           </div>
           <div data-kc-hanya="onvif">
             <p id="kc-onvif-judul" class="catatan"></p>
-            <label>Channel (NVR/DVR; kamera biasa: 1) <input id="kc-onvif-channel" type="number" min="1" max="64" value="1"></label>
+            <label>Nomor kamera di alat rekam (kamera biasa: 1) <input id="kc-onvif-channel" type="number" min="1" max="64" value="1"></label>
           </div>
           <div data-kc-hanya="alamat">
-            <label>Alamat lengkap <input id="kc-alamat" type="text" placeholder="rtsp://192.168.100.2:554/..."></label>
+            <label>Alamat kamera lengkap (diawali rtsp://) <input id="kc-alamat" type="text" placeholder="rtsp://192.168.100.2:554/..."></label>
           </div>
           <div class="baris" data-kc-hanya="merek onvif alamat">
             <label>Nama pengguna <input id="kc-pengguna" type="text" placeholder="admin" autocomplete="off"></label>
             <label>Kata sandi <input id="kc-sandi" type="password" autocomplete="new-password"></label>
           </div>
-          <label class="setuju" data-kc-hanya="merek onvif"><input type="checkbox" id="kc-sub" checked> Substream (lebih ringan, disarankan)</label>
-          <label class="setuju"><input type="checkbox" id="kc-audio"> Kirim juga suara kamera ini untuk peringatan kata kasar (mikrofon kamera harus menyala)</label>
+          <label class="setuju" data-kc-hanya="merek onvif"><input type="checkbox" id="kc-sub" checked> Gambar ringan (disarankan, lebih lancar)</label>
+          <label class="setuju"><input type="checkbox" id="kc-audio"> Pakai juga suara dari kamera ini untuk mendengar kata kasar (mikrofon kamera harus aktif)</label>
           <div class="kc-uji"><img id="kc-cuplikan" alt="Cuplikan dari kamera" hidden><p id="kc-uji-pesan" role="status"></p></div>
-          <div class="baris"><button id="kc-tes" type="button">Tes sambungan</button><button id="kc-simpan" type="submit">Simpan kamera</button></div>
+          <div class="baris"><button id="kc-tes" type="button">Coba sambungkan</button><button id="kc-simpan" type="submit">Simpan kamera</button></div>
         </form>
       </section>
 
       <section id="kelola-sensor" hidden>
         <h3>Sensor WiFi (opsional)</h3>
-        <p class="catatan">Papan ESP32-S3 berfirmware RuView memberi indikator gerak tanpa kamera. <b>Tidak wajib</b>: kamera dan alarm bekerja penuh tanpa papan ini.
-          Papan didaftarkan lewat <b>node ID</b>-nya, jadi tetap dikenali walau alamat IP-nya berganti. Cara memasang papan: <code>docs/SETUP-ESP32.md</code>.</p>
-        <h4>Papan terdaftar</h4>
+        <p class="catatan">Sensor WiFi adalah papan kecil yang bisa merasakan ada orang bergerak di dekatnya lewat sinyal WiFi, tanpa kamera. <b>Boleh tidak dipakai</b>: kamera dan alarm tetap jalan seperti biasa. Setiap papan punya <b>nomor papan</b> supaya mudah dikenali.</p>
+        <h4>Papan yang sudah dipasang</h4>
         <ul id="ks-daftar"></ul>
-        <div class="baris"><button id="ks-cari" type="button">Cari papan di jaringan</button>
-          <a class="tombol-tautan" href="/pasang-papan" target="_blank" rel="noopener">Pasang papan baru dari browser</a></div>
+        <div class="baris"><button id="ks-cari" type="button">Cari papan</button>
+          <a class="tombol-tautan" href="/pasang-papan" target="_blank" rel="noopener">Pasang papan baru</a></div>
         <p id="ks-info" class="catatan" role="status"></p>
         <ul id="ks-ditemukan"></ul>
       </section>
 
-      <h3>Hubungkan penghubung baru</h3>
-      <label>Kode dari layar penghubung <input id="kode-pairing" type="text" maxlength="12" autocomplete="off" placeholder="mis. K7M4QX2P"></label>
-      <div class="baris"><button id="btn-pairing" type="button">Hubungkan</button></div>
+      <h3>Sambungkan Penyambung baru</h3>
+      <label>Kode dari layar Penyambung <input id="kode-pairing" type="text" maxlength="12" autocomplete="off" placeholder="mis. K7M4QX2P"></label>
+      <div class="baris"><button id="btn-pairing" type="button">Sambungkan</button></div>
       <p id="pesan-pairing" role="status"></p>
       <ul id="daftar-perangkat"></ul>
     </div>
@@ -280,7 +276,7 @@
   <dialog id="dlg-atur" aria-labelledby="dlg-atur-judul">
     <div class="dlg-kepala"><h2 id="dlg-atur-judul">Pengaturan sekolah</h2><button type="button" class="tutup" data-tutup="dlg-atur">Tutup</button></div>
     <div class="dlg-isi">
-      <label><input type="checkbox" id="atur-klip"> Simpan klip kejadian di server sebagai barang bukti (wajah dan video tidak disamarkan; suara kata kasar dan pendapat AI ikut menyala)</label>
+      <label><input type="checkbox" id="atur-klip"> Simpan rekaman kejadian sebagai bukti (wajah tidak ditutup; rekaman suara kata kasar dan pendapat AI ikut menyala)</label>
       <label><input type="checkbox" id="atur-alarm"> Alarm kembali normal otomatis setelah 5 detik <span class="catatan">(bila tidak dicentang, alarm ditahan sampai guru klik "Sudah diperiksa" atau menekan Spasi)</span></label>
       <label><input type="checkbox" id="atur-suara"> Rekam suara beberapa detik di sekitar kata kasar (terdengar saat klip diputar ulang)</label>
       <label>Hapus klip setelah <input id="atur-hari" type="number" min="1" max="365" value="30"> hari</label>

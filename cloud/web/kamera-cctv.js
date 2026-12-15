@@ -66,7 +66,7 @@
     const r = await perintah({ aksi: "daftar" });
     const ul = $("kc-daftar"); ul.textContent = "";
     if (!r.data.ok) { ul.append(node("li", r.data.error || "Daftar kamera belum bisa dimuat.")); return; }
-    if (!r.data.kamera.length) ul.append(node("li", "Belum ada kamera di penghubung ini."));
+    if (!r.data.kamera.length) ul.append(node("li", "Belum ada kamera yang terdaftar."));
     for (const k of r.data.kamera) {
       const li = node("li");
       li.append(node("div", k.nama + (k.audio ? " (dengan suara)" : ""), "judul"), node("div", k.alamat, "rinci"));
@@ -75,7 +75,7 @@
         if (sibuk) return;
         kunci(true); $("kc-info").textContent = "Menghapus…";
         const h = await perintah({ aksi: "hapus", id: k.id });
-        $("kc-info").textContent = h.data.ok ? "Kamera dihapus. Penghubung menyambung ulang." : (h.data.error || "Gagal menghapus.");
+        $("kc-info").textContent = h.data.ok ? "Kamera sudah dihapus." : (h.data.error || "Gagal menghapus.");
         kunci(false); setTimeout(muatDaftar, h.data.ok ? 4000 : 0);
       });
       li.append(b); ul.append(li);
@@ -88,14 +88,14 @@
     kunci(false);
     if (!r.data.ok) { $("kc-info").textContent = r.data.error || "Pencarian gagal."; return; }
     const hasil = r.data.ditemukan || [];
-    $("kc-info").textContent = hasil.length ? `Ditemukan ${hasil.length} perangkat di jaringan sekolah.` : "Tidak ada kamera yang menjawab. Pakai Alamat lengkap bila IP kamera diketahui.";
+    $("kc-info").textContent = hasil.length ? `Ketemu ${hasil.length} alat di jaringan sekolah.` : "Kamera tidak ketemu. Kalau kamu tahu alamat kameranya, pilih Ketik alamat kamera.";
     $("kc-cari-tombol").textContent = "Cari ulang";
     for (const d of hasil) {
       const li = node("li");
-      li.append(node("div", d.host, "judul"), node("div", d.xaddr ? (d.nama || "Kamera ONVIF") : "Server RTSP (tanpa ONVIF): pilih merek", "rinci"));
+      li.append(node("div", d.host, "judul"), node("div", d.xaddr ? (d.nama || "Kamera") : "Mungkin kamera atau alat rekam: pilih merek kamera", "rinci"));
       const b = node("button", "Pilih"); b.type = "button";
       b.addEventListener("click", d.xaddr ? () => {
-        dipilih = d; $("kc-onvif-judul").textContent = "Kamera terpilih: " + d.host + (d.nama ? " (" + d.nama + ")" : "");
+        dipilih = d; $("kc-onvif-judul").textContent = "Kamera dipilih: " + d.host + (d.nama ? " (" + d.nama + ")" : "");
         if (!$("kc-nama").value) $("kc-nama").value = d.nama || d.host;
         tampilkanMode(); $("kc-pengguna").focus();
       } : () => {                                                       // tanpa ONVIF: IP sudah diketahui, guru memilih merek
@@ -106,19 +106,19 @@
   }
 
   async function tes() {
-    kunci(true); aturPesanUji("Menguji sambungan…", true, "");
+    kunci(true); aturPesanUji("Mencoba menyambungkan…", true, "");
     const r = await perintah(badanForm("uji"));
     kunci(false);
-    aturPesanUji(r.data.ok ? r.data.pesan : (r.data.error || "Gagal menguji."), !!r.data.ok, r.data.cuplikan || "");
+    aturPesanUji(r.data.ok ? r.data.pesan : (r.data.error || "Belum berhasil disambungkan."), !!r.data.ok, r.data.cuplikan || "");
   }
 
   async function simpan(ev) {
     ev.preventDefault();
     if (sibuk) return;
-    kunci(true); aturPesanUji("Menguji dan menyimpan…", true, "");
+    kunci(true); aturPesanUji("Mencoba menyambungkan lalu menyimpan…", true, "");
     const r = await perintah(badanForm("tambah"));
     kunci(false);
-    aturPesanUji(r.data.ok ? "Kamera disimpan. Penghubung menyambung ulang dengan daftar baru; kamera muncul di halaman ini beberapa detik lagi." : (r.data.error || "Gagal menyimpan."),
+    aturPesanUji(r.data.ok ? "Kamera sudah disimpan. Tunggu beberapa detik sampai kameranya muncul di halaman ini." : (r.data.error || "Gagal menyimpan."),
                  !!r.data.ok, r.data.cuplikan || "");
     if (r.data.ok) { $("kc-sandi").value = ""; $("kc-nama").value = ""; dipilih = null; setTimeout(() => { muatDaftar(); tampilkanMode(); }, 4000); }
   }
@@ -140,12 +140,12 @@
     const r = await perintah({ aksi: "daftar_sensor" });
     const ul = $("ks-daftar"); ul.textContent = "";
     if (!r.data.ok) { ul.append(node("li", r.data.error || "Daftar sensor belum bisa dimuat.")); return; }
-    if (!r.data.sensor.length) ul.append(node("li", "Belum ada papan terdaftar."));
+    if (!r.data.sensor.length) ul.append(node("li", "Belum ada papan yang dipasang."));
     for (const s of r.data.sensor) {
       const li = node("li");
       li.append(node("div", s.nama, "judul"),
-                node("div", (s.node !== null ? `node ID ${s.node}` : (s.ip ? `alamat ${s.ip}` : "papan mana pun")) + (s.dikalibrasi ? " · sudah dikalibrasi" : " · BELUM dikalibrasi (chip abu-abu)"), "rinci"));
-      const kal = node("button", s.dikalibrasi ? "Kalibrasi ulang" : "Kalibrasi"); kal.type = "button"; kal.disabled = sibuk;
+                node("div", (s.node !== null ? `nomor papan ${s.node}` : (s.ip ? `alamat ${s.ip}` : "papan mana pun")) + (s.dikalibrasi ? " · sudah disetel" : " · belum disetel (tulisan abu-abu)"), "rinci"));
+      const kal = node("button", s.dikalibrasi ? "Setel ulang" : "Setel awal"); kal.type = "button"; kal.disabled = sibuk;
       kal.addEventListener("click", () => kalibrasi(s));
       li.append(kal);
       const b = node("button", "Hapus"); b.type = "button"; b.disabled = sibuk;
@@ -153,7 +153,7 @@
         if (sibuk) return;
         kunci(true); $("ks-info").textContent = "Menghapus…";
         const h = await perintah({ aksi: "hapus_sensor", id: s.id });
-        $("ks-info").textContent = h.data.ok ? "Papan dihapus. Penghubung menyambung ulang." : (h.data.error || "Gagal menghapus.");
+        $("ks-info").textContent = h.data.ok ? "Papan sudah dihapus." : (h.data.error || "Gagal menghapus.");
         kunci(false); setTimeout(muatSensor, h.data.ok ? 4000 : 0);
       });
       li.append(b); ul.append(li);
@@ -164,30 +164,30 @@
   // kalau tidak, dasarnya terlalu longgar dan gerakan kecil tidak terbaca.
   const DETIK_KALIBRASI = 30, ABA_ABA_S = 8;
   async function kalibrasi(s) {
-    if (sibuk) { $("ks-info").textContent = "Penghubung masih mengerjakan perintah lain (mis. pencarian kamera otomatis). Tunggu beberapa detik, lalu tekan Kalibrasi lagi."; return; }
+    if (sibuk) { $("ks-info").textContent = "Sedang ada pencarian lain yang berjalan. Tunggu beberapa detik, lalu tekan lagi."; return; }
     kunci(true);
-    for (let n = ABA_ABA_S; n > 0; n--) { $("ks-info").textContent = `Kalibrasi "${s.nama}": KOSONGKAN area papan atau duduk tanpa bergerak. Mulai dalam ${n} detik…`; await new Promise((r) => setTimeout(r, 1000)); }
+    for (let n = ABA_ABA_S; n > 0; n--) { $("ks-info").textContent = `Setel awal "${s.nama}": kosongkan area papan atau duduk diam. Mulai dalam ${n} detik…`; await new Promise((r) => setTimeout(r, 1000)); }
     const mulai = Date.now();
-    const hitung = setInterval(() => { $("ks-info").textContent = `Merekam dasar ruangan… jangan bergerak. Sisa ${Math.max(0, DETIK_KALIBRASI - Math.round((Date.now() - mulai) / 1000))} detik.`; }, 500);
+    const hitung = setInterval(() => { $("ks-info").textContent = `Papan sedang mengenali suasana tenang… jangan bergerak. Sisa ${Math.max(0, DETIK_KALIBRASI - Math.round((Date.now() - mulai) / 1000))} detik.`; }, 500);
     const r = await perintah({ aksi: "kalibrasi_sensor", id: s.id, detik: DETIK_KALIBRASI });
     clearInterval(hitung);
     kunci(false);
-    $("ks-info").textContent = r.data.ok ? `Selesai: dasar tersimpan (${r.data.dasar.n} detik data). Chip sensor sekarang menunjukkan "tenang"; coba berjalan di dekat papan.`
-                                         : (r.data.error || "Kalibrasi gagal.");
+    $("ks-info").textContent = r.data.ok ? `Selesai! Papan sudah mengenali suasana tenang. Coba berjalan di dekat papan.`
+                                         : (r.data.error || "Belum berhasil. Coba lagi.");
     muatSensor();
   }
 
   async function cariSensor() {
-    kunci(true); $("ks-info").textContent = "Mendengarkan papan di jaringan sekolah (±6 detik)…"; $("ks-ditemukan").textContent = "";
+    kunci(true); $("ks-info").textContent = "Mencari papan di sekitar… (sekitar 6 detik)"; $("ks-ditemukan").textContent = "";
     const r = await perintah({ aksi: "cari_sensor" });
     kunci(false);
     if (!r.data.ok) { $("ks-info").textContent = r.data.error || "Pencarian gagal."; return; }
     const papan = r.data.papan || [];
-    $("ks-info").textContent = papan.length ? `Terdengar ${papan.length} papan.` : "Tidak ada papan yang terdengar. Pastikan papan menyala, sudah diberi WiFi sekolah, dan mengirim ke jaringan ini (docs/SETUP-ESP32.md).";
+    $("ks-info").textContent = papan.length ? `Ketemu ${papan.length} papan.` : "Papan tidak ketemu. Pastikan papan menyala dan sudah diberi WiFi sekolah (pakai tombol Pasang papan baru).";
     for (const p of papan) {
       const li = node("li");
-      li.append(node("div", `Node ID ${p.node} · ${p.ip}`, "judul"),
-                node("div", `${p.paket} paket${p.vitals ? " · mengirim deteksi RuView" : ""}` + (p.terdaftar ? ` · sudah terdaftar sebagai "${p.nama}"` : ""), "rinci"));
+      li.append(node("div", `Papan nomor ${p.node} · alamat ${p.ip}`, "judul"),
+                node("div", `Terdengar ${p.paket} kiriman data` + (p.vitals ? " · alat pintar di dalam papan aktif" : "") + (p.terdaftar ? ` · sudah dipasang sebagai "${p.nama}"` : ""), "rinci"));
       if (!p.terdaftar) {
         const nama = node("input"); nama.type = "text"; nama.maxLength = 40; nama.value = `Papan ${p.node}`; nama.setAttribute("aria-label", "Nama papan");
         const b = node("button", "Tambah"); b.type = "button";
@@ -195,7 +195,7 @@
           if (sibuk) return;
           kunci(true); $("ks-info").textContent = "Menambahkan…";
           const h = await perintah({ aksi: "tambah_sensor", nama: nama.value.trim(), node: p.node });
-          $("ks-info").textContent = h.data.ok ? "Papan ditambahkan. Penghubung menyambung ulang; chip sensor muncul beberapa detik lagi." : (h.data.error || "Gagal menambahkan.");
+          $("ks-info").textContent = h.data.ok ? "Papan sudah ditambahkan. Tunggu beberapa detik sampai tulisan sensornya muncul." : (h.data.error || "Gagal menambahkan.");
           kunci(false); if (h.data.ok) setTimeout(() => { muatSensor(); $("ks-ditemukan").textContent = ""; }, 4000);
         });
         li.append(nama, b);
@@ -210,7 +210,7 @@
     if (!d.admin) return;
     const r = await api("/api/penghubung");
     const pilih = $("kc-penghubung"); pilih.textContent = "";
-    if (r.status !== 200) { $("kc-info").textContent = r.data.error || "Daftar penghubung belum bisa dimuat."; return; }
+    if (r.status !== 200) { $("kc-info").textContent = r.data.error || "Daftar Penyambung belum bisa dimuat."; return; }
     merek = r.data.merek || []; isiMerek();
     const daring = new Set(r.data.daring || []);
     const sem = await api("/api/perangkat");
@@ -219,7 +219,7 @@
     const ada = daftar.some((p) => daring.has(p.id));
     if (ada) pilih.value = String(daftar.find((p) => daring.has(p.id)).id);
     for (const id of ["kc-cari-tombol", "kc-tes", "kc-simpan"]) $(id).disabled = !ada;
-    const belum = "Belum ada penghubung yang tersambung, jadi tombol pindai belum bisa dipakai. Di komputer sekolah jalankan: python -m penghubung jalan (halaman ini mencoba lagi sendiri tiap 5 detik).";
+    const belum = "Belum ada Penyambung yang tersambung, jadi tombol cari belum bisa dipakai. Nyalakan program Penyambung di komputer sekolah. Halaman ini mencoba lagi sendiri tiap 5 detik.";
     $("kc-info").textContent = ada ? "" : belum;
     $("ks-info").textContent = ada ? "" : belum;
     clearTimeout(ulangiBuka);

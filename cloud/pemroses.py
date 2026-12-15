@@ -584,7 +584,7 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
                 penghubung_kirim.pop(dev_id, None)
                 tunggu = perintah_menunggu.pop(dev_id, None)
                 if tunggu is not None and not tunggu[1].done():
-                    tunggu[1].set_result({"ok": False, "error": "Penghubung terputus."})
+                    tunggu[1].set_result({"ok": False, "error": "Penyambung terputus."})
             if sesi_per:
                 print(f"[penghubung] selesai: sekolah {sekolah_id}, kamera {list(sesi_per)}", flush=True)
             try:
@@ -628,7 +628,7 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
         if p["peran"] != "admin":
             return JSONResponse({"ok": False, "error": "Hanya admin sekolah yang boleh mengatur kamera."}, status_code=403)
         if not any(x["id"] == dev_id and not x["dicabut"] for x in toko.daftar_perangkat(p["sekolah_id"])):
-            return JSONResponse({"ok": False, "error": "Penghubung tidak ditemukan."}, status_code=404)
+            return JSONResponse({"ok": False, "error": "Penyambung tidak ditemukan."}, status_code=404)
         try:
             isi = await request.json()
         except ValueError:
@@ -637,9 +637,9 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
             return JSONResponse({"ok": False, "error": "Perintah tidak valid."}, status_code=400)
         kirim_ke = penghubung_kirim.get(dev_id)
         if kirim_ke is None:
-            return JSONResponse({"ok": False, "error": "Penghubung sedang tidak tersambung. Jalankan: python -m penghubung jalan"}, status_code=409)
+            return JSONResponse({"ok": False, "error": "Penyambung belum tersambung. Nyalakan program Penyambung di komputer sekolah."}, status_code=409)
         if dev_id in perintah_menunggu:
-            return JSONResponse({"ok": False, "error": "Masih ada perintah lain yang berjalan. Tunggu sebentar."}, status_code=429)
+            return JSONResponse({"ok": False, "error": "Masih ada pekerjaan lain yang berjalan. Tunggu sebentar."}, status_code=429)
         nomor_perintah[0] += 1
         rid = nomor_perintah[0]
         jawab = asyncio.get_running_loop().create_future()
@@ -648,9 +648,9 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
             await kirim_ke({"perintah": rid, **isi})
             hasil = await asyncio.wait_for(jawab, TUNGGU_PERINTAH_S[isi["aksi"]])
         except asyncio.TimeoutError:
-            hasil = {"ok": False, "error": "Penghubung tidak menjawab tepat waktu."}
+            hasil = {"ok": False, "error": "Penyambung tidak menjawab. Coba lagi."}
         except Exception:
-            hasil = {"ok": False, "error": "Perintah tidak bisa dikirim ke penghubung."}
+            hasil = {"ok": False, "error": "Perintah belum bisa dikirim ke Penyambung. Coba lagi."}
         finally:
             if perintah_menunggu.get(dev_id, (0,))[0] == rid:
                 del perintah_menunggu[dev_id]

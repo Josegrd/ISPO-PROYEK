@@ -76,10 +76,10 @@
     if (r.status !== 200) { chip.hidden = true; return; }
     const d = r.data; let teks, status;
     window.SahabatRuViewUrl = d.ruview_url || "";                // tombol dasbor RuView (admin dan relay menyala); kosong = tersembunyi
-    if (!d.ai_tersedia) { teks = "AI: belum dipasang di server"; status = "mati"; }
-    else if (!d.unggah_klip) { teks = "AI: mati (nyalakan Simpan klip)"; status = "mati"; }
+    if (!d.ai_tersedia) { teks = "AI: belum tersedia"; status = "mati"; }
+    else if (!d.unggah_klip) { teks = "AI: mati (nyalakan dulu Simpan rekaman)"; status = "mati"; }
     else if (!d.ai_aktif) { teks = "AI: dimatikan admin"; status = "mati"; }
-    else { teks = "AI: aktif" + (d.ai_kuota ? " · sisa " + d.ai_kuota.sisa + "/" + d.ai_kuota.maks + " hari ini" : ""); status = d.ai_kuota && d.ai_kuota.sisa === 0 ? "habis" : "hidup"; }
+    else { teks = "AI: aktif" + (d.ai_kuota ? " · sisa " + d.ai_kuota.sisa + " dari " + d.ai_kuota.maks + " hari ini" : ""); status = d.ai_kuota && d.ai_kuota.sisa === 0 ? "habis" : "hidup"; }
     chip.textContent = teks; chip.dataset.status = status; chip.hidden = false;
   }
 
@@ -672,9 +672,9 @@
 
   async function hubungkanPenghubung() {
     const kode = $("kode-pairing").value.trim();
-    if (!kode) { $("pesan-pairing").textContent = "Isi kode dari layar penghubung."; return; }
+    if (!kode) { $("pesan-pairing").textContent = "Isi kode dari layar Penyambung."; return; }
     const r = await api("/api/pairing/klaim", { kode });
-    $("pesan-pairing").textContent = r.status === 200 ? `Tersambung: ${r.data.perangkat || "penghubung"}. Penghubung akan mulai mengirim gambar.` : (r.data.error || "Gagal menghubungkan.");
+    $("pesan-pairing").textContent = r.status === 200 ? `Tersambung: ${r.data.perangkat || "Penyambung"}. Penyambung akan mulai mengirim gambar.` : (r.data.error || "Gagal menyambungkan.");
     if (r.status === 200) { $("kode-pairing").value = ""; muatPerangkat(); }
   }
 
