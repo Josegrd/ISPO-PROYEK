@@ -28,6 +28,8 @@ KODE_PANJANG = 8
 JENIS = ("jatuh", "kekerasan", "kata_kasar", "terlewat")
 TANDA = ("", "benar", "keliru", "tindak")
 PERAN = ("admin", "guru")
+AI_MODE = ("penuh", "ragu", "catat")         # penuh: AI penentu + pindai; ragu: AI hanya memeriksa alarm model kita; catat: AI hanya mencatat
+AI_LABEL = ("kekerasan", "jatuh", "bukan", "tidak_yakin", "galat")
 _ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 _EMAIL = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,190}\.[^@\s]{2,}$")
 
@@ -49,6 +51,11 @@ CREATE TABLE IF NOT EXISTS kejadian (id INTEGER PRIMARY KEY, sekolah_id INTEGER 
   UNIQUE (perangkat_id, id_lokal));
 CREATE INDEX IF NOT EXISTS kejadian_sekolah_waktu ON kejadian (sekolah_id, waktu DESC);
 CREATE TABLE IF NOT EXISTS grup (id INTEGER PRIMARY KEY, nama TEXT NOT NULL UNIQUE, dibuat REAL NOT NULL);
+CREATE TABLE IF NOT EXISTS penilaian_ai (id INTEGER PRIMARY KEY, sekolah_id INTEGER NOT NULL REFERENCES sekolah(id),
+  kamera TEXT NOT NULL DEFAULT '', waktu REAL NOT NULL, pemicu TEXT NOT NULL, kita TEXT NOT NULL, prob_kita REAL, ai TEXT NOT NULL,
+  keyakinan REAL, penyedia TEXT NOT NULL DEFAULT '', model TEXT NOT NULL DEFAULT '', tingkat INTEGER NOT NULL DEFAULT 1,
+  detik REAL, token_masuk INTEGER NOT NULL DEFAULT 0, token_keluar INTEGER NOT NULL DEFAULT 0, berkas TEXT NOT NULL DEFAULT '');
+CREATE INDEX IF NOT EXISTS penilaian_ai_waktu ON penilaian_ai (waktu, sekolah_id);
 CREATE TABLE IF NOT EXISTS kamera_atur (sekolah_id INTEGER NOT NULL REFERENCES sekolah(id), kunci TEXT NOT NULL,
   zona TEXT, posisi TEXT NOT NULL DEFAULT 'dada', PRIMARY KEY (sekolah_id, kunci));
 """
@@ -126,6 +133,8 @@ class Toko:
                 self._db.execute("ALTER TABLE sekolah ADD COLUMN rekam_suara INTEGER NOT NULL DEFAULT 0")
             if "ai_aktif" not in kolom:                      # pendapat kedua AI: mati sampai admin menyalakannya
                 self._db.execute("ALTER TABLE sekolah ADD COLUMN ai_aktif INTEGER NOT NULL DEFAULT 0")
+            if "ai_mode" not in kolom:                       # cara AI dipakai (diatur superadmin); bawaan: AI penentu
+                self._db.execute("ALTER TABLE sekolah ADD COLUMN ai_mode TEXT NOT NULL DEFAULT 'penuh'")
             if "grup_id" not in kolom:                       # gabungan beberapa akun (diatur superadmin); NULL = berdiri sendiri
                 self._db.execute("ALTER TABLE sekolah ADD COLUMN grup_id INTEGER REFERENCES grup(id)")
             if "super" not in {r["name"] for r in self._db.execute("PRAGMA table_info(pengguna)")}:
@@ -204,11 +213,12 @@ class Toko:
         """Semua akun sekolah beserta admin dan grupnya (untuk panel superadmin)."""
         with self._lock:
             rows = self._db.execute(
-                "SELECT s.id, s.nama, s.dibuat, s.grup_id, g.nama AS grup, "
+                "SELECT s.id, s.nama, s.dibuat, s.grup_id, g.nama AS grup, s.ai_mode, s.ai_aktif, s.unggah_klip, "
                 "(SELECT group_concat(email, ', ') FROM pengguna p WHERE p.sekolah_id = s.id) AS email, "
                 "(SELECT max(super) FROM pengguna p WHERE p.sekolah_id = s.id) AS super "
                 "FROM sekolah s LEFT JOIN grup g ON g.id = s.grup_id ORDER BY s.id").fetchall()
-        return [{**dict(r), "super": bool(r["super"]), "email": r["email"] or ""} for r in rows]
+        return [{**dict(r), "super": bool(r["super"]), "email": r["email"] or "", "ai_aktif": bool(r["ai_aktif"]),
+                 "unggah_klip": bool(r["unggah_klip"])} for r in rows]
 
     def atur_sandi(self, sekolah_id: int, sandi) -> int:
         """Superadmin mengganti kata sandi semua pengguna satu akun; semua sesi akun itu ikut berakhir. Mengembalikan jumlah pengguna."""
@@ -393,6 +403,65 @@ class Toko:
         with self._lock:
             self._db.execute("UPDATE sekolah SET rekam_suara = ? WHERE id = ?", (int(aktif), sekolah_id))
         return self.sekolah(sekolah_id)
+
+    def ai_mode(self, sekolah_id: int) -> str:
+        with self._lock:
+            row = self._db.execute("SELECT ai_mode FROM sekolah WHERE id = ?", (sekolah_id,)).fetchone()
+        return row["ai_mode"] if row is not None and row["ai_mode"] in AI_MODE else "catat"
+
+    def atur_ai_mode(self, sekolah_id: int, mode) -> str:
+        """Superadmin: penuh (AI yang memutuskan, termasuk memindai saat ramai), ragu (AI hanya memeriksa alarm model kita), atau
+        catat (model kita memutuskan, AI hanya mencatat pendapat). Berlaku langsung tanpa menyambung ulang kamera."""
+        if mode not in AI_MODE:
+            raise CloudError("Mode AI harus penuh, ragu, atau catat.")
+        with self._lock:
+            if self._db.execute("UPDATE sekolah SET ai_mode = ? WHERE id = ?", (mode, sekolah_id)).rowcount == 0:
+                raise CloudError("Akun tidak ditemukan.")
+        return mode
+
+    # ---- penilaian AI (bahan latih model kita) ----
+
+    def catat_penilaian_ai(self, sekolah_id: int, kamera: str, waktu: float, pemicu: str, kita: str, prob_kita, ai: str, keyakinan,
+                           penyedia: str = "", model: str = "", tingkat: int = 1, detik=None, token_masuk: int = 0, token_keluar: int = 0,
+                           berkas: str = "") -> int:
+        if ai not in AI_LABEL or kita not in AI_LABEL:
+            raise CloudError("Label penilaian tidak sah.")
+        with self._lock:
+            cur = self._db.execute(
+                "INSERT INTO penilaian_ai (sekolah_id, kamera, waktu, pemicu, kita, prob_kita, ai, keyakinan, penyedia, model, tingkat, "
+                "detik, token_masuk, token_keluar, berkas) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (sekolah_id, str(kamera)[:80], float(waktu), str(pemicu)[:20], kita, None if prob_kita is None else float(prob_kita), ai,
+                 None if keyakinan is None else float(keyakinan), str(penyedia)[:20], str(model)[:80], int(tingkat),
+                 None if detik is None else float(detik), int(token_masuk), int(token_keluar), str(berkas)[:200]))
+            return int(cur.lastrowid)
+
+    def ringkasan_ai(self, sejak: float, sekolah_ids: list[int] | None = None) -> dict:
+        """Kecocokan model kita dengan AI sejak waktu tertentu. Hanya jawaban AI yang tegas (kekerasan/jatuh/bukan) yang dihitung
+        cocok/tidak; "tidak_yakin" dan galat dihitung terpisah."""
+        syarat, arg = "waktu >= ?", [float(sejak)]
+        if sekolah_ids is not None:
+            if not sekolah_ids:
+                return {"jumlah": 0, "per_label": {}, "tegas": 0, "cocok": 0, "ai_saja": 0, "kita_saja": 0, "per_pemicu": {},
+                        "per_penyedia": [], "token_masuk": 0, "token_keluar": 0}
+            syarat += " AND sekolah_id IN (%s)" % ",".join("?" * len(sekolah_ids))
+            arg += [int(i) for i in sekolah_ids]
+        with self._lock:
+            per_label = {r["ai"]: r["n"] for r in self._db.execute(f"SELECT ai, count(*) n FROM penilaian_ai WHERE {syarat} GROUP BY ai", arg)}
+            per_pemicu = {r["pemicu"]: r["n"] for r in self._db.execute(
+                f"SELECT pemicu, count(*) n FROM penilaian_ai WHERE {syarat} GROUP BY pemicu", arg)}
+            r = self._db.execute(
+                "SELECT count(*) jumlah, "
+                "sum(CASE WHEN ai IN ('kekerasan','jatuh','bukan') THEN 1 ELSE 0 END) tegas, "
+                "sum(CASE WHEN ai IN ('kekerasan','jatuh','bukan') AND ((ai = 'bukan') = (kita = 'bukan')) THEN 1 ELSE 0 END) cocok, "
+                "sum(CASE WHEN ai IN ('kekerasan','jatuh') AND kita = 'bukan' THEN 1 ELSE 0 END) ai_saja, "
+                "sum(CASE WHEN ai = 'bukan' AND kita != 'bukan' THEN 1 ELSE 0 END) kita_saja, "
+                f"coalesce(sum(token_masuk), 0) tin, coalesce(sum(token_keluar), 0) tout FROM penilaian_ai WHERE {syarat}", arg).fetchone()
+            penyedia = [dict(x) for x in self._db.execute(
+                "SELECT penyedia, count(*) n, round(avg(detik), 1) rata_detik, sum(CASE WHEN ai = 'galat' THEN 1 ELSE 0 END) galat "
+                f"FROM penilaian_ai WHERE {syarat} AND penyedia != '' GROUP BY penyedia ORDER BY n DESC", arg)]
+        return {"jumlah": r["jumlah"] or 0, "per_label": per_label, "tegas": r["tegas"] or 0, "cocok": r["cocok"] or 0,
+                "ai_saja": r["ai_saja"] or 0, "kita_saja": r["kita_saja"] or 0, "per_pemicu": per_pemicu, "per_penyedia": penyedia,
+                "token_masuk": r["tin"], "token_keluar": r["tout"]}
 
     def atur_ai(self, sekolah_id: int, aktif: bool) -> dict:
         if not isinstance(aktif, bool):

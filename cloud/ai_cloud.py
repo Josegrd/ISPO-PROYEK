@@ -1,13 +1,12 @@
-"""Pendapat kedua AI untuk versi cloud: HANYA mode anotasi, per sekolah, dengan kuota harian.
+"""AI untuk versi cloud: router penyedia (SumoPod, OpenAI, Qwen), AI penentu per kamera, penilaian teks kata kasar, dan kuota.
 
-Yang dijamin di sini (selain jaminan sahabat/ai_verifikasi.py: kepala dipikselkan sebelum dikirim, dan frame yang tidak pasti aman
-tidak dikirim):
-- AI tidak pernah meredam alarm: Verifikator dibuat dengan menahan=False dan tidak ada jalur untuk mengubahnya. Alarm berbunyi seketika;
-  pendapat AI hanya dicatat di Riwayat ("AI: bukan kekerasan (0.9)") supaya guru bisa menimbangnya;
+Yang dijamin di sini (selain jaminan cloud/ai_penentu.py dan sahabat/ai_verifikasi.py: kepala dipikselkan sebelum dikirim, frame yang
+tidak pasti aman tidak dikirim, dan kegagalan AI pada alarm model kita membuat alarm tetap berbunyi):
 - hanya berjalan untuk sekolah yang admin-nya menyalakannya (dengan pernyataan persetujuan orang tua) dan yang klipnya aktif;
-  pengaturan dibaca TIAP kejadian, jadi mematikannya langsung berlaku tanpa menyambung ulang kamera;
-- kuota panggilan per sekolah dan total per hari (zona Jakarta), supaya biaya penyedia tidak membengkak;
-- kunci API hanya dari env SAHABAT_AI_KEY (atau berkas SAHABAT_AI_KEY_FILE); tidak disimpan di basis data dan tidak dicetak.
+  pengaturan dibaca ulang terus, jadi mematikannya langsung berlaku tanpa menyambung ulang kamera;
+- cara AI dipakai (penuh / ragu / catat) diatur superadmin per akun;
+- kuota harian per sekolah dan total HANYA bila diisi di env (bawaan: tanpa batas, biaya ditanggung pemilik layanan);
+- kunci API hanya dari env; tidak disimpan di basis data dan tidak dicetak.
 """
 from __future__ import annotations
 
@@ -17,8 +16,10 @@ from typing import Callable
 from zoneinfo import ZoneInfo
 
 from sahabat import ai_penilai
-from sahabat.ai_verifikasi import MODEL_BAWAAN, Verifikator
+from sahabat.ai_verifikasi import MODEL_BAWAAN
 
+from .ai_penentu import Penentu, detail_dari_env
+from .ai_router import Penyedia, Router
 from .store import Toko
 
 ZONA = ZoneInfo("Asia/Jakarta")
@@ -26,6 +27,7 @@ BATAS_SEKOLAH_BAWAAN = 30
 BATAS_TOTAL_BAWAAN = 100
 BATAS_KATA_SEKOLAH_BAWAAN = 60          # penilaian teks kata kasar: murah (teks saja), kuota terpisah dari gambar
 BATAS_KATA_TOTAL_BAWAAN = 200
+TANPA_BATAS = 10 ** 9
 
 
 def hari_ini() -> date:
@@ -61,55 +63,59 @@ class BatasHarian:
 
 
 class AiCloud:
-    def __init__(self, toko: Toko, kunci: str, model: str = MODEL_BAWAAN, url: str = ai_penilai.URL_BAWAAN,
-                 batas: BatasHarian | None = None, tanya: Callable = ai_penilai.tanya,
-                 batas_kata: BatasHarian | None = None, panggil: Callable = ai_penilai.panggil) -> None:
-        self.toko, self.model, self.url, self.batas, self._kunci, self._tanya = toko, model, url, batas or BatasHarian(), kunci, tanya
-        self.batas_kata = batas_kata or BatasHarian(BATAS_KATA_SEKOLAH_BAWAAN, BATAS_KATA_TOTAL_BAWAAN)
-        self._panggil = panggil
+    def __init__(self, toko: Toko, kunci: str = "", model: str = MODEL_BAWAAN, url: str = ai_penilai.URL_BAWAAN,
+                 batas: BatasHarian | None = None, batas_kata: BatasHarian | None = None, panggil: Callable = ai_penilai.panggil,
+                 router: Router | None = None, data_latih=None, detail: str = "low") -> None:
+        """router None: satu penyedia dari kunci/url/model (dipakai uji dan pemasangan lama)."""
+        self.toko, self._kunci = toko, kunci
+        self.router = router or Router([Penyedia("sumopod", url, kunci, model)], panggil=panggil)
+        self.model = self.router.model_utama or model
+        self.batas = batas or BatasHarian(TANPA_BATAS, TANPA_BATAS)
+        self.batas_kata = batas_kata or BatasHarian(TANPA_BATAS, TANPA_BATAS)
+        self.data_latih, self.detail = data_latih, detail
 
     def nilai_kata(self, sekolah_id: int, teks: str, kata: list[str]):
         """Pendapat AI atas TEKS ucapan yang dicurigai kasar (tanpa suara, tanpa gambar, tidak disimpan). None = tidak ditanyakan atau
-        gagal; pemanggil lalu memakai keputusan lokal. Hanya untuk sekolah yang menyalakan AI, dan terbatas kuota harian."""
+        gagal; pemanggil lalu memakai keputusan lokal. Hanya untuk sekolah yang menyalakan AI, dan terbatas kuota harian bila diisi."""
         from .kata_cloud import tanya_kata
         try:
             if not self.toko.sekolah(sekolah_id)["ai_aktif"] or not self.batas_kata.ambil(sekolah_id):
                 return None
         except Exception:
             return None
-        return tanya_kata(self._panggil, self.model, self._kunci, self.url, teks, kata)
+
+        def lewat_router(model, content, kunci, url, timeout=ai_penilai.TIMEOUT_S):
+            b = self.router.panggil(content, "cepat", timeout=timeout)
+            return b.teks, b.token_masuk, b.token_keluar, b.detik
+        return tanya_kata(lewat_router, self.model, "", "", teks, kata)
 
     @classmethod
     def dari_env(cls, toko: Toko, env, **kw) -> "AiCloud | None":
-        """None bila tidak ada kunci: fitur AI mati dan halaman memberi tahu admin."""
-        kunci = (env.get("SAHABAT_AI_KEY") or "").strip()
-        if not kunci and env.get("SAHABAT_AI_KEY_FILE"):                    # hanya berkas yang disebut eksplisit (bukan ~/.config)
-            kunci = ai_penilai.baca_kunci(env=env) or ""
-        if not kunci:
+        """None bila tidak ada satu pun kunci penyedia: fitur AI mati dan halaman memberi tahu admin."""
+        router = Router.dari_env(env)
+        if not router.ada:
             return None
 
-        def angka(nama: str, bawaan: int) -> int:
+        def batas(nama: str) -> int:
+            """Kosong atau 0 = tanpa batas; angka tak sah juga dianggap tanpa batas (tidak diam-diam mematikan AI)."""
             try:
-                return max(0, int(env.get(nama, bawaan)))
+                n = int(env.get(nama) or 0)
             except (TypeError, ValueError):
-                return bawaan
-        batas = BatasHarian(angka("SAHABAT_AI_BATAS_SEKOLAH", BATAS_SEKOLAH_BAWAAN), angka("SAHABAT_AI_BATAS_TOTAL", BATAS_TOTAL_BAWAAN))
-        batas_kata = BatasHarian(angka("SAHABAT_AI_BATAS_KATA_SEKOLAH", BATAS_KATA_SEKOLAH_BAWAAN), angka("SAHABAT_AI_BATAS_KATA_TOTAL", BATAS_KATA_TOTAL_BAWAAN))
-        return cls(toko, kunci, env.get("SAHABAT_AI_MODEL") or MODEL_BAWAAN, env.get("SAHABAT_AI_URL") or ai_penilai.URL_BAWAAN, batas,
-                   batas_kata=batas_kata, **kw)
+                return TANPA_BATAS
+            return n if n > 0 else TANPA_BATAS
+        return cls(toko, router.penyedia[0].kunci, router.model_utama, router.penyedia[0].url,
+                   BatasHarian(batas("SAHABAT_AI_BATAS_SEKOLAH"), batas("SAHABAT_AI_BATAS_TOTAL")),
+                   BatasHarian(batas("SAHABAT_AI_BATAS_KATA_SEKOLAH"), batas("SAHABAT_AI_BATAS_KATA_TOTAL")),
+                   router=router, detail=detail_dari_env(env), **kw)
 
-    def untuk(self, sekolah_id: int, riwayat) -> Verifikator:
-        """Pemeriksa untuk satu sesi kamera sekolah ini (satu per kamera: hasilnya dibaca mesin kamera itu saja)."""
+    def untuk(self, sekolah_id: int, riwayat) -> Penentu:
+        """Penentu untuk satu sesi kamera sekolah ini (satu per kamera: hasilnya dibaca mesin kamera itu saja)."""
         def aktif() -> bool:
             try:
                 return bool(riwayat.wants_frames and self.toko.sekolah(sekolah_id)["ai_aktif"])
             except Exception:
                 return False                                       # ragu: tidak mengirim apa pun
 
-        def tanya_berkuota(frames, model, kunci, url, timeout=ai_penilai.TIMEOUT_S):
-            if not self.batas.ambil(sekolah_id):                  # kuota habis: tidak ada gambar yang keluar dari server
-                return ai_penilai.Jawaban("galat", galat="batas_harian")
-            return self._tanya(frames, model, kunci, url, timeout=timeout)
-
-        return Verifikator(riwayat.ambil_frame, aktif, self._kunci, model=self.model, url=self.url, menahan=False,
-                           batas_hari=10 ** 9, tanya=tanya_berkuota, workers=1)
+        return Penentu(riwayat.ambil_frame, aktif, self.router, mode=lambda: self.toko.ai_mode(sekolah_id),
+                       kuota=lambda: self.batas.ambil(sekolah_id),
+                       catat=self.data_latih.pencatat(sekolah_id) if self.data_latih is not None else None, detail=self.detail)

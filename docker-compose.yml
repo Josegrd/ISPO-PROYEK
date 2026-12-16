@@ -16,12 +16,22 @@ services:
     environment:
       SAHABAT_CLOUD_UNDANGAN_FILE: /run/secrets/undangan
       SAHABAT_FONNTE_TOKEN: ${SAHABAT_FONNTE_TOKEN:-}          # dari berkas .env di samping compose (tidak masuk git); kosong = WhatsApp mati
-      SAHABAT_AI_KEY: ${SAHABAT_AI_KEY:-}                      # kunci API penyedia AI (pendapat kedua); kosong = AI mati
+      # AI penentu: tiap penyedia aktif bila kuncinya diisi; dicoba berurutan (SAHABAT_AI_URUTAN), pindah otomatis bila galat
+      SAHABAT_AI_KEY: ${SAHABAT_AI_KEY:-}                      # SumoPod; kosong = penyedia ini mati
       SAHABAT_AI_MODEL: ${SAHABAT_AI_MODEL:-}                  # kosong = bawaan (claude-haiku-5-5)
+      SAHABAT_AI_MODEL_KUAT: ${SAHABAT_AI_MODEL_KUAT:-}        # model konfirmasi di SumoPod; kosong = sama dengan model biasa
       SAHABAT_AI_URL: ${SAHABAT_AI_URL:-}                      # kosong = https://ai.sumopod.com/v1
-      SAHABAT_AI_BATAS_SEKOLAH: ${SAHABAT_AI_BATAS_SEKOLAH:-30}  # panggilan AI per sekolah per hari
-      SAHABAT_AI_BATAS_KATA_SEKOLAH: ${SAHABAT_AI_BATAS_KATA_SEKOLAH:-60}  # penilaian teks kata kasar per sekolah per hari
-      SAHABAT_AI_BATAS_TOTAL: ${SAHABAT_AI_BATAS_TOTAL:-100}     # panggilan AI seluruh server per hari
+      SAHABAT_OPENAI_KEY: ${SAHABAT_OPENAI_KEY:-}              # OpenAI; kosong = penyedia ini mati
+      SAHABAT_OPENAI_MODEL: ${SAHABAT_OPENAI_MODEL:-}          # kosong = gpt-4.1-mini
+      SAHABAT_OPENAI_MODEL_KUAT: ${SAHABAT_OPENAI_MODEL_KUAT:-}  # kosong = gpt-4.1
+      SAHABAT_QWEN_KEY: ${SAHABAT_QWEN_KEY:-}                  # Qwen (DashScope internasional); kosong = penyedia ini mati
+      SAHABAT_QWEN_MODEL: ${SAHABAT_QWEN_MODEL:-}              # kosong = qwen-vl-plus
+      SAHABAT_QWEN_MODEL_KUAT: ${SAHABAT_QWEN_MODEL_KUAT:-}    # kosong = qwen-vl-max
+      SAHABAT_AI_URUTAN: ${SAHABAT_AI_URUTAN:-}                # kosong = sumopod,openai,qwen
+      SAHABAT_AI_DETAIL: ${SAHABAT_AI_DETAIL:-}                # kosong = low (gambar dinilai di resolusi rendah, lebih murah); auto = biarkan penyedia
+      SAHABAT_AI_BATAS_SEKOLAH: ${SAHABAT_AI_BATAS_SEKOLAH:-}  # panggilan gambar per sekolah per hari; kosong/0 = tanpa batas
+      SAHABAT_AI_BATAS_TOTAL: ${SAHABAT_AI_BATAS_TOTAL:-}      # panggilan gambar seluruh server per hari; kosong/0 = tanpa batas
+      SAHABAT_AI_BATAS_KATA_SEKOLAH: ${SAHABAT_AI_BATAS_KATA_SEKOLAH:-}  # penilaian teks kata kasar per sekolah per hari; kosong/0 = tanpa batas
       SAHABAT_CLOUD_MAKS_KAMERA: ${SAHABAT_CLOUD_MAKS_KAMERA:-16}          # kamera yang dinilai serentak, seluruh server (ukur dengan make uji-beban)
       SAHABAT_CLOUD_MAKS_PER_SEKOLAH: ${SAHABAT_CLOUD_MAKS_PER_SEKOLAH:-6}  # per akun (browser, HP, kamera USB tambahan, dan CCTV penghubung)
       SAHABAT_CLOUD_MAKS_SUARA: ${SAHABAT_CLOUD_MAKS_SUARA:-4}              # pendengar kata kasar dari mikrofon browser, seluruh server

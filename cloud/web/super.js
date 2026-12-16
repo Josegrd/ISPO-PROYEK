@@ -1,9 +1,12 @@
-// Panel superadmin: semua akun, pembuatan akun, ganti kata sandi, dan grup (akun dalam satu grup dipantau sebagai satu sistem).
+// Panel superadmin: semua akun, pembuatan akun, ganti kata sandi, grup (akun dalam satu grup dipantau sebagai satu sistem), dan AI penentu
+// (penyedia, cara AI dipakai per akun, dan kecocokan model kita dengan AI).
 // Tombolnya hanya muncul untuk superadmin; server tetap memeriksa hak di setiap permintaan. Semua teks dari server lewat textContent.
 (() => {
   "use strict";
   const $ = (id) => document.getElementById(id);
-  let token = null, data = { akun: [], grup: [] };
+  let token = null, data = { akun: [], grup: [], ai: null };
+  const MODE_AI = [["penuh", "AI memutuskan + memindai saat ramai"], ["ragu", "AI hanya memeriksa alarm model kita"],
+                   ["catat", "Model kita memutuskan, AI mencatat"]];
 
   function node(tag, teks, kelas) {
     const e = document.createElement(tag);
@@ -32,7 +35,7 @@
 
   function terapkan(d) {
     if (!d || !d.ok) return false;
-    data = { akun: d.akun || [], grup: d.grup || [] };
+    data = { akun: d.akun || [], grup: d.grup || [], ai: d.ai || null };
     gambar();
     return true;
   }
@@ -65,7 +68,13 @@
         const sandi = window.prompt(`Kata sandi baru untuk ${a.nama} (minimal 10 karakter). Semua perangkat akun itu harus masuk ulang.`);
         if (sandi) await kirim(`/api/super/akun/${a.id}/sandi`, { sandi }, `Kata sandi ${a.nama} diganti.`);
       });
-      baris.append(s, b); li.append(baris); ul.append(li);
+      const m = node("select");
+      for (const [nilai, teks] of MODE_AI) m.append(new Option(teks, nilai));
+      m.value = a.ai_mode || "penuh"; m.setAttribute("aria-label", "Cara AI dipakai untuk " + a.nama);
+      m.addEventListener("change", () => kirim(`/api/super/akun/${a.id}/ai`, { mode: m.value }, `Cara AI untuk ${a.nama} diganti.`));
+      baris.append(s, m, b); li.append(baris);
+      if (!a.ai_aktif) li.append(node("div", "AI belum dinyalakan admin akun ini (Pengaturan: Simpan klip dan AI).", "rinci"));
+      ul.append(li);
     }
     const ug = $("su-grup"); ug.textContent = "";
     if (!data.grup.length) ug.append(node("li", "Belum ada grup.", "rinci"));
@@ -80,8 +89,37 @@
       });
       li.append(b); ug.append(li);
     }
+    gambarAi();
     const tempat = $("su-baru-grup-tempat"); tempat.textContent = "";
     const s = pilihGrup(null, "Tanpa grup"); s.id = "su-baru-grup"; tempat.append(s);
+  }
+
+  function persen(a, b) { return b ? Math.round((100 * a) / b) + "%" : "-"; }
+
+  function gambarAi() {
+    const box = $("su-ai"); box.textContent = "";
+    const ai = data.ai;
+    if (!ai || !ai.tersedia) { box.append(node("p", "Belum ada kunci AI di server: isi SAHABAT_AI_KEY (SumoPod) dan/atau SAHABAT_OPENAI_KEY di .env.", "rinci")); return; }
+    const ul = node("ul");
+    for (const p of ai.penyedia) {
+      const li = node("li");
+      li.append(node("div", `${p.nama} · ${p.model_cepat}` + (p.model_kuat && p.model_kuat !== p.model_cepat ? ` (konfirmasi: ${p.model_kuat})` : ""), "judul"));
+      li.append(node("div", (p.istirahat_s ? `Istirahat ${p.istirahat_s} dtk karena galat beruntun · ` : "Siap · ") +
+        `${p.panggilan} panggilan sejak server menyala, ${p.galat} galat` + (p.rata_detik !== null ? `, rata-rata ${p.rata_detik} dtk` : "") +
+        (p.galat_terakhir ? ` · galat terakhir: ${p.galat_terakhir}` : ""), "rinci"));
+      ul.append(li);
+    }
+    box.append(ul);
+    for (const [judul, r] of [["24 jam terakhir", ai.hari], ["7 hari terakhir", ai.pekan]]) {
+      const p = node("p", undefined, "rinci");
+      p.append(node("b", judul + ": "));
+      p.append(document.createTextNode(r.jumlah ? `${r.jumlah} penilaian AI · kecocokan model kita dengan AI ${persen(r.cocok, r.tegas)} ` +
+        `(dari ${r.tegas} jawaban tegas) · terlewat model kita ${r.ai_saja} · alarm keliru model kita ${r.kita_saja} · ` +
+        `token ${r.token_masuk + r.token_keluar}` : "belum ada penilaian AI."));
+      box.append(p);
+    }
+    const mb = (ai.latih.byte / 1048576).toFixed(1);
+    box.append(node("p", `Bahan latih tersimpan: ${ai.latih.berkas} berkas harian (${mb} MB).`, "rinci"));
   }
 
   async function buatAkun() {

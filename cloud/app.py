@@ -224,7 +224,8 @@ def create_app(toko: Toko, kode_daftar: str | None = None, percaya_proxy: bool =
         if p is None:
             return _err("Belum masuk.", 401)
         ai = app.state.ai_cloud
-        kuota = None if ai is None else {"maks": ai.batas.maks_sekolah, "sisa": max(0, ai.batas.maks_sekolah - ai.batas.terpakai(p["sekolah_id"]))}
+        kuota = None if ai is None or ai.batas.maks_sekolah >= 10 ** 9 else {      # tanpa batas: tidak ada angka sisa
+            "maks": ai.batas.maks_sekolah, "sisa": max(0, ai.batas.maks_sekolah - ai.batas.terpakai(p["sekolah_id"]))}
         relay = app.state.ruview
         tautan = relay.url if relay is not None and relay.url and relay.boleh(p["sekolah_id"]) and p["peran"] == "admin" else ""
         return {"ok": True, **toko.sekolah(p["sekolah_id"]), "ai_tersedia": ai is not None, "ai_kuota": kuota,
@@ -359,7 +360,17 @@ def create_app(toko: Toko, kode_daftar: str | None = None, percaya_proxy: bool =
         akun = toko.daftar_akun()
         for a in akun:
             a["kamera_aktif"] = len(hub.snapshot(a["id"])) if hub is not None else 0
-        return {"ok": True, "akun": akun, "grup": toko.daftar_grup()}
+        return {"ok": True, "akun": akun, "grup": toko.daftar_grup(), "ai": ringkas_ai()}
+
+    def ringkas_ai() -> dict:
+        """Penyedia AI (tanpa kunci), kecocokan model kita dengan AI 1 dan 7 hari terakhir, dan ukuran bahan latih."""
+        ai = app.state.ai_cloud
+        if ai is None:
+            return {"tersedia": False}
+        sekarang = toko._now()
+        latih = ai.data_latih.jumlah_berkas() if getattr(ai, "data_latih", None) is not None else {"berkas": 0, "byte": 0}
+        return {"tersedia": True, "penyedia": ai.router.status(), "hari": toko.ringkasan_ai(sekarang - 86400),
+                "pekan": toko.ringkasan_ai(sekarang - 7 * 86400), "latih": latih}
 
     @app.get("/api/super")
     async def super_ringkas(request: Request):
@@ -402,6 +413,19 @@ def create_app(toko: Toko, kode_daftar: str | None = None, percaya_proxy: bool =
         body = await isi(request)
         try:
             toko.atur_grup_akun(sekolah_id, body.get("grup_id"))
+        except CloudError as exc:
+            return _err(str(exc))
+        return ringkas_super()
+
+    @app.post("/api/super/akun/{sekolah_id}/ai")
+    async def super_akun_ai(sekolah_id: int, request: Request):
+        """{mode: penuh | ragu | catat}: cara AI dipakai akun ini. Berlaku langsung di kamera yang sedang menyala."""
+        p, galat = superadmin_dari(request)
+        if galat:
+            return galat
+        body = await isi(request)
+        try:
+            toko.atur_ai_mode(sekolah_id, body.get("mode"))
         except CloudError as exc:
             return _err(str(exc))
         return ringkas_super()

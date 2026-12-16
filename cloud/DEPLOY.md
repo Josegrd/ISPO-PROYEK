@@ -228,23 +228,36 @@ Saat alarm jatuh, indikasi kekerasan, atau kata kasar (mikrofon browser maupun a
 - Satu pesan per kamera dan jenis tiap 60 detik (kata kasar tiap 120 detik); pengiriman di thread terpisah, jadi internet putus tidak mengganggu deteksi.
 - Perangkat WhatsApp di dashboard Fonnte harus berstatus *connect*; kuota pesan mengikuti paket Fonnte pemilik layanan.
 
-## Pendapat kedua AI
-Mati sampai dua hal terpenuhi: kunci API ada di server, dan admin sekolah menyalakannya.
-1. Isi `SAHABAT_AI_KEY=` di `.env` VPS (kunci BARU khusus server; `chmod 600 .env`), lalu `make up-caddy`. Batas biaya: `SAHABAT_AI_BATAS_SEKOLAH`
-   (bawaan 30 panggilan/hari/sekolah) dan `SAHABAT_AI_BATAS_TOTAL` (bawaan 100/hari seluruh server). Model: `SAHABAT_AI_MODEL`.
-2. Admin sekolah: Pengaturan → nyalakan **Simpan klip** (dengan persetujuan orang tua) → **Pendapat kedua AI** → centang persetujuan → simpan.
-- **Hanya anotasi:** alarm tetap berbunyi seketika; AI tidak pernah meredamnya (tidak ada jalur kode untuk itu di cloud). Pendapatnya tampil
-  di Riwayat ("AI: bukan kekerasan (0.9)"), untuk ditimbang guru.
-- Yang dikirim ke penyedia AI: sampai 6 gambar per kejadian, **kepala dipikselkan** dulu; gambar yang kepalanya tak bisa dipastikan atau tanpa
-  orang terdeteksi tidak dikirim. Tubuh dan pakaian tetap terlihat, jadi persetujuan orang tua tetap wajib.
+## AI penentu (SumoPod, OpenAI, Qwen)
+Mati sampai dua hal terpenuhi: minimal satu kunci penyedia ada di server, dan admin sekolah menyalakan AI.
+1. Isi kunci di `.env` VPS (kunci BARU khusus server; `chmod 600 .env`), lalu `make up-caddy`:
+   `SAHABAT_AI_KEY=` (SumoPod), `SAHABAT_OPENAI_KEY=` (OpenAI), `SAHABAT_QWEN_KEY=` (Qwen/DashScope internasional). Penyedia tanpa kunci
+   dilewati. Urutan coba: `SAHABAT_AI_URUTAN=sumopod,openai,qwen` (bawaan). Model per penyedia: `SAHABAT_AI_MODEL` / `SAHABAT_AI_MODEL_KUAT`,
+   `SAHABAT_OPENAI_MODEL` (bawaan gpt-4.1-mini) / `SAHABAT_OPENAI_MODEL_KUAT` (gpt-4.1), `SAHABAT_QWEN_MODEL` (qwen-vl-plus) / `SAHABAT_QWEN_MODEL_KUAT`
+   (qwen-vl-max). Batas harian hanya bila diisi: `SAHABAT_AI_BATAS_SEKOLAH`, `SAHABAT_AI_BATAS_TOTAL`, `SAHABAT_AI_BATAS_KATA_SEKOLAH` (kosong = tanpa batas).
+2. Admin tiap akun: Pengaturan → nyalakan **Simpan klip** (dengan persetujuan orang tua); AI ikut menyala (bisa dimatikan terpisah).
+3. Superadmin memilih cara AI dipakai per akun (panel Superadmin → daftar Akun):
+   - **AI memutuskan + memindai saat ramai** (bawaan): alarm kekerasan model kita ditahan sampai AI menjawab (paling lama ±10 dtk) dan hanya
+     dibatalkan bila AI yakin ≥0,8 itu bukan kekerasan. Selain itu kamera dipindai tiap ±3 dtk saat ada ≥2 orang yang bergerak (dan segera
+     bila skor model kita mulai naik); AI bisa membunyikan alarm kekerasan atau jatuh yang terlewat model kita (sumber "AI" di Riwayat).
+   - **AI hanya memeriksa alarm model kita:** tanpa pindai. **Model kita memutuskan, AI mencatat:** perilaku lama.
+- **Bertingkat:** model murah menilai dulu; jawaban mencurigakan atau ragu dikonfirmasi model kuat, sebisa mungkin di penyedia lain.
+- **Pindah otomatis:** penyedia yang galat langsung diganti penyedia berikutnya; tiga galat beruntun mengistirahatkan penyedia itu 2 menit.
+  Semua penyedia gagal: alarm model kita tetap berbunyi seperti biasa (bila ragu, bunyikan).
+- Yang dikirim: 4–6 gambar per penilaian, **kepala dipikselkan** dulu, resolusi rendah (`SAHABAT_AI_DETAIL=low`); gambar yang kepalanya tak bisa
+  dipastikan atau tanpa orang terdeteksi tidak dikirim. Tubuh dan pakaian tetap terlihat, jadi persetujuan orang tua tetap wajib.
+- **Bahan latih:** tiap jawaban AI disimpan di tabel `penilaian_ai` dan `data/latih_ai/<akun>/<tanggal>.jsonl.gz` (kerangka tubuh ±3 dtk, skor
+  model kita, label AI; tanpa gambar). Panel superadmin menampilkan kecocokan model kita dengan AI, kejadian yang terlewat model kita, dan alarm
+  keliru model kita. Model baru dari bahan ini hanya dipasang bila lolos gerbang (tidak boleh turun di tolok ukur lama).
+- Biaya kira-kira sebanding dengan jumlah kamera × lama ramai × 20 penilaian/menit. Bila terlalu mahal: ganti cara AI ke "hanya memeriksa alarm",
+  atau isi batas harian.
 - **Kata kasar:** dua lapis pemeriksaan sebelum guru diperingatkan. (1) Penjaga *salinan petunjuk*: pengenal ucapan diberi daftar kata kasar sebagai
   petunjuk dan kadang menyalinnya dari derau; ucapan dengan ≥4 kata terdaftar berbeda atau frasa "kata kasar" dibuang. Diukur pada suara sintetis
   (96 kata kasar, 36 bersih): 73 dari 96 tetap terdeteksi dan salah-alarm turun dari 6 ke 3. (2) Bila AI menyala, TEKS hasil pengenalan (bukan suara,
   bukan gambar) ditanyakan ke AI; peringatan dibuang hanya bila AI yakin ≥0,7 itu bukan kata kasar (mis. "kontrol", "asus"). Ragu atau AI gagal = tetap
-  diumumkan. Teks tidak disimpan; yang tercatat hanya catatan "AI: kasar (0,9)" di Riwayat. Kuota terpisah: `SAHABAT_AI_BATAS_KATA_SEKOLAH` (60/hari).
+  diumumkan. Teks tidak disimpan; yang tercatat hanya catatan "AI: kasar (0,9)" di Riwayat. Kuota terpisah (bila diisi): `SAHABAT_AI_BATAS_KATA_SEKOLAH`.
   Catatan: pemeriksaan ulang tanpa petunjuk pernah dicoba dan DIBUANG karena menurunkan kata kasar yang terdeteksi dari 75 ke 29.
-- Mematikan Simpan klip otomatis mematikan AI. Kuota habis = tidak ada gambar yang keluar.
-- Kegagalan AI (galat, lambat, kuota) tidak mengubah alarm sama sekali; tiga galat beruntun menghentikan AI sementara 5 menit.
+- Mematikan Simpan klip otomatis mematikan AI. Kuota habis = tidak ada gambar yang keluar, dan alarm model kita berbunyi seperti biasa.
 
 ## Mengumpulkan data latih (pose bullying yang terlewat)
 - **Tombol "Simpan kejadian terlewat"** (baris atas halaman guru): bila guru melihat bullying yang tidak membunyikan alarm, ±30 detik terakhir

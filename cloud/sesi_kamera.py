@@ -115,6 +115,7 @@ class SesiKamera:
         self._last = t
         self.jpeg_terakhir = bytes(jpeg)                          # untuk gambar acuan saat guru menggambar zona (bukan siaran video)
         snap = self.engine.step(t, frame)
+        self._ai_penentu(t)                                       # alarm dari AI tampil di layar mulai frame berikutnya
         self._status = {"ok": True, "bar": snap.bar, "text": snap.text, "fps": round(float(snap.fps), 1),
                         "people": int(snap.people), "slow": bool(snap.slow), "alarm_seq": int(snap.alarm_seq),
                         "slow_text": snap.slow_text}
@@ -131,6 +132,22 @@ class SesiKamera:
         self._indeks_kejadian()
         self._alarm_otomatis(t)
         return dict(self._status)
+
+    def _ai_penentu(self, t: float) -> bool:
+        """AI penentu (cloud/ai_penentu.py): beri tahu momen ini untuk kemungkinan dipindai, lalu bunyikan alarm yang diputuskan AI.
+        Tidak pernah menghentikan penilaian bila gagal."""
+        ai = getattr(self.engine, "ai", None)
+        amati = getattr(ai, "amati", None)
+        if amati is None:
+            return False
+        berbunyi = False
+        try:
+            amati(t, self.engine.kamera[0], self.engine.alarm.active is not None)
+            for a in ai.ambil_alarm():
+                berbunyi |= self.engine.tambah_alarm(t, "fall" if a.get("jenis") == "jatuh" else "violence", a)
+        except Exception:
+            pass
+        return berbunyi
 
     def _otomatis(self, t: float) -> bool:
         """Pilihan sekolah 'alarm kembali normal sendiri', dibaca ulang tiap beberapa detik (perubahan langsung berlaku)."""

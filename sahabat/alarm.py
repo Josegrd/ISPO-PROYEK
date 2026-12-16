@@ -132,6 +132,10 @@ class AlarmManager:
         self._pending.extend(new)
         return new
 
+    def tambah(self, event: Event) -> None:
+        """Kejadian dari penilai luar (mis. AI penentu di versi cloud) langsung berbunyi, tanpa jendela konfirmasi."""
+        self._pending.append(event)
+
     def tarik(self, event: Event) -> bool:
         """Tahan satu kejadian baru (objek yang sama dari `tick`) sebelum berbunyi. False bila tidak ada di antrean."""
         for i, e in enumerate(self._pending):

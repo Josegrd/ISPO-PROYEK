@@ -145,7 +145,8 @@ def pasang_riwayat(app: FastAPI, toko: Toko, registri: RegistriRiwayat) -> None:
 
     @app.get("/api/ai")
     async def panel_ai(request: Request):
-        """Bentuk yang sama dengan /api/ai lokal (supaya ai.js lokal dipakai apa adanya), untuk sekolah pengguna. Di cloud AI hanya mode anotasi."""
+        """Bentuk yang sama dengan /api/ai lokal (supaya ai.js lokal dipakai apa adanya), untuk sekolah pengguna. Mode diatur superadmin:
+        penuh/ragu tampil sebagai "redam" (alarm model kita menunggu AI), catat sebagai "anotasi"."""
         p = pengguna(request)
         if p is None:
             return _err("Belum masuk.", 401)
@@ -153,7 +154,8 @@ def pasang_riwayat(app: FastAPI, toko: Toko, registri: RegistriRiwayat) -> None:
         aktif = ai is not None and bool(s["unggah_klip"]) and bool(s["ai_aktif"])
         items = await pakai(p["sekolah_id"], lambda r: [] if r.disabled else _list_riwayat(r, None))
         return JSONResponse({"ok": True, "aktif": aktif, "ringkas": ringkas_ai(items), "batas": {"ambang": None, "tunggu_s": None},
-                             "status": {"model": ai.model, "mode": "anotasi", "panggilan_hari": ai.batas.terpakai(p["sekolah_id"]),
+                             "status": {"model": ai.model, "mode": "anotasi" if toko.ai_mode(p["sekolah_id"]) == "catat" else "redam",
+                                        "panggilan_hari": ai.batas.terpakai(p["sekolah_id"]),
                                         "menunggu": 0, "mati_s": 0} if aktif else None}, headers=NO_CACHE)
 
     @app.get("/api/riwayat/pola")

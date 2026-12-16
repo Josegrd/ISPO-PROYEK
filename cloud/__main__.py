@@ -54,8 +54,9 @@ def bangun(env=None):
         os.chmod(db, 0o600)                    # basis data memuat hash sandi dan data kejadian anak sekolah
     from .notifikasi import Pemberi                         # token Fonnte hanya dari env; tanpa token, notifikasi WhatsApp mati
     from .ai_cloud import AiCloud                           # kunci AI hanya dari env; tanpa kunci, AI mati
+    from .data_latih import DataLatih                       # bahan latih dari penilaian AI (urutan kerangka + label), tanpa gambar
     app = create_app(toko, kode_daftar=kode, percaya_proxy=env.get("SAHABAT_CLOUD_PROXY") == "1", pemberi=Pemberi.dari_env(toko, env),
-                     ai_cloud=AiCloud.dari_env(toko, env))
+                     ai_cloud=AiCloud.dari_env(toko, env, data_latih=DataLatih(toko, db.parent / "latih_ai")))
     from .firmware import pasang_firmware                    # firmware RuView terverifikasi untuk halaman Pasang papan (flash dari browser), admin saja
     pasang_firmware(app, toko, Path(env.get("SAHABAT_FIRMWARE_DIR") or ("/opt/sahabat-firmware" if Path("/opt/sahabat-firmware").is_dir() else "data/esp32")))
     from .ruview import RelayRuView                           # relay paket papan ESP32 ke server RuView; mati bila env tidak diisi

@@ -43,7 +43,7 @@
     <div id="atas">
     <div id="top-row">
       <div id="chip"><span id="dot">●</span> <span id="fps">0</span> FPS · <span id="people">0</span> orang</div>
-      <span id="ai-chip" hidden title="Status pendapat kedua AI">AI</span>
+      <span id="ai-chip" hidden title="Status AI">AI</span>
       <button id="btn-kamera" type="button">Kamera</button>
       <button id="history" type="button" hidden>Riwayat <span id="history-count" hidden>0</span></button>
       <button id="btn-kata" type="button" data-status="mati" title="Peringatan kata kasar dari mikrofon perangkat ini">Kata kasar: MATI</button>
@@ -249,20 +249,20 @@
     </div>
   </dialog>
 
-  <!-- Pendapat kedua AI: markup yang sama dengan aplikasi lokal, skrip dan gaya lokal (ai.js); di cloud hanya mode anotasi -->
+  <!-- AI: markup yang sama dengan aplikasi lokal, skrip dan gaya lokal (ai.js); di cloud caranya diatur superadmin -->
   <dialog id="ai-dialog" aria-labelledby="ai-title">
     <div class="history-head">
-      <h2 id="ai-title">Pendapat kedua AI</h2>
+      <h2 id="ai-title">AI</h2>
       <button id="ai-close" type="button">Tutup</button>
     </div>
     <div class="ai-body">
       <p id="ai-status" data-on="0">Memuat…</p>
       <p id="ai-detail"></p>
       <div id="ai-help" hidden>
-        <p><b>Cara menyalakan.</b> Admin sekolah: Pengaturan, nyalakan Simpan klip lalu Aktifkan pendapat kedua AI (butuh persetujuan orang tua). Server juga harus punya kunci AI (chip AI di baris atas menunjukkan bila belum).</p>
+        <p><b>Cara menyalakan.</b> Admin sekolah: Pengaturan, nyalakan Simpan klip lalu Aktifkan AI (butuh persetujuan orang tua). Server juga harus punya kunci AI (chip AI di baris atas menunjukkan bila belum).</p>
         <p>Yang dikirim hanya beberapa gambar dengan kepala dipikselkan dan teks ucapan yang dicurigai kasar.</p>
       </div>
-      <p>Di versi cloud AI hanya memberi <b>pendapat</b>: alarm selalu berbunyi seketika dan tidak pernah ditahan atau diredam.</p>
+      <p>Di versi cloud cara AI dipakai diatur superadmin. Bila AI yang memutuskan, alarm dari model kita menunggu jawaban AI beberapa detik dan hanya dibatalkan bila AI yakin itu bukan kekerasan; bila AI gagal, terlambat, atau ragu, alarm tetap berbunyi. AI juga memeriksa kamera saat ada beberapa orang bergerak, dan bisa membunyikan alarm yang terlewat oleh model kita.</p>
       <div id="ai-mode-box" hidden>
         <input type="radio" id="ai-mode-anotasi" name="ai-mode" value="anotasi" checked>
         <input type="radio" id="ai-mode-redam" name="ai-mode" value="redam">
@@ -287,9 +287,9 @@
       <label class="setuju"><input type="checkbox" id="atur-ortu"> Orang tua siswa sudah menyetujui (wajib untuk menyimpan klip dengan wajah terlihat, merekam suara di sekitar kata kasar, dan mengirim gambar berkepala terpikselkan serta teks ucapan yang dicurigai kasar ke penyedia AI).</label>
       <div class="baris"><button id="atur-simpan" type="button">Simpan pengaturan</button></div>
       <p id="atur-pesan" role="status"></p>
-      <h3>Pendapat kedua AI (opsional)</h3>
-      <p class="catatan">Saat indikasi kekerasan terdeteksi, beberapa gambar kejadian dikirim ke penyedia AI pihak ketiga untuk dimintai pendapat. Kepala semua orang di gambar dipikselkan lebih dulu, dan gambar yang kepalanya tidak bisa dipastikan tidak dikirim. AI <strong>tidak pernah meredam alarm</strong>: alarm tetap berbunyi seketika, pendapat AI hanya dicatat di Riwayat. AI juga menilai <em>teks</em> ucapan (bukan suaranya) yang dicurigai kasar, dan hanya membuang peringatan bila yakin itu bukan kata kasar. Butuh Simpan klip aktif.</p>
-      <label><input type="checkbox" id="ai-aktif"> Aktifkan pendapat kedua AI</label>
+      <h3>AI (opsional)</h3>
+      <p class="catatan">Beberapa gambar dari kamera dikirim ke penyedia AI pihak ketiga untuk dinilai: saat model kita mendeteksi kekerasan, dan saat ada beberapa orang bergerak. Kepala semua orang di gambar dipikselkan lebih dulu, dan gambar yang kepalanya tidak bisa dipastikan tidak dikirim. Cara AI dipakai diatur superadmin: AI bisa ikut memutuskan alarm (bila AI gagal atau ragu, alarm tetap berbunyi). Jawaban AI disimpan bersama kerangka tubuh (tanpa gambar) untuk melatih model kita. AI juga menilai <em>teks</em> ucapan (bukan suaranya) yang dicurigai kasar. Butuh Simpan klip aktif.</p>
+      <label><input type="checkbox" id="ai-aktif"> Aktifkan AI</label>
       <label class="setuju"><input type="checkbox" id="ai-ortu"> Orang tua siswa sudah menyetujui gambar (kepala terpikselkan) dan teks ucapan yang dicurigai kasar dikirim ke penyedia AI.</label>
       <div class="baris"><button id="ai-simpan" type="button">Simpan pengaturan AI</button></div>
       <p id="ai-pesan" role="status"></p>
@@ -309,6 +309,9 @@
     <div class="dlg-kepala"><h2 id="dlg-super-judul">Superadmin</h2><button type="button" class="tutup" data-tutup="dlg-super">Tutup</button></div>
     <div class="dlg-isi">
       <p id="su-pesan" role="status"></p>
+      <h3>AI penentu</h3>
+      <p class="catatan">Selama model kita belajar, AI yang memutuskan alarm. Tiap jawaban AI disimpan sebagai bahan latih (kerangka tubuh dan label, tanpa gambar). Cara AI dipakai diatur per akun di daftar Akun; AI hanya berjalan di akun yang admin-nya menyalakan AI dan Simpan klip.</p>
+      <div id="su-ai"></div>
       <h3>Grup</h3>
       <p class="catatan">Akun dalam satu grup dipantau sebagai satu sistem: kamera dan Riwayat semua anggota tampil di halaman tiap anggota, dan notifikasi WhatsApp dikirim ke nomor semua anggota. Akun tanpa grup tetap terpisah.</p>
       <ul id="su-grup"></ul>

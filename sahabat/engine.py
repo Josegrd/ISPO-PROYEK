@@ -14,7 +14,7 @@ import numpy as np
 
 from .asisten_kamera import Asisten
 from . import ai_penilai
-from .alarm import AlarmManager
+from .alarm import AlarmManager, Event
 from .config import Config
 from .fall import FallDetector
 from .gestures import GestureDetector
@@ -341,6 +341,33 @@ class Engine:
         except Exception:
             self._report("riwayat")
         return record_ids
+
+    def tambah_alarm(self, t: float, kind: str, ai: dict | None = None) -> bool:
+        """Alarm dari penilai luar (AI penentu yang memindai kamera, versi cloud): berbunyi seketika dan dicatat di Riwayat dengan
+        sumber "ai" beserta alasan AI. False bila sudah ada alarm yang belum diperiksa (tidak menumpuk alarm untuk momen yang sama)."""
+        if kind not in ("fall", "violence"):
+            return False
+        with self._lock:
+            if self.alarm.active is not None:
+                return False
+            event = Event(kind, t, (), "none", "ai")
+            self.alarm.tambah(event)
+            self._alarm_seq += 1
+        if self.riwayat is not None:
+            try:
+                jenis = "jatuh" if kind == "fall" else "kekerasan"
+                if self.kamera[0]:
+                    rec = self.riwayat.event(t, jenis, "none", (), "ai", kamera=self.kamera[0], kamera_nama=self.kamera[1])
+                else:
+                    rec = self.riwayat.event(t, jenis, "none", (), "ai")
+                setter = getattr(self.riwayat, "set_ai", None)
+                if rec is not None and setter is not None and ai:
+                    setter(rec.id, {"kejadian": ai.get("kejadian", jenis), "keyakinan": ai.get("keyakinan", 0.0),
+                                    "alasan": ai.get("alasan", ""), "model": ai.get("model", ""), "diredam": False,
+                                    "waktu_habis": False, "galat": ""})
+            except Exception:
+                self._report("riwayat")
+        return True
 
     # ---- pendapat kedua AI (hanya kekerasan; jatuh tidak pernah ditahan) -------------------------------------
 

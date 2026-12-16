@@ -1,5 +1,7 @@
-"""Pendapat kedua AI di cloud: anotasi saja, per sekolah, dengan persetujuan, kuota harian, dan hanya gambar berkepala terpikselkan."""
+"""AI di cloud: per sekolah, dengan persetujuan, kuota harian bila diisi, dan hanya gambar berkepala terpikselkan."""
+import base64
 import io
+import json
 import time
 from datetime import date
 
@@ -24,14 +26,16 @@ PENGATURAN = {"samarkan_klip": True, "unggah_klip": True, "retensi_hari": 30}
 
 
 class Jawab:
-    """Pengganti ai_penilai.tanya: mencatat frame yang 'dikirim' dan tidak pernah memakai jaringan."""
+    """Pengganti ai_penilai.panggil: mencatat frame yang 'dikirim' dan tidak pernah memakai jaringan."""
 
     def __init__(self, jawaban=None):
         self.panggilan, self.jawaban = [], jawaban or ai_penilai.Jawaban("bukan", 0.95, "bercanda")
 
-    def __call__(self, frames, model, kunci, url, timeout=20.0):
+    def __call__(self, model, content, kunci, url, timeout=20.0):
+        frames = [base64.b64decode(c["image_url"]["url"].split(",", 1)[1]) for c in content if c.get("type") == "image_url"]
         self.panggilan.append({"frames": frames, "model": model, "kunci": kunci, "url": url})
-        return self.jawaban
+        j = self.jawaban
+        return json.dumps({"kejadian": j.kejadian, "keyakinan": j.keyakinan, "alasan": j.alasan}), 10, 5, 0.1
 
 
 class PoseKosong:
@@ -60,7 +64,9 @@ def test_without_a_key_the_ai_stays_off(tmp_path, toko_kosong):
 def test_the_key_and_limits_come_from_the_environment_and_bad_numbers_fall_back(toko_kosong):
     ai = AiCloud.dari_env(toko_kosong, {"SAHABAT_AI_KEY": "sk-uji", "SAHABAT_AI_MODEL": "model-x", "SAHABAT_AI_BATAS_SEKOLAH": "5",
                                          "SAHABAT_AI_BATAS_TOTAL": "abc"})
-    assert ai._kunci == "sk-uji" and ai.model == "model-x" and ai.batas.maks_sekolah == 5 and ai.batas.maks_total == 100
+    assert ai._kunci == "sk-uji" and ai.model == "model-x" and ai.batas.maks_sekolah == 5
+    assert ai.batas.maks_total >= 10 ** 9                          # angka rusak = tanpa batas (biaya ditanggung pemilik layanan)
+    assert AiCloud.dari_env(toko_kosong, {"SAHABAT_AI_KEY": "sk-uji"}).batas.maks_sekolah >= 10 ** 9     # bawaan: tanpa batas
 
 
 def test_the_key_can_come_from_an_explicit_file(tmp_path, toko_kosong):
@@ -87,10 +93,13 @@ def sekolah(tmp_path):
     toko.tutup()
 
 
-def test_the_checker_is_annotation_only_and_follows_the_schools_switch_live(sekolah):
+def test_the_decider_follows_the_schools_switch_and_mode_live(sekolah):
     toko, riwayat, _ = sekolah
-    v = AiCloud(toko, "sk-uji", tanya=Jawab()).untuk(1, riwayat)
-    assert v.menahan is False                                      # tidak pernah meredam alarm
+    v = AiCloud(toko, "sk-uji", panggil=Jawab()).untuk(1, riwayat)
+    assert v.menahan is True                                       # bawaan "penuh": alarm model kita menunggu keputusan AI
+    toko.atur_ai_mode(1, "catat")
+    v._mode_cache = ("", float("-inf"))
+    assert v.menahan is False                                      # "catat": AI hanya mencatat, alarm tidak pernah ditahan
     assert not v.siap_menerima()                                   # sekolah belum menyalakan
     toko.atur_ai(1, True)
     assert v.siap_menerima()                                       # langsung berlaku, tanpa menyambung ulang kamera
@@ -106,7 +115,7 @@ def test_only_pixelated_frames_are_sent_and_the_opinion_is_returned_for_the_log(
     toko, riwayat, _ = sekolah
     toko.atur_ai(1, True)
     jawab = Jawab()
-    v = AiCloud(toko, "sk-uji", tanya=jawab).untuk(1, riwayat)
+    v = AiCloud(toko, "sk-uji", panggil=jawab).untuk(1, riwayat)
     t0 = time.monotonic() - 2.4
     orang = [{"id": 1, "kp": [[60.0 + i, 40.0 + i] for i in range(17)], "conf": [0.9] * 17, "warna": "red", "label": "#1"}]
     asli = np.zeros((90, 160, 3), np.uint8)
@@ -134,7 +143,7 @@ def test_frames_without_detected_people_are_never_sent(sekolah):
     toko, riwayat, _ = sekolah
     toko.atur_ai(1, True)
     jawab = Jawab()
-    v = AiCloud(toko, "sk-uji", tanya=jawab).untuk(1, riwayat)
+    v = AiCloud(toko, "sk-uji", panggil=jawab).untuk(1, riwayat)
     t0 = time.monotonic() - 2.4
     ok, buf = cv2.imencode(".jpg", np.full((90, 160, 3), 90, np.uint8))
     for i in range(30):
@@ -153,7 +162,7 @@ def test_when_the_quota_is_used_up_nothing_leaves_the_server(sekolah):
     toko, riwayat, _ = sekolah
     toko.atur_ai(1, True)
     jawab = Jawab()
-    ai = AiCloud(toko, "sk-uji", batas=BatasHarian(0, 0), tanya=jawab)
+    ai = AiCloud(toko, "sk-uji", batas=BatasHarian(0, 0), panggil=jawab)
     v = ai.untuk(1, riwayat)
     t0 = time.monotonic() - 2.4
     orang = [{"id": 1, "kp": [[60.0 + i, 40.0 + i] for i in range(17)], "conf": [0.9] * 17, "warna": "red", "label": "#1"}]
@@ -180,7 +189,7 @@ def test_every_camera_session_gets_its_own_checker_when_the_server_has_a_key(tmp
         dibuat.append(e)
         return e
 
-    app = create_app(toko, kode_daftar=UNDANGAN, ai_cloud=AiCloud(toko, "sk-uji", tanya=Jawab()))
+    app = create_app(toko, kode_daftar=UNDANGAN, ai_cloud=AiCloud(toko, "sk-uji", panggil=Jawab()))
     pasang_kamera(app, toko, tmp_path, buat_engine=engine_tiruan, kapasitas=Kapasitas(2, 2))
     with TestClient(app) as c:
         c.post("/api/daftar", json={"sekolah": "S", "email": "a@b.id", "sandi": SANDI, "undangan": UNDANGAN})
@@ -188,7 +197,7 @@ def test_every_camera_session_gets_its_own_checker_when_the_server_has_a_key(tmp
         with c.websocket_connect("/ws/kamera", headers=ORIGIN) as ws:
             ws.send_json({"token": token})
             assert ws.receive_json()["ok"] is True
-            assert dibuat[0].ai is not None and dibuat[0].ai.menahan is False and not dibuat[0].ai.siap_menerima()
+            assert dibuat[0].ai is not None and not dibuat[0].ai.siap_menerima()      # sekolah belum menyalakan AI
     toko.tutup()
 
 
@@ -217,7 +226,7 @@ def test_without_a_key_sessions_run_without_any_ai(tmp_path):
 @pytest.fixture
 def klien(tmp_path):
     t = Toko(tmp_path / "api.db")
-    app = create_app(t, kode_daftar=UNDANGAN, ai_cloud=AiCloud(t, "sk-uji", tanya=Jawab()))
+    app = create_app(t, kode_daftar=UNDANGAN, ai_cloud=AiCloud(t, "sk-uji", panggil=Jawab()))
     with TestClient(app) as c:
         c.post("/api/daftar", json={"sekolah": "S", "email": "a@b.id", "sandi": SANDI, "undangan": UNDANGAN})
         token = c.post("/api/masuk", json={"email": "a@b.id", "sandi": SANDI}).json()["token"]
@@ -273,10 +282,16 @@ def test_ai_switches_on_automatically_when_clips_are_first_enabled_but_an_explic
     assert c.get("/api/sekolah", headers=head).json()["ai_aktif"] is False  # pilihan "mati" admin tidak ditimpa
 
 
-def test_the_school_status_reports_the_remaining_quota_for_the_indicator(klien):
+def test_the_school_status_reports_the_remaining_quota_only_when_a_limit_is_set(klien, tmp_path):
     c, head = klien
     d = c.get("/api/sekolah", headers=head).json()
-    assert d["ai_tersedia"] is True and d["ai_kuota"] == {"maks": 30, "sisa": 30}
+    assert d["ai_tersedia"] is True and d["ai_kuota"] is None                # tanpa batas: tidak ada angka sisa
+    t = Toko(tmp_path / "kuota.db")
+    with TestClient(create_app(t, kode_daftar=UNDANGAN, ai_cloud=AiCloud(t, "sk-uji", batas=BatasHarian(30, 100)))) as c2:
+        c2.post("/api/daftar", json={"sekolah": "S", "email": "a@b.id", "sandi": SANDI, "undangan": UNDANGAN})
+        h2 = {"Authorization": "Bearer " + c2.post("/api/masuk", json={"email": "a@b.id", "sandi": SANDI}).json()["token"]}
+        assert c2.get("/api/sekolah", headers=h2).json()["ai_kuota"] == {"maks": 30, "sisa": 30}
+    t.tutup()
 
 
 def test_without_a_server_key_the_indicator_data_says_so(tmp_path):
