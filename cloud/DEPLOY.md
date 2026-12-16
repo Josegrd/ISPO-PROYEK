@@ -232,7 +232,7 @@ Saat alarm jatuh, indikasi kekerasan, atau kata kasar (mikrofon browser maupun a
 Mati sampai dua hal terpenuhi: minimal satu kunci penyedia ada di server, dan admin sekolah menyalakan AI.
 1. Isi kunci di `.env` VPS (kunci BARU khusus server; `chmod 600 .env`), lalu `make up-caddy`:
    `SAHABAT_AI_KEY=` (SumoPod), `SAHABAT_OPENAI_KEY=` (OpenAI), `SAHABAT_QWEN_KEY=` (Qwen/DashScope internasional). Penyedia tanpa kunci
-   dilewati. Urutan coba: `SAHABAT_AI_URUTAN=sumopod,openai,qwen` (bawaan). Model per penyedia: `SAHABAT_AI_MODEL` / `SAHABAT_AI_MODEL_KUAT`,
+   dilewati. Urutan coba: `SAHABAT_AI_URUTAN=sumopod,openai,qwen` (bawaan). Model per penyedia: `SAHABAT_AI_MODEL` (bawaan claude-haiku-5-5) / `SAHABAT_AI_MODEL_KUAT` (gemini/gemini-3.5-flash),
    `SAHABAT_OPENAI_MODEL` (bawaan gpt-4.1-mini) / `SAHABAT_OPENAI_MODEL_KUAT` (gpt-4.1), `SAHABAT_QWEN_MODEL` (qwen-vl-plus) / `SAHABAT_QWEN_MODEL_KUAT`
    (qwen-vl-max). Batas harian hanya bila diisi: `SAHABAT_AI_BATAS_SEKOLAH`, `SAHABAT_AI_BATAS_TOTAL`, `SAHABAT_AI_BATAS_KATA_SEKOLAH` (kosong = tanpa batas).
 2. Admin tiap akun: Pengaturan → nyalakan **Simpan klip** (dengan persetujuan orang tua); AI ikut menyala (bisa dimatikan terpisah).

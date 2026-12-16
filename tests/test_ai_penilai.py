@@ -58,8 +58,34 @@ def test_model_that_rejects_temperature_is_retried_with_completion_token_limit()
         return httpx.Response(400, json={"error": "unsupported parameter"}) if "temperature" in body else \
             reply('{"kejadian": "kekerasan", "keyakinan": 0.9, "alasan": "mendorong"}')
 
-    j = tanya([b"x"], "gpt-5.6-luna", "k", client=client(handler))
-    assert j.kejadian == "kekerasan" and len(bodies) == 2 and "max_completion_tokens" in bodies[1]
+    j = tanya([b"x"], "model-tolak-suhu", "k", client=client(handler))
+    assert j.kejadian == "kekerasan" and len(bodies) == 3 and "max_completion_tokens" in bodies[2]
+
+
+def test_thinking_is_turned_off_first_and_dropped_for_models_that_reject_it():
+    bodies = []
+
+    def handler(request):
+        body = json.loads(request.content)
+        bodies.append(body)
+        if "reasoning_effort" in body:
+            return httpx.Response(400, json={"error": "unknown parameter"})
+        return reply('{"kejadian": "bukan", "keyakinan": 0.9, "alasan": "tos"}')
+
+    http = client(handler)
+    assert tanya([b"x"], "model-tanpa-pikir", "k", client=http).kejadian == "bukan"
+    assert bodies[0]["reasoning_effort"] == "none" and "reasoning_effort" not in bodies[1] and len(bodies) == 2
+    assert tanya([b"x"], "model-tanpa-pikir", "k", client=http).kejadian == "bukan"
+    assert len(bodies) == 3 and "reasoning_effort" not in bodies[2]          # cara yang berhasil diingat: tidak 400 lagi
+
+
+def test_answer_cut_off_by_token_limit_is_a_failure_not_a_verdict():
+    def handler(request):
+        return httpx.Response(200, json={"choices": [{"message": {"content": ""}, "finish_reason": "length"}],
+                                         "usage": {"prompt_tokens": 1880, "completion_tokens": 500}})
+
+    j = tanya([b"x"], "model-pikir-panjang", "k", client=client(handler))
+    assert j.kejadian == "galat" and j.galat == "ValueError"
 
 
 def test_failures_never_raise_and_never_leak_the_key():

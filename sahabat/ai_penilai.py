@@ -87,24 +87,37 @@ def isi_gambar(frames: list[bytes], teks: str = PROMPT) -> list[dict]:
     return content
 
 
+_CARA: dict[tuple[str, str], int] = {}   # (url, model) -> bentuk permintaan yang terakhir diterima
+
+
 def panggil(model: str, content: list[dict], kunci: str, url: str = URL_BAWAAN, timeout: float = TIMEOUT_S,
             client: httpx.Client | None = None) -> tuple[str, int, int, float]:
-    """Satu panggilan chat: (teks, token_masuk, token_keluar, detik). httpx.HTTPError atau ValueError bila gagal."""
+    """Satu panggilan chat: (teks, token_masuk, token_keluar, detik). httpx.HTTPError atau ValueError bila gagal.
+
+    Mode "berpikir" dimatikan dulu (reasoning_effort none): tanpa itu sebagian model menghabiskan seluruh jatah token
+    untuk berpikir dan jawabannya kosong. Model yang menolak parameter itu (400) dicoba dengan bentuk berikutnya;
+    bentuk yang diterima diingat per model supaya tidak ada penolakan berulang."""
     own = client is None
     http = client or httpx.Client(timeout=timeout)
     base = {"model": model, "messages": [{"role": "user", "content": content}]}
-    attempts = ({**base, "temperature": 0, "max_tokens": 500},
+    attempts = ({**base, "temperature": 0, "max_tokens": 500, "reasoning_effort": "none"},
+                {**base, "temperature": 0, "max_tokens": 500},
                 {**base, "max_completion_tokens": 900})          # beberapa model menolak temperature atau max_tokens
+    kunci_cara = (url, model)
     started = time.monotonic()
     try:
-        for i, payload in enumerate(attempts):
-            response = http.post(url.rstrip("/") + "/chat/completions", json=payload,
+        for i in range(_CARA.get(kunci_cara, 0), len(attempts)):
+            response = http.post(url.rstrip("/") + "/chat/completions", json=attempts[i],
                                  headers={"Authorization": "Bearer " + kunci})
-            if response.status_code == 400 and i == 0:
+            if response.status_code == 400 and i < len(attempts) - 1:
                 continue
             response.raise_for_status()
+            _CARA[kunci_cara] = i
             body = response.json()
-            text = body["choices"][0]["message"].get("content") or ""
+            choice = body["choices"][0]
+            text = choice["message"].get("content") or ""
+            if not text.strip() and choice.get("finish_reason") == "length":
+                raise ValueError("jawaban terpotong batas token")
             usage = body.get("usage") or {}
             return text, int(usage.get("prompt_tokens", 0)), int(usage.get("completion_tokens", 0)), time.monotonic() - started
         raise ValueError("permintaan ditolak (400)")

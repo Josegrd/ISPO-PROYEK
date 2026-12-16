@@ -24,7 +24,7 @@ ISTIRAHAT_S = 120.0
 # nama -> (env kunci, env url, url bawaan, env model cepat, model cepat bawaan, env model kuat, model kuat bawaan)
 PENYEDIA = {
     "sumopod": ("SAHABAT_AI_KEY", "SAHABAT_AI_URL", ai_penilai.URL_BAWAAN,
-                "SAHABAT_AI_MODEL", "claude-haiku-5-5", "SAHABAT_AI_MODEL_KUAT", ""),
+                "SAHABAT_AI_MODEL", "claude-haiku-5-5", "SAHABAT_AI_MODEL_KUAT", "gemini/gemini-3.5-flash"),
     "openai": ("SAHABAT_OPENAI_KEY", "SAHABAT_OPENAI_URL", "https://api.openai.com/v1",
                "SAHABAT_OPENAI_MODEL", "gpt-4.1-mini", "SAHABAT_OPENAI_MODEL_KUAT", "gpt-4.1"),
     "qwen": ("SAHABAT_QWEN_KEY", "SAHABAT_QWEN_URL", "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
