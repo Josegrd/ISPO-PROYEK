@@ -48,6 +48,7 @@ CREATE TABLE IF NOT EXISTS kejadian (id INTEGER PRIMARY KEY, sekolah_id INTEGER 
   catatan TEXT NOT NULL DEFAULT '', ai TEXT, klip TEXT, klip_byte INTEGER, diterima REAL NOT NULL,
   UNIQUE (perangkat_id, id_lokal));
 CREATE INDEX IF NOT EXISTS kejadian_sekolah_waktu ON kejadian (sekolah_id, waktu DESC);
+CREATE TABLE IF NOT EXISTS grup (id INTEGER PRIMARY KEY, nama TEXT NOT NULL UNIQUE, dibuat REAL NOT NULL);
 CREATE TABLE IF NOT EXISTS kamera_atur (sekolah_id INTEGER NOT NULL REFERENCES sekolah(id), kunci TEXT NOT NULL,
   zona TEXT, posisi TEXT NOT NULL DEFAULT 'dada', PRIMARY KEY (sekolah_id, kunci));
 """
@@ -125,6 +126,10 @@ class Toko:
                 self._db.execute("ALTER TABLE sekolah ADD COLUMN rekam_suara INTEGER NOT NULL DEFAULT 0")
             if "ai_aktif" not in kolom:                      # pendapat kedua AI: mati sampai admin menyalakannya
                 self._db.execute("ALTER TABLE sekolah ADD COLUMN ai_aktif INTEGER NOT NULL DEFAULT 0")
+            if "grup_id" not in kolom:                       # gabungan beberapa akun (diatur superadmin); NULL = berdiri sendiri
+                self._db.execute("ALTER TABLE sekolah ADD COLUMN grup_id INTEGER REFERENCES grup(id)")
+            if "super" not in {r["name"] for r in self._db.execute("PRAGMA table_info(pengguna)")}:
+                self._db.execute("ALTER TABLE pengguna ADD COLUMN super INTEGER NOT NULL DEFAULT 0")
             if "wa_nomor" not in kolom:                      # basis data dari versi sebelum notifikasi WhatsApp
                 self._db.execute("ALTER TABLE sekolah ADD COLUMN wa_nomor TEXT NOT NULL DEFAULT ''")
                 self._db.execute("ALTER TABLE sekolah ADD COLUMN wa_aktif INTEGER NOT NULL DEFAULT 1")
@@ -174,14 +179,94 @@ class Toko:
             return None
         with self._lock:
             row = self._db.execute(
-                "SELECT p.id, p.sekolah_id, p.email, p.peran, s.nama AS sekolah FROM sesi x JOIN pengguna p ON p.id = x.pengguna_id "
+                "SELECT p.id, p.sekolah_id, p.email, p.peran, p.super, s.nama AS sekolah FROM sesi x JOIN pengguna p ON p.id = x.pengguna_id "
                 "JOIN sekolah s ON s.id = p.sekolah_id WHERE x.token_hash = ? AND x.kedaluwarsa > ?",
                 (_sha(token), self._now())).fetchone()
-        return dict(row) if row else None
+        if not row:
+            return None
+        d = dict(row)
+        d["super"] = bool(d["super"])
+        return d
 
     def keluar(self, token) -> None:
         with self._lock:
             self._db.execute("DELETE FROM sesi WHERE token_hash = ?", (_sha(str(token)),))
+
+    # ---- superadmin: akun, kata sandi, dan grup ----
+    def jadikan_superadmin(self, email, nyala: bool = True) -> bool:
+        """Dipanggil dari baris perintah di server (bukan lewat web). True bila akunnya ada."""
+        email = email.strip().lower() if isinstance(email, str) else ""
+        with self._lock:
+            cur = self._db.execute("UPDATE pengguna SET super = ? WHERE email = ?", (int(bool(nyala)), email))
+        return cur.rowcount > 0
+
+    def daftar_akun(self) -> list[dict]:
+        """Semua akun sekolah beserta admin dan grupnya (untuk panel superadmin)."""
+        with self._lock:
+            rows = self._db.execute(
+                "SELECT s.id, s.nama, s.dibuat, s.grup_id, g.nama AS grup, "
+                "(SELECT group_concat(email, ', ') FROM pengguna p WHERE p.sekolah_id = s.id) AS email, "
+                "(SELECT max(super) FROM pengguna p WHERE p.sekolah_id = s.id) AS super "
+                "FROM sekolah s LEFT JOIN grup g ON g.id = s.grup_id ORDER BY s.id").fetchall()
+        return [{**dict(r), "super": bool(r["super"]), "email": r["email"] or ""} for r in rows]
+
+    def atur_sandi(self, sekolah_id: int, sandi) -> int:
+        """Superadmin mengganti kata sandi semua pengguna satu akun; semua sesi akun itu ikut berakhir. Mengembalikan jumlah pengguna."""
+        if not isinstance(sandi, str) or len(sandi) < SANDI_MIN or len(sandi) > 200:
+            raise CloudError(f"Kata sandi minimal {SANDI_MIN} karakter.")
+        with self._lock:
+            cur = self._db.execute("UPDATE pengguna SET sandi = ? WHERE sekolah_id = ?", (hash_sandi(sandi), sekolah_id))
+            self._db.execute("DELETE FROM sesi WHERE pengguna_id IN (SELECT id FROM pengguna WHERE sekolah_id = ?)", (sekolah_id,))
+        if cur.rowcount == 0:
+            raise CloudError("Akun tidak ditemukan.")
+        return cur.rowcount
+
+    def daftar_grup(self) -> list[dict]:
+        with self._lock:
+            rows = self._db.execute("SELECT g.id, g.nama, g.dibuat, (SELECT count(*) FROM sekolah s WHERE s.grup_id = g.id) AS anggota "
+                                    "FROM grup g ORDER BY g.id").fetchall()
+        return [dict(r) for r in rows]
+
+    def buat_grup(self, nama) -> dict:
+        nama = _bersih_teks(nama, "Nama grup", 60, wajib=True)
+        with self._lock:
+            if self._db.execute("SELECT 1 FROM grup WHERE nama = ?", (nama,)).fetchone():
+                raise CloudError("Nama grup sudah dipakai.")
+            gid = self._db.execute("INSERT INTO grup (nama, dibuat) VALUES (?, ?)", (nama, self._now())).lastrowid
+        return {"id": gid, "nama": nama}
+
+    def hapus_grup(self, grup_id: int) -> bool:
+        """Anggotanya kembali berdiri sendiri; data tiap akun tidak tersentuh."""
+        with self._lock:
+            self._db.execute("UPDATE sekolah SET grup_id = NULL WHERE grup_id = ?", (grup_id,))
+            cur = self._db.execute("DELETE FROM grup WHERE id = ?", (grup_id,))
+        return cur.rowcount > 0
+
+    def atur_grup_akun(self, sekolah_id: int, grup_id) -> None:
+        """grup_id None = keluarkan dari grup. Satu akun paling banyak di satu grup."""
+        if grup_id is not None and (isinstance(grup_id, bool) or not isinstance(grup_id, int)):
+            raise CloudError("Grup tidak valid.")
+        with self._lock:
+            if grup_id is not None and not self._db.execute("SELECT 1 FROM grup WHERE id = ?", (grup_id,)).fetchone():
+                raise CloudError("Grup tidak ditemukan.")
+            cur = self._db.execute("UPDATE sekolah SET grup_id = ? WHERE id = ?", (grup_id, sekolah_id))
+        if cur.rowcount == 0:
+            raise CloudError("Akun tidak ditemukan.")
+
+    def lingkup(self, sekolah_id: int) -> list[int]:
+        """Akun yang boleh dipantau bersama: akun ini sendiri (pertama), lalu anggota lain satu grup. Tanpa grup: hanya akun ini."""
+        with self._lock:
+            row = self._db.execute("SELECT grup_id FROM sekolah WHERE id = ?", (sekolah_id,)).fetchone()
+            if not row or row["grup_id"] is None:
+                return [sekolah_id]
+            lain = [r["id"] for r in self._db.execute("SELECT id FROM sekolah WHERE grup_id = ? AND id != ? ORDER BY id",
+                                                       (row["grup_id"], sekolah_id))]
+        return [sekolah_id, *lain]
+
+    def nama_akun(self, sekolah_id: int) -> str:
+        with self._lock:
+            row = self._db.execute("SELECT nama FROM sekolah WHERE id = ?", (sekolah_id,)).fetchone()
+        return row["nama"] if row else ""
 
     # ---- pairing ----
     def pairing_mulai(self, nama_perangkat="") -> tuple[str, str]:
@@ -344,6 +429,15 @@ class Toko:
         if not row:
             raise CloudError("Sekolah tidak ditemukan.")
         return {"nomor": [n for n in row["wa_nomor"].split(",") if n], "aktif": bool(row["wa_aktif"])}
+
+    def penerima_wa(self, sekolah_id: int) -> list[str]:
+        """Nomor yang diberi tahu saat kamera akun ini berbunyi: nomor akun ini, ditambah nomor anggota lain satu grup (yang aktif)."""
+        nomor: list[str] = []
+        for sid in self.lingkup(sekolah_id):
+            wa = self.wa(sid)
+            if wa["aktif"]:
+                nomor += [n for n in wa["nomor"] if n not in nomor]
+        return nomor
 
     def atur_wa(self, sekolah_id: int, nomor=None, aktif=None) -> dict:
         """nomor: daftar nomor (maks. MAKS_NOMOR_WA) yang dinormalkan ke format 62...; aktif: bool. Hanya yang diberikan yang diubah."""

@@ -139,7 +139,9 @@ def create_app(toko: Toko, kode_daftar: str | None = None, percaya_proxy: bool =
         p = pengguna_dari(request)
         if p is None:
             return _err("Belum masuk.", 401)
-        return {"ok": True, "email": p["email"], "peran": p["peran"], "sekolah": p["sekolah"]}
+        grup = [{"id": sid, "nama": toko.nama_akun(sid)} for sid in toko.lingkup(p["sekolah_id"])[1:]]
+        return {"ok": True, "email": p["email"], "peran": p["peran"], "sekolah": p["sekolah"], "super": p["super"],
+                "grup_anggota": grup}
 
     @app.post("/api/pairing/mulai")
     async def pairing_mulai(request: Request):
@@ -341,5 +343,88 @@ def create_app(toko: Toko, kode_daftar: str | None = None, percaya_proxy: bool =
             return _err("Notifikasi WhatsApp belum dipasang di server (SAHABAT_FONNTE_TOKEN).", 503)
         ok, ket = await run_in_threadpool(app.state.pemberi.tes, p["sekolah_id"])
         return {"ok": True, "terkirim": ok, "keterangan": ket} if ok or ket else {"ok": True, "terkirim": False, "keterangan": "Gagal."}
+
+    # ---------------------------------------------------------------- superadmin
+    # Superadmin ditetapkan dari baris perintah di server (python -m cloud.admin superadmin EMAIL), tidak pernah lewat web.
+    def superadmin_dari(request: Request):
+        p = pengguna_dari(request)
+        if p is None:
+            return None, _err("Belum masuk.", 401)
+        if not p["super"]:
+            return None, _err("Hanya superadmin.", 403)
+        return p, None
+
+    def ringkas_super() -> dict:
+        hub = getattr(app.state, "hub", None)
+        akun = toko.daftar_akun()
+        for a in akun:
+            a["kamera_aktif"] = len(hub.snapshot(a["id"])) if hub is not None else 0
+        return {"ok": True, "akun": akun, "grup": toko.daftar_grup()}
+
+    @app.get("/api/super")
+    async def super_ringkas(request: Request):
+        p, galat = superadmin_dari(request)
+        return galat or ringkas_super()
+
+    @app.post("/api/super/akun")
+    async def super_buat_akun(request: Request):
+        """Membuat akun sekolah baru beserta admin pertamanya (tanpa kode undangan)."""
+        p, galat = superadmin_dari(request)
+        if galat:
+            return galat
+        body = await isi(request)
+        try:
+            baru = toko.daftar_sekolah(body.get("nama"), body.get("email"), body.get("sandi"))
+            if body.get("grup_id") is not None:
+                toko.atur_grup_akun(baru["sekolah_id"], body.get("grup_id"))
+        except CloudError as exc:
+            return _err(str(exc))
+        return {**ringkas_super(), "baru": baru["sekolah_id"]}
+
+    @app.post("/api/super/akun/{sekolah_id}/sandi")
+    async def super_sandi(sekolah_id: int, request: Request):
+        p, galat = superadmin_dari(request)
+        if galat:
+            return galat
+        body = await isi(request)
+        try:
+            toko.atur_sandi(sekolah_id, body.get("sandi"))
+        except CloudError as exc:
+            return _err(str(exc))
+        return {"ok": True}
+
+    @app.post("/api/super/akun/{sekolah_id}/grup")
+    async def super_akun_grup(sekolah_id: int, request: Request):
+        """{grup_id: angka | null}: masukkan akun ke grup, atau keluarkan (null)."""
+        p, galat = superadmin_dari(request)
+        if galat:
+            return galat
+        body = await isi(request)
+        try:
+            toko.atur_grup_akun(sekolah_id, body.get("grup_id"))
+        except CloudError as exc:
+            return _err(str(exc))
+        return ringkas_super()
+
+    @app.post("/api/super/grup")
+    async def super_buat_grup(request: Request):
+        p, galat = superadmin_dari(request)
+        if galat:
+            return galat
+        body = await isi(request)
+        try:
+            toko.buat_grup(body.get("nama"))
+        except CloudError as exc:
+            return _err(str(exc))
+        return ringkas_super()
+
+    @app.post("/api/super/grup/{grup_id}/hapus")
+    async def super_hapus_grup(grup_id: int, request: Request):
+        p, galat = superadmin_dari(request)
+        if galat:
+            return galat
+        if not toko.hapus_grup(grup_id):
+            return _err("Grup tidak ditemukan.", 404)
+        return ringkas_super()
 
     return app

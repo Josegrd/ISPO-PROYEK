@@ -6,7 +6,8 @@ Aturan (privasi dan keandalan):
 - token Fonnte hanya dari variabel lingkungan SAHABAT_FONNTE_TOKEN: tidak pernah disimpan di basis data, tidak pernah dicetak;
 - pengiriman lewat antrean di thread sendiri: deteksi tidak pernah menunggu internet, dan galat pengiriman tidak pernah mengganggu alarm;
 - satu pesan per kamera dan jenis dalam `jeda_s` (bawaan 60 dtk), supaya satu kejadian panjang tidak menyepam WhatsApp guru;
-- nomor penerima diatur admin sekolah (maks. 5), dan hanya sekolah yang kamera-nya berbunyi yang diberi tahu.
+- nomor penerima diatur admin sekolah (maks. 5), dan hanya sekolah yang kamera-nya berbunyi yang diberi tahu, ditambah
+  anggota lain satu grup bila superadmin menggabungkannya.
 """
 from __future__ import annotations
 
@@ -76,14 +77,16 @@ class Pemberi:
         try:
             if not self.tersedia or jenis not in JENIS_TEKS:
                 return False
-            wa = self.toko.wa(sekolah_id)
-            if not wa["aktif"] or not wa["nomor"]:
+            nomor = self.toko.penerima_wa(sekolah_id)          # nomor akun ini + anggota lain satu grup
+            if not nomor:
                 return False
             kunci, sekarang = (sekolah_id, kamera_nama, jenis), self._clock()
             if sekarang - self._terakhir.get(kunci, -1e12) < self.jeda_s * JEDA_KALI.get(jenis, 1):
                 return False
             self._terakhir[kunci] = sekarang
-            self._antre.put_nowait((wa["nomor"], self.pesan(jenis, kamera_nama, waktu, self.url_situs)))
+            if len(self.toko.lingkup(sekolah_id)) > 1:         # dalam grup: sebut akunnya, supaya penerima tahu kamera siapa
+                kamera_nama = f"{self.toko.nama_akun(sekolah_id)} · {kamera_nama}"
+            self._antre.put_nowait((nomor, self.pesan(jenis, kamera_nama, waktu, self.url_situs)))
         except Exception:                                     # notifikasi gagal tidak boleh mengganggu alarm
             return False
         self._mulai()

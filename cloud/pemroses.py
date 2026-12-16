@@ -17,6 +17,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import json
+import re
 import secrets
 import threading
 import time
@@ -36,6 +37,7 @@ from sahabat.types import SKELETON_EDGES
 
 from .app import COOKIE_SESI
 from .hub import Hub
+from .lingkup import awali, urai
 from .rekam_suara import CincinSuara
 from .sesi_kamera import SesiKamera, buat_riwayat, catat_kata_kasar
 from .store import Toko
@@ -161,6 +163,7 @@ def _daftar_kamera_sah(nilai) -> list[tuple[int, str]] | None:
     return hasil
 
 
+_ALAT_ID = re.compile(r"^[A-Za-z0-9_-]{1,32}$")
 PESAN_TERLEWAT = {"ok": "Tersimpan: ±30 detik terakhir disimpan sebagai kejadian terlewat (cek di Riwayat).",
                   "klip_mati": "Belum bisa: nyalakan Simpan klip di Pengaturan (butuh persetujuan orang tua).",
                   "terlalu_sering": "Baru saja disimpan. Tunggu beberapa detik.", "tidak_ada": "Kamera itu sudah tidak tersambung.",
@@ -364,11 +367,21 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
             await ws.close(code=KODE_PENUH)
             return
         sesi, kunci = None, f"browser:{secrets.token_hex(3)}"
+        # Kamera tambahan dari perangkat yang sama (kamera USB kedua, dst.) membawa id tetap dan namanya sendiri, supaya klip, zona, dan
+        # posisinya tidak tercampur dengan kamera utama. Tanpa id: kamera utama browser seperti sebelumnya.
+        alat_id, alat_nama = awal.get("id"), awal.get("nama")
+        if isinstance(alat_id, str) and _ALAT_ID.match(alat_id):
+            nama_kamera = alat_nama.strip() if isinstance(alat_nama, str) and 1 <= len(alat_nama.strip()) <= 40 \
+                and not any(ord(c) < 32 for c in alat_nama) else "Kamera browser"
+            identitas, atur_kunci = (f"web-{alat_id}", nama_kamera), f"web-{alat_id}"
+        else:
+            identitas, atur_kunci = ("", "Kamera browser"), "browser"
         try:
             pengaturan = toko.sekolah(sekolah_id)
-            sesi = await buka_sesi(sekolah_id, toko.perangkat_browser(sekolah_id), ("", "Kamera browser"))
-            hub.kamera_muncul(sekolah_id, kunci, "Kamera browser", "browser")
-            sesi_hub[(sekolah_id, kunci)] = ("browser", sesi)
+            sesi = await buka_sesi(sekolah_id, toko.perangkat_browser(sekolah_id), identitas)
+            sesi.simpan_kerangka = True                          # kerangka ikut tersimpan untuk kartu di halaman penonton lain
+            hub.kamera_muncul(sekolah_id, kunci, identitas[1], "browser")
+            sesi_hub[(sekolah_id, kunci)] = (atur_kunci, sesi)
             hub.daftar_ack(sekolah_id, kunci, lambda sesi=sesi: run_in_threadpool(sesi.ack))
             hub.daftar_terlewat(sekolah_id, kunci, lambda sesi=sesi: run_in_threadpool(sesi.simpan_terlewat))
             await ws.send_json({"ok": True, "sekolah": pengaturan["nama"], "klip": pengaturan["unggah_klip"],
@@ -380,6 +393,7 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
                 if pesan["type"] == "websocket.disconnect":
                     break
                 if pesan.get("bytes") is not None:
+                    sesi.tampilkan(pesan["bytes"])               # kamera browser juga bisa ditonton dari perangkat lain (akun atau grup yang sama)
                     status = await run_in_threadpool(sesi.proses, pesan["bytes"], True)       # True: sertakan kerangka
                     hub.status(sekolah_id, kunci, status)
                     await ws.send_json(status)
@@ -664,10 +678,13 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
             return JSONResponse({"ok": False, "error": "Belum masuk."}, status_code=401)
         if perlu_admin and p["peran"] != "admin":
             return JSONResponse({"ok": False, "error": "Hanya admin sekolah yang boleh mengubah pengaturan kamera."}, status_code=403)
-        ada = sesi_hub.get((p["sekolah_id"], kunci)) if isinstance(kunci, str) else None
+        tujuan = urai(toko.lingkup(p["sekolah_id"]), kunci)
+        if tujuan is not None and perlu_admin and tujuan[0] != p["sekolah_id"]:
+            return JSONResponse({"ok": False, "error": "Pengaturan kamera akun lain diubah oleh admin akun itu."}, status_code=403)
+        ada = sesi_hub.get(tujuan) if tujuan is not None else None
         if ada is None:
             return JSONResponse({"ok": False, "error": "Kamera itu sedang tidak menyala."}, status_code=404)
-        return p, ada[0], ada[1]
+        return {**p, "sekolah_id": tujuan[0]}, ada[0], ada[1]
 
     def bentuk_atur(atur: dict) -> dict:
         return {"ok": True, "zona": atur["zona"], "posisi": atur["posisi"],
@@ -755,11 +772,48 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
             await ws.close(code=KODE_BELUM_MASUK)
             return
         sekolah_id = pengguna["sekolah_id"]
-        antrean = hub.daftar_penonton(sekolah_id)
+        lingkup = toko.lingkup(sekolah_id)                  # akun ini + anggota lain satu grup (diatur superadmin)
+        nama_akun = {sid: toko.nama_akun(sid) for sid in lingkup}
+        antrean: asyncio.Queue = asyncio.Queue(maxsize=400)
+        sumber_hub = {sid: hub.daftar_penonton(sid) for sid in lingkup}
+
+        def ubah(sid: int, pesan: dict) -> dict:
+            """Kunci dan nama kamera milik anggota grup lain diberi awalan akunnya; milik sendiri tidak berubah."""
+            if sid == sekolah_id:
+                return pesan
+            pesan = dict(pesan)
+            if "kunci" in pesan:
+                pesan["kunci"] = awali(sekolah_id, sid, pesan["kunci"])
+            if pesan.get("nama"):
+                pesan["nama"] = f"{nama_akun[sid]} · {pesan['nama']}"
+            return pesan
+
+        def daftar_gabungan() -> dict:
+            kamera, sensor = [], []
+            for sid in lingkup:
+                kamera += [ubah(sid, k) for k in hub.snapshot(sid)]
+                sensor += [ubah(sid, z) for z in hub.snapshot_sensor(sid)]
+            hasil = {"tipe": "daftar", "kamera": kamera, "sensor": sensor}
+            if len(lingkup) > 1:                                 # akun berdiri sendiri: bentuk pesan sama persis seperti sebelum ada grup
+                hasil["grup"] = [{"id": sid, "nama": nama_akun[sid]} for sid in lingkup[1:]]
+            return hasil
+
+        def taruh(pesan: dict) -> None:
+            if antrean.full():
+                try:
+                    antrean.get_nowait()
+                except asyncio.QueueEmpty:
+                    pass
+            antrean.put_nowait(pesan)
+
+        async def penerus(sid: int, q: asyncio.Queue) -> None:
+            while True:
+                pesan = await q.get()
+                taruh(daftar_gabungan() if pesan.get("tipe") == "daftar" else ubah(sid, pesan))
 
         async def penyiar() -> None:
             terakhir = time.monotonic()
-            await ws.send_json({"tipe": "daftar", "kamera": hub.snapshot(sekolah_id), "sensor": hub.snapshot_sensor(sekolah_id)})
+            await ws.send_json(daftar_gabungan())
             while True:
                 try:
                     pesan = await asyncio.wait_for(antrean.get(), PERIKSA_SESI_S)
@@ -769,6 +823,8 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
                     terakhir = time.monotonic()
                     if toko.pengguna_dari_token(token) is None:
                         await ws.send_json({"tipe": "keluar", "error": "Sesi sudah habis. Masuk lagi."})
+                        return
+                    if toko.lingkup(sekolah_id) != lingkup:             # grup diubah superadmin: tutup, halaman menyambung ulang
                         return
                 if pesan is not None:
                     await ws.send_json(pesan)
@@ -784,16 +840,20 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
                     isi = json.loads(pesan["text"])
                 except ValueError:
                     continue
-                if isinstance(isi, dict) and isi.get("aksi") == "ack" and isinstance(isi.get("kunci"), str):
-                    hasil = await hub.ack(sekolah_id, isi["kunci"])
-                    antrean.put_nowait({"tipe": "ack", "kunci": isi["kunci"], "ok": hasil is not None, "ditutup": bool(hasil)})
-                elif isinstance(isi, dict) and isi.get("aksi") == "terlewat" and isinstance(isi.get("kunci"), str):
-                    hasil = await hub.terlewat(sekolah_id, isi["kunci"])
+                if not isinstance(isi, dict) or isi.get("aksi") not in ("ack", "terlewat"):
+                    continue
+                kunci = isi.get("kunci")
+                tujuan = urai(lingkup, kunci)
+                if isi["aksi"] == "ack":
+                    hasil = None if tujuan is None else await hub.ack(*tujuan)
+                    taruh({"tipe": "ack", "kunci": kunci, "ok": hasil is not None, "ditutup": bool(hasil)})
+                else:
+                    hasil = None if tujuan is None else await hub.terlewat(*tujuan)
                     status = "tidak_ada" if hasil is None else hasil[0]
-                    antrean.put_nowait({"tipe": "terlewat", "kunci": isi["kunci"], "status": status,
-                                        "pesan": PESAN_TERLEWAT.get(status, "Belum tersimpan.")})
+                    taruh({"tipe": "terlewat", "kunci": kunci, "status": status, "pesan": PESAN_TERLEWAT.get(status, "Belum tersimpan.")})
 
-        tugas = [asyncio.create_task(penyiar()), asyncio.create_task(pembaca())]
+        tugas = [asyncio.create_task(penyiar()), asyncio.create_task(pembaca()),
+                 *(asyncio.create_task(penerus(sid, q)) for sid, q in sumber_hub.items())]
         try:
             await asyncio.wait(tugas, return_when=asyncio.FIRST_COMPLETED)
         except Exception:
@@ -801,7 +861,8 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
         finally:
             for t in tugas:
                 t.cancel()
-            hub.lepas_penonton(sekolah_id, antrean)
+            for sid, q in sumber_hub.items():
+                hub.lepas_penonton(sid, q)
             try:
                 await ws.close()
             except Exception:
@@ -825,17 +886,19 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
             await ws.send_json({"ok": False, "error": "Belum masuk atau sesi sudah habis."})
             await ws.close(code=KODE_BELUM_MASUK)
             return
-        sekolah_id, kunci = pengguna["sekolah_id"], awal.get("kunci")
+        milik_id = pengguna["sekolah_id"]
+        tujuan = urai(toko.lingkup(milik_id), awal.get("kunci"))
+        sekolah_id, kunci = tujuan if tujuan is not None else (milik_id, None)
         ada = sesi_hub.get((sekolah_id, kunci)) if isinstance(kunci, str) else None
         if ada is None or not hasattr(ada[1], "tampil_no"):
             await ws.send_json({"ok": False, "error": "Kamera itu sedang tidak menyala."})
             await ws.close()
             return
-        if siaran_aktif.get(sekolah_id, 0) >= MAKS_SIARAN_SEKOLAH:
+        if siaran_aktif.get(milik_id, 0) >= MAKS_SIARAN_SEKOLAH:
             await ws.send_json({"ok": False, "error": "Terlalu banyak tampilan CCTV terbuka. Tutup yang tidak dipakai."})
             await ws.close(code=KODE_PENUH)
             return
-        siaran_aktif[sekolah_id] = siaran_aktif.get(sekolah_id, 0) + 1
+        siaran_aktif[milik_id] = siaran_aktif.get(milik_id, 0) + 1
 
         async def pembaca() -> None:                       # hanya untuk tahu kapan penonton pergi
             while True:
@@ -872,7 +935,7 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
         finally:
             for t in tugas:
                 t.cancel()
-            siaran_aktif[sekolah_id] = max(0, siaran_aktif.get(sekolah_id, 1) - 1)
+            siaran_aktif[milik_id] = max(0, siaran_aktif.get(milik_id, 1) - 1)
             try:
                 await ws.close()
             except Exception:

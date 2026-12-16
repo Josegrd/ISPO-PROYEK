@@ -151,6 +151,23 @@ curl -s https://ispo.osaosi.id/api/daftar -H 'Content-Type: application/json' \
   -d '{"sekolah":"SMP N 29 Semarang","email":"anda@contoh.id","sandi":"<sandi panjang>","undangan":"<isi berkas undangan>"}'
 ```
 
+## Superadmin, grup akun, dan banyak kamera
+
+- **Superadmin pertama** (sekali saja; kata sandi ditanyakan dan tidak tampil di layar):
+  `make buat-superadmin EMAIL=pusat@contoh.id NAMA="Pusat SAHABAT"`. Akun yang sudah ada dijadikan superadmin dengan
+  `make superadmin EMAIL=anda@contoh.id`. Tanpa Docker: `python -m cloud.admin buat-superadmin EMAIL NAMA` / `superadmin EMAIL` /
+  `bukan-superadmin EMAIL` (dengan `SAHABAT_CLOUD_DB` menunjuk ke basis data).
+- Setelah masuk, superadmin melihat tombol **Superadmin**: membuat akun, mengganti kata sandi akun, membuat grup, dan memasukkan akun ke grup.
+- **Bawaan tiap akun berdiri sendiri.** Akun dalam satu grup dipantau sebagai satu sistem: kamera semua anggota tampil di halaman tiap
+  anggota (nama kamera diawali nama akunnya), Riwayat digabung, dan notifikasi WhatsApp dikirim ke nomor semua anggota. Pengaturan kamera
+  (zona, posisi) tetap hanya bisa diubah oleh admin akun pemilik kamera. Mengeluarkan akun dari grup langsung memutus tampilan gabungannya.
+- **Banyak kamera dalam satu akun:** buka situs di beberapa HP/laptop dengan akun yang sama (tiap perangkat satu kamera), atau di laptop
+  dengan kamera internal + USB buka **Kamera → Kamera tambahan di perangkat ini**. CCTV tetap lewat penghubung.
+- Batas kamera yang dinilai serentak: `SAHABAT_CLOUD_MAKS_KAMERA` (bawaan 16, seluruh server) dan `SAHABAT_CLOUD_MAKS_PER_SEKOLAH`
+  (bawaan 6, per akun) di `.env`. Di VPS 4 CPU, ukur dulu dengan `make uji-beban`: alat itu menunjukkan berapa kamera yang masih
+  mencapai target (bawaan 5 penilaian per detik tiap kamera); isi batas sesuai hasilnya, atau tambah CPU. `make uji-beban MAKS=12`
+  mencoba sampai 12 kamera.
+
 ## 8. Mengaktifkan kamera lewat browser (opsional, butuh paket penuh)
 Fitur ini menjalankan YOLO di server, jadi butuh lingkungan Python penuh (torch CPU, OpenVINO, ultralytics), bukan yang ringan.
 ```
@@ -171,8 +188,8 @@ Lalu di `/etc/systemd/system/sahabat-cloud.service` ganti `ExecStart` ke `/opt/s
 dan tambahkan:
 ```
 Environment=SAHABAT_CLOUD_PEMROSES=1
-Environment=SAHABAT_CLOUD_MAKS_KAMERA=3
-Environment=SAHABAT_CLOUD_MAKS_PER_SEKOLAH=2
+Environment=SAHABAT_CLOUD_MAKS_KAMERA=16
+Environment=SAHABAT_CLOUD_MAKS_PER_SEKOLAH=6
 Environment=YOLO_CONFIG_DIR=/var/lib/sahabat-cloud/ultralytics
 ```
 ```

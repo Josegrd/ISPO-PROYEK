@@ -5,7 +5,8 @@ Riwayat dan pemutar: pemutar bingkai demi bingkai, jeda, kerangka, sorotan orang
 gaya itu dilayani dari sahabat/web lewat /lokal/..., jadi tidak ada salinan yang bisa menyimpang dari yang lokal.
 
 Keamanan:
-- sekolah_id selalu diambil dari sesi, tidak dari permintaan; sekolah lain tidak bisa melihat klip atau tanda sekolah ini;
+- sekolah_id selalu diambil dari sesi, tidak dari permintaan; sekolah lain tidak bisa melihat klip atau tanda sekolah ini, KECUALI
+  superadmin menggabungkan keduanya dalam satu grup: Riwayat anggota lain ikut tampil dengan nomor berawalan "S<id>_" (cloud/lingkup.py);
 - gambar klip dimuat lewat <img> yang tidak bisa membawa header token, jadi endpoint di sini juga menerima cookie sesi (HttpOnly,
   SameSite=Strict). Karena cookie ikut terkirim otomatis, permintaan yang MENGUBAH data wajib datang dari situs yang sama (Origin = Host);
 - pembuatan MP4 berat di CPU: satu pada satu waktu.
@@ -26,6 +27,7 @@ import sahabat
 from sahabat.ai_ringkasan import ringkas_ai
 
 from .app import COOKIE_SESI
+from .lingkup import awali, urai
 from .pemroses import RegistriRiwayat
 from .rekam_suara import SUARA_DIR, baca_info
 from .store import Toko
@@ -84,6 +86,24 @@ def pasang_riwayat(app: FastAPI, toko: Toko, registri: RegistriRiwayat) -> None:
         finally:
             registri.lepas(sekolah_id)
 
+    def ubah_item(milik: int, sid: int, item: dict) -> dict:
+        """Kejadian milik anggota grup lain: nomor berawalan akunnya dan nama kamera menyebut akunnya."""
+        if sid == milik:
+            return item
+        item = dict(item)
+        item["id"] = awali(milik, sid, item["id"])
+        if "kamera" in item:
+            item["kamera"] = awali(milik, sid, item.get("kamera") or "")
+        item["kamera_nama"] = f"{toko.nama_akun(sid)} · {item.get('kamera_nama') or 'Kamera'}"
+        return item
+
+    def sasaran(p: dict, rid: str) -> tuple[int, str] | None:
+        """(akun pemilik, nomor asli) untuk nomor kejadian dari halaman; None bila di luar grup pengguna atau bentuknya aneh."""
+        tujuan = urai(toko.lingkup(p["sekolah_id"]), rid)
+        if tujuan is None or not _ID.match(tujuan[1]):
+            return None
+        return tujuan
+
     # ---- skrip dan gaya lokal, dilayani apa adanya ----
     @app.get("/lokal/{nama}", include_in_schema=False)
     async def lokal(nama: str):
@@ -105,7 +125,23 @@ def pasang_riwayat(app: FastAPI, toko: Toko, registri: RegistriRiwayat) -> None:
                 return {"ok": False, "kejadian": [], "simpan_klip": False, "hari": 0}
             return {"ok": True, "kejadian": _list_riwayat(r, kamera), "ringkasan": r.ringkasan(kamera),
                     "simpan_klip": bool(r.keep_clips), "hari": r.keep_days, "sebelum": r.before_s, "sesudah": r.after_s}
-        return JSONResponse(await pakai(p["sekolah_id"], baca), headers=NO_CACHE)
+        lingkup = toko.lingkup(p["sekolah_id"])
+        if len(lingkup) == 1:
+            return JSONResponse(await pakai(p["sekolah_id"], baca), headers=NO_CACHE)
+        hasil = await pakai(p["sekolah_id"], baca)
+        for sid in lingkup[1:]:                                   # anggota lain satu grup
+            if kamera is not None:
+                continue                                          # saringan kamera = kamera akun sendiri
+            lain = await pakai(sid, baca)
+            if not lain["ok"]:
+                continue
+            hasil["kejadian"] += [ubah_item(p["sekolah_id"], sid, x) for x in lain["kejadian"]]
+            ring = hasil.setdefault("ringkasan", {})
+            for k, v in lain["ringkasan"].items():
+                ring[k] = ring.get(k, 0) + v
+            hasil["ok"] = True
+        hasil["kejadian"].sort(key=lambda x: x.get("waktu", 0), reverse=True)
+        return JSONResponse(hasil, headers=NO_CACHE)
 
     @app.get("/api/ai")
     async def panel_ai(request: Request):
@@ -126,11 +162,21 @@ def pasang_riwayat(app: FastAPI, toko: Toko, registri: RegistriRiwayat) -> None:
         if p is None:
             return _err("Belum masuk.", 401)
 
-        def baca(r):
-            if r.disabled:
-                return {"ok": False}
-            return {"ok": True, **analisis_pola(_list_riwayat(r, kamera)), "hari": r.keep_days}
-        return JSONResponse(await pakai(p["sekolah_id"], baca), headers=NO_CACHE)
+        lingkup = toko.lingkup(p["sekolah_id"]) if kamera is None else [p["sekolah_id"]]
+        items, hari, ada = [], 0, False
+        for sid in lingkup:
+            def baca(r, sid=sid):
+                if r.disabled:
+                    return None
+                return [ubah_item(p["sekolah_id"], sid, x) for x in _list_riwayat(r, kamera)], r.keep_days
+            hasil = await pakai(sid, baca)
+            if hasil is not None:
+                ada = True
+                items += hasil[0]
+                hari = max(hari, hasil[1])
+        if not ada:
+            return JSONResponse({"ok": False}, headers=NO_CACHE)
+        return JSONResponse({"ok": True, **analisis_pola(items), "hari": hari}, headers=NO_CACHE)
 
     def tujuan(r, rid: str):
         """(kejadian, None) atau (None, JSONResponse 404/409) seperti di aplikasi lokal."""
@@ -148,24 +194,31 @@ def pasang_riwayat(app: FastAPI, toko: Toko, registri: RegistriRiwayat) -> None:
         if p is None:
             return _err("Belum masuk.", 401)
 
+        t = sasaran(p, rid)
+        if t is None:
+            return _err(CLIP_MISSING, 404)
+        sid, asli = t
+
         def baca(r):
-            item, galat = tujuan(r, rid)
+            item, galat = tujuan(r, asli)
             if galat is not None:
                 return galat
-            klip = r.clip_info(rid)
+            klip = r.clip_info(asli)
             if klip is None:
                 return _err(CLIP_MISSING, 404)
+            lain = [{**x, "id": awali(p["sekolah_id"], sid, x["id"])} for x in _other_cameras(r, item)]
             return JSONResponse({"ok": True, **klip, "jumlah": len(klip["waktu"]), "tulang": [list(e) for e in SKELETON_EDGES],
-                                 "kejadian": item, "ambang_kekerasan": Config().violence_threshold,
-                                 "lain": _other_cameras(r, item), "suara": baca_info(Path(r.folder), rid)}, headers=NO_CACHE)
-        return await pakai(p["sekolah_id"], baca)
+                                 "kejadian": ubah_item(p["sekolah_id"], sid, item), "ambang_kekerasan": Config().violence_threshold,
+                                 "lain": lain, "suara": baca_info(Path(r.folder), asli)}, headers=NO_CACHE)
+        return await pakai(sid, baca)
 
     @app.get("/api/riwayat/{rid}/frame/{n}")
     async def frame(rid: str, n: int, request: Request):
         p = pengguna(request)
         if p is None:
             return _err("Belum masuk.", 401)
-        jpeg = await pakai(p["sekolah_id"], lambda r: r.clip_frame(rid, n) if _ID.match(rid) and n >= 0 else None)
+        t = sasaran(p, rid)
+        jpeg = None if t is None or n < 0 else await pakai(t[0], lambda r: r.clip_frame(t[1], n))
         if not jpeg:
             return _err(CLIP_MISSING, 404)
         return Response(jpeg, media_type="image/jpeg", headers=NO_CACHE)
@@ -177,6 +230,11 @@ def pasang_riwayat(app: FastAPI, toko: Toko, registri: RegistriRiwayat) -> None:
         if p is None:
             return _err("Belum masuk.", 401)
 
+        t = sasaran(p, rid)
+        if t is None:
+            return _err(CLIP_MISSING, 404)
+        sid, rid = t
+
         def baca(r):
             item, galat = tujuan(r, rid)
             if galat is not None:
@@ -187,13 +245,18 @@ def pasang_riwayat(app: FastAPI, toko: Toko, registri: RegistriRiwayat) -> None:
             except OSError:
                 return _err("Klip ini tidak punya suara.", 404)
             return Response(data, media_type="audio/wav", headers=NO_CACHE)
-        return await pakai(p["sekolah_id"], baca)
+        return await pakai(sid, baca)
 
     @app.get("/api/riwayat/{rid}/unduh")
     async def unduh(rid: str, request: Request):
         p = pengguna(request)
         if p is None:
             return _err("Belum masuk.", 401)
+
+        t = sasaran(p, rid)
+        if t is None:
+            return _err(CLIP_MISSING, 404)
+        sid, rid = t
 
         def buat(r):
             item, galat = tujuan(r, rid)
@@ -216,7 +279,7 @@ def pasang_riwayat(app: FastAPI, toko: Toko, registri: RegistriRiwayat) -> None:
                     **NO_CACHE, "Content-Disposition": f'attachment; filename="SAHABAT-{_safe_file_part(nama)}-{rid}.mp4"'})
             finally:
                 _MP4.release()
-        return await pakai(p["sekolah_id"], buat)
+        return await pakai(sid, buat)
 
     @app.post("/api/riwayat/{rid}/tindak")
     async def tindak(rid: str, request: Request):
@@ -230,18 +293,20 @@ def pasang_riwayat(app: FastAPI, toko: Toko, registri: RegistriRiwayat) -> None:
             body = await request.json()
         except ValueError:
             body = None
-        if not isinstance(body, dict) or not _ID.match(rid):
+        t = sasaran(p, rid) if isinstance(body, dict) else None
+        if t is None:
             return _err("Isian tidak valid.", 400)
+        sid, asli = t
 
         def tulis(r):
             try:
-                item = r.set_tindak(rid, body.get("tanda"), body.get("catatan"))
+                item = r.set_tindak(asli, body.get("tanda"), body.get("catatan"))
             except ValueError as exc:
                 return _err(str(exc), 400)
             except OSError:
                 return _err("Tanda belum tersimpan (folder riwayat tidak bisa ditulis).", 503)
-            return _err(CLIP_MISSING, 404) if item is None else JSONResponse({"ok": True, "kejadian": item})
-        return await pakai(p["sekolah_id"], tulis)
+            return _err(CLIP_MISSING, 404) if item is None else JSONResponse({"ok": True, "kejadian": ubah_item(p["sekolah_id"], sid, item)})
+        return await pakai(sid, tulis)
 
     @app.post("/api/riwayat/klip")
     async def klip_hidup(request: Request):

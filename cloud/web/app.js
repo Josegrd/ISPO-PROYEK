@@ -16,6 +16,7 @@
   const sumber = new Map();                               // kunci -> {nama, jenis, status}
   const sensorWifi = new Map();                           // kunci -> {nama, tingkat, skor, paket, rssi, terima}
   const alarmTerakhir = new Map();
+  const tambahan = new Map();                              // deviceId -> kamera tambahan perangkat ini {id, nama, stream, video, ws, kunci, d, ...}
 
   const simpan = (k, v) => { try { v === null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v); } catch (e) { /* diabaikan */ } };
   const baca = (k) => { try { return sessionStorage.getItem(k); } catch (e) { return null; } };
@@ -60,7 +61,11 @@
     const saya = await api("/api/saya");
     if (saya.status !== 200) { keluar(false); return; }
     admin = saya.data.peran === "admin";
-    $("nama-sekolah").textContent = saya.data.sekolah;
+    const grup = (saya.data.grup_anggota || []).map((g) => g.nama);
+    $("nama-sekolah").textContent = saya.data.sekolah + (grup.length ? " + " + grup.join(", ") : "");
+    $("nama-sekolah").title = grup.length ? "Satu grup: kamera dan Riwayat akun-akun ini dipantau bersama" : "";
+    window.SahabatSaya = { token, super: !!saya.data.super };          // juga untuk skrip yang dimuat sesudah peristiwa ini
+    document.dispatchEvent(new CustomEvent("sahabat-saya", { detail: window.SahabatSaya }));
     $("btn-atur").hidden = !admin;
     layar("utama");
     hubungkanPantau();
@@ -85,10 +90,12 @@
 
   function keluar(beritahu = true) {
     clearInterval(timerAi); $("ai-chip").hidden = true;
-    hentikan(); bongkarSuara();
+    hentikan(); bongkarSuara(); lepasSemuaTambahan();
     if (wsPantau) { try { wsPantau.close(); } catch (e) { /* sudah tertutup */ } wsPantau = null; }
     if (beritahu && token) api("/api/keluar", {}).catch(() => {});
     for (const k of kartuGrid.values()) tutupSiaran(k);
+    window.SahabatSaya = { token: null, super: false };
+    document.dispatchEvent(new CustomEvent("sahabat-saya", { detail: window.SahabatSaya }));
     token = null; simpan(TOKEN_KEY, null); sumber.clear(); alarmTerakhir.clear(); clearInterval(timerRiwayat);
     layar("masuk");
   }
@@ -130,14 +137,15 @@
   }
 
   function perbaruiTampilan() {
-    const cctv = [...sumber.entries()].filter(([, s]) => s.jenis === "cctv");
+    // Grid: CCTV, kamera tambahan perangkat ini, dan kamera browser perangkat lain (HP/laptop lain di akun atau grup yang sama)
+    const cctv = [...sumber.entries()].filter(([k, s]) => s.jenis === "cctv" || (s.jenis === "browser" && k !== kunciSendiri));
     $("utama").dataset.adaCctv = cctv.length ? "1" : "0";
     // bar: kamera yang paling parah; untuk CCTV disertai namanya
     const p = terparah();
     const bar = p ? p.s.status.bar : "kamera_terputus";
     document.body.dataset.bar = bar;
     let teks = p ? p.s.status.text : TEKS_BAR.kamera_terputus;
-    if (p && p.s.jenis === "cctv" && (bar === "jatuh" || bar === "kekerasan")) teks += " — " + p.s.nama;
+    if (p && p.kunci !== kunciSendiri && (bar === "jatuh" || bar === "kekerasan")) teks += " — " + p.s.nama;
     $("bar-text").textContent = teks;
     $("ack").hidden = !(bar === "jatuh" || bar === "kekerasan");
     $("ack").dataset.kunci = p ? p.kunci : "";
@@ -224,6 +232,9 @@
     cctv.forEach(([, s], i) => ubah(box._ref[i], s));
   }
 
+  // Grid mulai tepat di bawah baris tombol, berapa pun barisnya (tombol turun baris di layar sempit, tombol Terlewat, sensor).
+  if (window.ResizeObserver) new ResizeObserver(() => document.documentElement.style.setProperty("--atas-h", $("atas").offsetHeight + "px")).observe($("atas"));
+
   const kartuGrid = new Map();                           // kunci -> {el, h3, teks, rinci, img, url, ambil}
   const JEDA_GAMBAR_MS = 1000;
 
@@ -241,6 +252,7 @@
         el.addEventListener("click", () => el.classList.toggle("besar"));
         kartuGrid.set(kunci, k); g.append(el);
       }
+      k.lokal = lokalDari(kunci);                                      // kamera tambahan perangkat ini: digambar dari videonya sendiri
       k.el.hidden = !!fokusCctv && fokusCctv !== kunci;                 // dipilih satu kamera: hanya itu yang tampil, besar
       if (fokusCctv === kunci) k.el.classList.add("besar");
       k.el.dataset.bar = s.status ? s.status.bar : "kamera_terputus";
@@ -287,6 +299,7 @@
   const TUNDA_MS = 150;
   function putarSiaran(sekarang) {
     for (const k of kartuGrid.values()) {
+      if (k.lokal) { gambarLokal(k, sekarang); continue; }
       if (!k.ws || k.menggambar || !k.antre.length) continue;
       let pilih = null;
       while (k.antre.length && k.antre[0].t + TUNDA_MS <= sekarang) pilih = k.antre.shift();
@@ -306,6 +319,7 @@
   function kelolaSiaran() {
     const perlu = !!token && !document.hidden && !$("grid").hidden;
     for (const [kunci, k] of kartuGrid) {
+      if (k.lokal) continue;                                      // kamera tambahan perangkat ini tidak perlu siaran dari server
       if (perlu && !k.ws) bukaSiaran(kunci, k);
       else if (!perlu && k.ws) tutupSiaran(k);
     }
@@ -316,7 +330,7 @@
   async function segarkanGambar() {
     if (document.hidden || $("grid").hidden || !token) return;
     for (const [kunci, k] of kartuGrid) {
-      if (k.ambil || Date.now() - k.terakhir < SIARAN_BASI_MS) continue;          // siaran sedang mengalir: tidak perlu cuplikan cadangan
+      if (k.lokal || k.ambil || Date.now() - k.terakhir < SIARAN_BASI_MS) continue;   // siaran sedang mengalir: tidak perlu cuplikan cadangan
       k.ambil = true;
       try {
         const r = await fetch("/api/kamera/bingkai?kunci=" + encodeURIComponent(kunci), { headers: { Authorization: "Bearer " + token }, cache: "no-store" });
@@ -497,6 +511,116 @@
     perbaruiTampilan();
   }
 
+  // ------------------------------------------------------------------ kamera tambahan di perangkat yang sama
+  // Laptop dengan kamera internal + USB, atau beberapa kamera USB: tiap kamera membuka sesi sendiri di server (/ws/kamera dengan id tetap dan
+  // nama), dinilai terpisah, dan tampil sebagai kartu di grid yang digambar langsung dari videonya (tanpa siaran balik dari server).
+  // Statusnya juga datang lewat pantau seperti kamera lain, jadi alarm, "Sudah diperiksa", dan Riwayat bekerja sama persis.
+  function idAlat(deviceId) {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < deviceId.length; i++) { h ^= deviceId.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+    return "k" + h.toString(36);
+  }
+
+  function lokalDari(kunci) {
+    for (const t of tambahan.values()) if (t.kunci === kunci) return t;
+    return null;
+  }
+
+  function gambarLokal(k, sekarang) {
+    const t = k.lokal, v = t.video;
+    if (!v.videoWidth || sekarang - (k.gambarT || 0) < 66) return;                 // ±15 gambar per detik di layar
+    k.gambarT = sekarang;
+    const c = k.kanvas;
+    if (c.width !== v.videoWidth || c.height !== v.videoHeight) { c.width = v.videoWidth; c.height = v.videoHeight; }
+    const cx = c.getContext("2d");
+    cx.drawImage(v, 0, 0, c.width, c.height);
+    if (t.d && t.d.orang && t.d.ukuran && tulang.length) lukisOrang(cx, t.d, c.width, c.height, tulang);
+    c.hidden = false;
+  }
+
+  function kirimTambahan(t) {
+    if (!t.jalan || !t.ws || t.ws.readyState !== WebSocket.OPEN) return;
+    const v = t.video;
+    if (!v.videoWidth) { setTimeout(() => kirimTambahan(t), 100); return; }
+    const lebar = Math.min(640, v.videoWidth), k = t.kanvas;
+    k.width = lebar; k.height = Math.round(v.videoHeight * lebar / v.videoWidth);
+    k.getContext("2d").drawImage(v, 0, 0, k.width, k.height);
+    t.kirimMulai = performance.now();
+    k.toBlob((blob) => { if (blob && t.jalan && t.ws && t.ws.readyState === WebSocket.OPEN) t.ws.send(blob); }, "image/jpeg", 0.7);
+  }
+
+  async function tambahKamera(deviceId, nama) {
+    if (tambahan.has(deviceId)) return;
+    if (!izinRekam()) { kabari("Centang pernyataan persetujuan dulu."); return; }
+    let aliran;
+    try {
+      aliran = await navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: deviceId }, width: { ideal: 640 }, height: { ideal: 360 } }, audio: false });
+    } catch (e) {
+      kabari(`${nama} tidak bisa dibuka. Di HP biasanya hanya satu kamera yang bisa menyala; di laptop pastikan kamera tidak dipakai aplikasi lain.`);
+      return;
+    }
+    const video = document.createElement("video");
+    video.muted = true; video.playsInline = true; video.srcObject = aliran;
+    await video.play().catch(() => {});
+    const t = { id: idAlat(deviceId), nama, stream: aliran, video, kanvas: document.createElement("canvas"), ws: null, kunci: "", d: null, jalan: true, kirimMulai: 0 };
+    tambahan.set(deviceId, t);
+    const w = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws/kamera");
+    t.ws = w;
+    w.onopen = () => w.send(JSON.stringify({ token, id: t.id, nama }));
+    w.onmessage = (ev) => {
+      let d; try { d = JSON.parse(ev.data); } catch (e) { return; }
+      if (d.ack !== undefined) return;
+      if (d.ok === false && d.error && !t.kunci) { kabari(`${nama}: ${d.error}`); lepasKamera(deviceId); return; }
+      if (!t.kunci) {
+        t.kunci = d.kunci || ""; if (d.tulang) tulang = d.tulang;
+        sumber.set(t.kunci, { nama, jenis: "browser", status: null });
+        perbaruiTampilan(); renderTambahan(); kirimTambahan(t); return;
+      }
+      if (d.bar) {
+        t.d = d;
+        const s2 = sumber.get(t.kunci) || { nama, jenis: "browser", status: null };
+        s2.status = d; sumber.set(t.kunci, s2); periksaAlarm(t.kunci, d); perbaruiTampilan();
+      }
+      setTimeout(() => kirimTambahan(t), Math.max(0, FRAME_MS - (performance.now() - t.kirimMulai)));
+    };
+    w.onclose = () => { if (t.jalan) { kabari(`${nama}: sambungan ke server terputus.`); lepasKamera(deviceId); } };
+    renderTambahan();
+  }
+
+  function lepasKamera(deviceId) {
+    const t = tambahan.get(deviceId);
+    if (!t) return;
+    t.jalan = false; tambahan.delete(deviceId);
+    if (t.ws) { try { t.ws.close(); } catch (e) { /* sudah tertutup */ } }
+    t.stream.getTracks().forEach((x) => x.stop());
+    if (t.kunci) { sumber.delete(t.kunci); alarmTerakhir.delete(t.kunci); }
+    perbaruiTampilan(); renderTambahan();
+  }
+
+  function lepasSemuaTambahan() { for (const id of [...tambahan.keys()]) lepasKamera(id); }
+
+  async function renderTambahan() {
+    const ul = $("daftar-tambahan");
+    if (!ul) return;
+    let alat = [];
+    try { alat = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "videoinput" && d.deviceId); } catch (e) { /* tak didukung */ }
+    ul.textContent = "";
+    if (!alat.length) { ul.append(node("li", "Belum ada kamera yang terbaca. Nyalakan kamera utama dulu supaya browser memberi izin.", "rinci")); return; }
+    const utama = stream && stream.getVideoTracks()[0] ? stream.getVideoTracks()[0].getSettings().deviceId : null;
+    alat.forEach((d, i) => {
+      const nama = (d.label || `Kamera ${i + 1}`).slice(0, 40), li = node("li");
+      li.append(node("div", nama, "judul"));
+      const t = tambahan.get(d.deviceId);
+      li.append(node("div", d.deviceId === utama ? "Sedang dipakai sebagai kamera utama" : t ? (t.kunci ? "Menyala sebagai kamera tambahan" : "Menyambung…") : "Belum dipakai", "rinci"));
+      if (d.deviceId !== utama) {
+        const b = node("button", t ? "Matikan" : "Nyalakan sebagai kamera tambahan"); b.type = "button";
+        b.addEventListener("click", () => (t ? lepasKamera(d.deviceId) : tambahKamera(d.deviceId, nama)));
+        li.append(b);
+      }
+      ul.append(li);
+    });
+  }
+
   // ------------------------------------------------------------------ kerangka di atas gambar kamera
   function gambarKerangka() {
     const c = $("kerangka"), v = $("video");
@@ -650,7 +774,7 @@
 
   async function bukaKamera() {
     $("pesan-pairing").textContent = "";
-    await daftarWebcam(); await daftarMikrofon(); buka("dlg-kamera"); muatPerangkat();
+    await daftarWebcam(); await daftarMikrofon(); buka("dlg-kamera"); muatPerangkat(); renderTambahan();
     document.dispatchEvent(new CustomEvent("sahabat-kamera-dibuka", { detail: { admin, token } }));     // kamera-cctv.js mengisi bagian Atur kamera CCTV
   }
 

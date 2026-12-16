@@ -52,6 +52,7 @@
       <button id="btn-atur" type="button" hidden>Pengaturan</button>
       <button id="ai" type="button" hidden>AI</button>
       <button id="btn-henti" type="button" hidden>Hentikan kamera</button>
+      <button id="btn-super" type="button" hidden>Superadmin</button>
       <button id="btn-keluar" type="button">Keluar</button>
     </div>
       <div id="strip" hidden></div>
@@ -75,6 +76,9 @@
       <label>Pilih kamera <select id="pilih-webcam"></select></label>
       <label class="setuju"><input type="checkbox" id="setuju-rekam-2"> Semua orang yang terlihat kamera (dan terdengar suaranya, kalau fitur Kata kasar menyala) sudah tahu dan setuju.</label>
       <div class="baris"><button id="pakai-webcam" type="button" disabled>Pakai kamera ini</button></div>
+      <h3>Kamera tambahan di perangkat ini</h3>
+      <p class="catatan">Laptop dengan kamera internal dan kamera USB, atau beberapa kamera USB: tiap kamera dinilai terpisah dan tampil di layar. Di HP biasanya hanya satu kamera yang bisa menyala; untuk menambah kamera dari HP lain, buka situs ini di HP itu lalu masuk dengan akun yang sama.</p>
+      <ul id="daftar-tambahan"></ul>
       <p class="catatan">Di HP, kamera depan dan kamera belakang jadi dua pilihan.</p>
 
       <h3>Tampilan dan suara perangkat ini</h3>
@@ -300,6 +304,28 @@
     </div>
   </dialog>
 
+  <!-- Panel superadmin: akun, grup -->
+  <dialog id="dlg-super" aria-labelledby="dlg-super-judul">
+    <div class="dlg-kepala"><h2 id="dlg-super-judul">Superadmin</h2><button type="button" class="tutup" data-tutup="dlg-super">Tutup</button></div>
+    <div class="dlg-isi">
+      <p id="su-pesan" role="status"></p>
+      <h3>Grup</h3>
+      <p class="catatan">Akun dalam satu grup dipantau sebagai satu sistem: kamera dan Riwayat semua anggota tampil di halaman tiap anggota, dan notifikasi WhatsApp dikirim ke nomor semua anggota. Akun tanpa grup tetap terpisah.</p>
+      <ul id="su-grup"></ul>
+      <div class="baris"><label>Nama grup baru <input id="su-grup-nama" type="text" maxlength="60" autocomplete="off"></label><button id="su-grup-buat" type="button">Buat grup</button></div>
+      <h3>Akun</h3>
+      <ul id="su-akun"></ul>
+      <h3>Buat akun baru</h3>
+      <div class="baris su-form">
+        <label>Nama akun <input id="su-baru-nama" type="text" maxlength="80" autocomplete="off" placeholder="Kamera Kelas 7A"></label>
+        <label>Email <input id="su-baru-email" type="email" autocomplete="off"></label>
+        <label>Kata sandi <input id="su-baru-sandi" type="password" minlength="10" autocomplete="new-password"></label>
+        <label>Grup <span id="su-baru-grup-tempat"></span></label>
+      </div>
+      <div class="baris"><button id="su-buat" type="button">Buat akun</button></div>
+    </div>
+  </dialog>
+
   <script src="/lokal/inspeksi-hitung.js"></script>
   <script src="/lokal/inspeksi.js"></script>
   <script src="/lokal/history.js"></script>
@@ -308,5 +334,6 @@
   <script src="/static/app.js"></script>
   <script src="/static/kamera-cctv.js"></script>
   <script src="/static/zona.js"></script>
+  <script src="/static/super.js"></script>
 </body>
 </html>

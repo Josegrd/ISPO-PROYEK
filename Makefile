@@ -1,6 +1,6 @@
 # Perintah sehari-hari layanan cloud SAHABAT. Jalankan `make` untuk melihat daftarnya.
 .DEFAULT_GOAL := bantuan
-.PHONY: bantuan uji build up up-caddy up-proxy up-ruview ruview-lokal down log undangan cadang uji-beban bersih
+.PHONY: bantuan uji build up up-caddy up-proxy up-ruview ruview-lokal down log undangan cadang uji-beban bersih superadmin buat-superadmin
 
 PYTHON ?= $(if $(wildcard .venv/bin/python),.venv/bin/python,python3)
 COMPOSE ?= docker compose
@@ -52,8 +52,16 @@ cadang: ## salin cadangan basis data ke cadangan/cloud-TANGGAL.db
 	$(COMPOSE) cp cloud:/data/cadangan.db cadangan/cloud-$$(date +%F).db
 	@chmod 600 cadangan/*.db && ls -l cadangan
 
-uji-beban: ## ukur berapa kamera muat di server ini (memakai batas CPU yang sama dengan layanan)
-	$(COMPOSE) run --rm --no-deps -e SAHABAT_CLOUD_PEMROSES=0 cloud python -m cloud.uji_beban --maks 4 --detik 20
+uji-beban: ## ukur berapa kamera muat di server ini (batas CPU sama dengan layanan; MAKS=8 bawaan)
+	$(COMPOSE) run --rm --no-deps -e SAHABAT_CLOUD_PEMROSES=0 cloud python -m cloud.uji_beban --maks $(or $(MAKS),8) --detik 20
+
+superadmin: ## jadikan akun yang sudah ada superadmin: make superadmin EMAIL=nama@sekolah.id
+	@test -n "$(EMAIL)" || { echo 'Pakai: make superadmin EMAIL=nama@sekolah.id'; exit 1; }
+	$(COMPOSE) exec cloud python -m cloud.admin superadmin "$(EMAIL)"
+
+buat-superadmin: ## buat akun superadmin baru: make buat-superadmin EMAIL=... NAMA="Pusat SAHABAT" (kata sandi ditanyakan)
+	@test -n "$(EMAIL)" -a -n "$(NAMA)" || { echo 'Pakai: make buat-superadmin EMAIL=... NAMA="Pusat SAHABAT"'; exit 1; }
+	$(COMPOSE) exec cloud python -m cloud.admin buat-superadmin "$(EMAIL)" "$(NAMA)"
 
 bersih: ## hapus gambar yang tak terpakai (data TIDAK dihapus)
 	docker image prune -f
