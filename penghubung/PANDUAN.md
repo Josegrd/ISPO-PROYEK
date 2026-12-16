@@ -106,7 +106,10 @@ python -m penghubung otomatis hapus      # berhenti menyala sendiri
 ```
 Jalankan dengan Python yang sama yang dipakai untuk `jalan` (di Windows: `runtime\python\python.exe`), karena alamat Python itu yang dicatat.
 Catatan kegiatan ada di `penghubung.log` di folder data Penyambung (`~/.sahabat-penghubung`). Pasang **sesudah** pairing berhasil.
+**Mac:** macOS melarang program yang dinyalakan sistem menjangkau jaringan sekolah ("No route to host"), jadi Penyambung dibuka **di dalam jendela Terminal**
+saat Anda masuk. Biarkan jendela itu terbuka (boleh diperkecil); menutupnya menghentikan Penyambung. Mac tidak boleh tertidur atau dalam keadaan keluar akun.
 Windows dan Linux: pembuatan perintahnya diuji otomatis, tetapi pemasangan sungguhan baru dicoba di macOS.
+**Alamat kamera berubah?** Router bisa memberi alamat baru bila kamera dicabut. Minta guru TIK membuat alamat kamera tetap (reservasi DHCP di router).
 
 ---
 
