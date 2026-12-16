@@ -110,13 +110,14 @@ class Hub:
         fn = self._ack.get((sekolah_id, kunci))
         return None if fn is None else bool(await fn())
 
-    def kata(self, sekolah_id: int, kunci: str, nama: str, teks: str) -> None:
-        """Peringatan kata kasar (SUDAH tersensor) dari audio satu kamera, ke halaman guru sekolah itu saja."""
+    def kata(self, sekolah_id: int, kunci: str, nama: str, teks: str, jenis: str = "kata_kasar") -> None:
+        """Peringatan kata kasar / bullying verbal / suara darurat (SUDAH tersensor) dari audio satu kamera, ke halaman guru
+        sekolah itu saja."""
         if kunci in self._kamera.get(sekolah_id, {}):
-            self._kirim(sekolah_id, {"tipe": "kata", "kunci": kunci, "nama": nama, "teks": teks})
+            self._kirim(sekolah_id, {"tipe": "kata", "kunci": kunci, "nama": nama, "teks": teks, "jenis": jenis})
             if self.pada_alarm is not None:
                 try:
-                    self.pada_alarm(sekolah_id, "kata_kasar", nama, time.time())
+                    self.pada_alarm(sekolah_id, jenis, nama, time.time())
                 except Exception:                              # pemberi kabar tidak boleh mengganggu penyiaran
                     pass
 

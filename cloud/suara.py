@@ -184,7 +184,7 @@ class AudioKamera:
             if s.notice_seq != self._seq:
                 self._seq = s.notice_seq
                 try:
-                    self._pada_kata(s.notice, s.note)
+                    self._pada_kata(s.notice, s.note, s.jenis)
                 except Exception:                         # penyiaran gagal tidak boleh menghentikan pendengar
                     pass
             await asyncio.sleep(PERIKSA_S)
@@ -208,10 +208,22 @@ def pasang_suara(app: FastAPI, toko: Toko, buat_pengenal: Callable[[], object] =
 
     daftar_kata = load_words(words_path)
 
-    def buat_listener(sumber: SumberSuara, sekolah_id: int = 0) -> Listener:
+    def buat_listener(sumber: SumberSuara, sekolah_id: int = 0, nama: str = "Mikrofon browser", kunci: str = "") -> Listener:
+        """Tanpa log dan clip_dir: suara tidak disimpan. Bila AI tersedia, AI pendengar ikut menilai (aktif hanya bila sekolah
+        menyalakan AI); tanpa AI hanya penjaga salinan-petunjuk yang berlaku."""
         cfg = Config()
-        konfirmasi = KonfirmasiKata(getattr(app.state, "ai_cloud", None), sekolah_id)
-        return Listener(cfg, words_path, pengenal.pastikan, sumber.buka, konfirmasi=konfirmasi)   # tanpa log dan clip_dir: tidak ada yang disimpan
+        ai = getattr(app.state, "ai_cloud", None)
+        if ai is None or not hasattr(ai, "pendengar"):
+            return Listener(cfg, words_path, pengenal.pastikan, sumber.buka, konfirmasi=KonfirmasiKata(ai, sekolah_id))
+        wadah: list[Listener] = []
+        cari_kamera = getattr(app.state, "kamera_suara", None)
+        p = ai.pendengar(sekolah_id, nama, kunci,
+                         umumkan=lambda teks, note="", jenis="kata_kasar": bool(wadah) and wadah[0].umumkan(teks, note, jenis),
+                         kamera=(lambda: cari_kamera(sekolah_id, kunci)) if cari_kamera is not None else None)
+        listener = Listener(cfg, words_path, pengenal.pastikan, sumber.buka, konfirmasi=p.konfirmasi, pendengar=p.dengar)
+        listener.tambah_penyadap(p.penyadap)
+        wadah.append(listener)
+        return listener
 
     def hentikan(listener: Listener | None, sumber: SumberSuara) -> None:
         sumber.tutup()
@@ -221,14 +233,14 @@ def pasang_suara(app: FastAPI, toko: Toko, buat_pengenal: Callable[[], object] =
             except Exception:
                 pass
 
-    def mulai_audio(sekolah_id: int, nama: str, pada_kata: Callable[[str, str], None]) -> AudioKamera | None:
+    def mulai_audio(sekolah_id: int, nama: str, pada_kata: Callable[..., None], kunci_riwayat: str = "") -> AudioKamera | None:
         """Dipanggil rute /ws/penghubung untuk kamera yang audionya diaktifkan. None bila penuh atau pendengar gagal dibuat."""
         if not kapasitas_cctv.ambil(sekolah_id):
             print(f"[suara] audio CCTV '{nama}' ditolak: kapasitas penuh (sekolah {sekolah_id})", flush=True)
             return None
         sumber = SumberSuara()
         try:
-            listener = buat_listener(sumber, sekolah_id)
+            listener = buat_listener(sumber, sekolah_id, nama, kunci_riwayat)
             listener.start()
             return AudioKamera(sekolah_id, sumber, listener, pada_kata, kapasitas_cctv, hentikan)
         except Exception as exc:
@@ -275,14 +287,15 @@ def pasang_suara(app: FastAPI, toko: Toko, buat_pengenal: Callable[[], object] =
                         await ws.send_json({"tipe": "status", "status": s.status, "label": s.label})
                     if s.notice_seq != seq:
                         seq = s.notice_seq
-                        await ws.send_json({"tipe": "kata", "teks": s.notice, "seq": s.notice_seq})
+                        await ws.send_json({"tipe": "kata", "teks": s.notice, "seq": s.notice_seq, "jenis": s.jenis})
                         catat = getattr(app.state, "catat_kata", None)
                         if catat is not None:                   # ke Riwayat (dengan klip kamera browser bila sedang jalan)
-                            asyncio.get_running_loop().run_in_executor(None, catat, sekolah_id, "", "Kamera browser", s.notice, s.note)
+                            asyncio.get_running_loop().run_in_executor(None, catat, sekolah_id, "", "Kamera browser", s.notice, s.note,
+                                                                       s.jenis)
                         pemberi = getattr(app.state, "pemberi", None)
                         if pemberi is not None:                # teks kata tidak ikut: hanya jenis, sumber, dan waktu
                             try:
-                                pemberi.beritahu(sekolah_id, "kata_kasar", "Mikrofon browser", time.time())
+                                pemberi.beritahu(sekolah_id, s.jenis, "Mikrofon browser", time.time())
                             except Exception:
                                 pass
                     await asyncio.sleep(PERIKSA_S)

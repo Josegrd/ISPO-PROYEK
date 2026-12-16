@@ -41,7 +41,7 @@ class DataLatih:
         baris = {"id": rid, "sekolah": int(sekolah_id), "waktu": round(sekarang, 2), "kamera": data.get("kamera") or "",
                  "pemicu": data.get("pemicu"), "kita": kita, "prob_kita": data.get("prob_kita"), "ai": ai,
                  "keyakinan": data.get("keyakinan"), "alasan": data.get("alasan") or "", "tingkat": data.get("tingkat") or [],
-                 "pose": data.get("pose") or []}
+                 "pose": data.get("pose") or [], **({"teks": str(data["teks"])[:1000]} if data.get("teks") else {})}
         berkas = self.folder / nama
         with self._kunci:
             berkas.parent.mkdir(parents=True, exist_ok=True)

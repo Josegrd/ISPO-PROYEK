@@ -25,11 +25,12 @@ SESI_S = 12 * 3600
 PAIRING_S = 600
 KODE_HURUF = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"      # tanpa 0/O/1/I supaya mudah dibaca dari layar
 KODE_PANJANG = 8
-JENIS = ("jatuh", "kekerasan", "kata_kasar", "terlewat")
+JENIS = ("jatuh", "kekerasan", "kata_kasar", "suara_darurat", "terlewat")
 TANDA = ("", "benar", "keliru", "tindak")
 PERAN = ("admin", "guru")
 AI_MODE = ("penuh", "ragu", "catat")         # penuh: AI penentu + pindai; ragu: AI hanya memeriksa alarm model kita; catat: AI hanya mencatat
-AI_LABEL = ("kekerasan", "jatuh", "bukan", "tidak_yakin", "galat")
+AI_LABEL = ("kekerasan", "jatuh", "bukan", "tidak_yakin", "galat",
+            "kata_kasar", "ejekan", "ancaman", "pengucilan", "minta_tolong", "teriak", "tangis")      # baris kedua: AI pendengar
 _ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 _EMAIL = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,190}\.[^@\s]{2,}$")
 
@@ -442,26 +443,29 @@ class Toko:
         if sekolah_ids is not None:
             if not sekolah_ids:
                 return {"jumlah": 0, "per_label": {}, "tegas": 0, "cocok": 0, "ai_saja": 0, "kita_saja": 0, "per_pemicu": {},
-                        "per_penyedia": [], "token_masuk": 0, "token_keluar": 0}
+                        "per_penyedia": [], "token_masuk": 0, "token_keluar": 0, "suara": {}}
             syarat += " AND sekolah_id IN (%s)" % ",".join("?" * len(sekolah_ids))
             arg += [int(i) for i in sekolah_ids]
         with self._lock:
             per_label = {r["ai"]: r["n"] for r in self._db.execute(f"SELECT ai, count(*) n FROM penilaian_ai WHERE {syarat} GROUP BY ai", arg)}
             per_pemicu = {r["pemicu"]: r["n"] for r in self._db.execute(
                 f"SELECT pemicu, count(*) n FROM penilaian_ai WHERE {syarat} GROUP BY pemicu", arg)}
+            suara = {r["ai"]: r["n"] for r in self._db.execute(
+                f"SELECT ai, count(*) n FROM penilaian_ai WHERE {syarat} AND pemicu LIKE 'suara%' GROUP BY ai", arg)}
+            kamera = "pemicu NOT LIKE 'suara%' AND "                     # kecocokan hanya untuk penilaian gambar kamera
             r = self._db.execute(
                 "SELECT count(*) jumlah, "
-                "sum(CASE WHEN ai IN ('kekerasan','jatuh','bukan') THEN 1 ELSE 0 END) tegas, "
-                "sum(CASE WHEN ai IN ('kekerasan','jatuh','bukan') AND ((ai = 'bukan') = (kita = 'bukan')) THEN 1 ELSE 0 END) cocok, "
-                "sum(CASE WHEN ai IN ('kekerasan','jatuh') AND kita = 'bukan' THEN 1 ELSE 0 END) ai_saja, "
-                "sum(CASE WHEN ai = 'bukan' AND kita != 'bukan' THEN 1 ELSE 0 END) kita_saja, "
+                f"sum(CASE WHEN {kamera}ai IN ('kekerasan','jatuh','bukan') THEN 1 ELSE 0 END) tegas, "
+                f"sum(CASE WHEN {kamera}ai IN ('kekerasan','jatuh','bukan') AND ((ai = 'bukan') = (kita = 'bukan')) THEN 1 ELSE 0 END) cocok, "
+                f"sum(CASE WHEN {kamera}ai IN ('kekerasan','jatuh') AND kita = 'bukan' THEN 1 ELSE 0 END) ai_saja, "
+                f"sum(CASE WHEN {kamera}ai = 'bukan' AND kita != 'bukan' THEN 1 ELSE 0 END) kita_saja, "
                 f"coalesce(sum(token_masuk), 0) tin, coalesce(sum(token_keluar), 0) tout FROM penilaian_ai WHERE {syarat}", arg).fetchone()
             penyedia = [dict(x) for x in self._db.execute(
                 "SELECT penyedia, count(*) n, round(avg(detik), 1) rata_detik, sum(CASE WHEN ai = 'galat' THEN 1 ELSE 0 END) galat "
                 f"FROM penilaian_ai WHERE {syarat} AND penyedia != '' GROUP BY penyedia ORDER BY n DESC", arg)]
         return {"jumlah": r["jumlah"] or 0, "per_label": per_label, "tegas": r["tegas"] or 0, "cocok": r["cocok"] or 0,
                 "ai_saja": r["ai_saja"] or 0, "kita_saja": r["kita_saja"] or 0, "per_pemicu": per_pemicu, "per_penyedia": penyedia,
-                "token_masuk": r["tin"], "token_keluar": r["tout"]}
+                "token_masuk": r["tin"], "token_keluar": r["tout"], "suara": suara}
 
     def atur_ai(self, sekolah_id: int, aktif: bool) -> dict:
         if not isinstance(aktif, bool):

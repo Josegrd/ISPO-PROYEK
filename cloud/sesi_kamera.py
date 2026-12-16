@@ -10,12 +10,14 @@ RiwayatSamar tetap ada untuk dipakai bila kebijakan berubah, tetapi tidak dipaka
 """
 from __future__ import annotations
 
+import queue
 import time
 from pathlib import Path
 
 import cv2
 import numpy as np
 
+from sahabat.ai_verifikasi import siapkan_frame
 from sahabat.anonim import jumlah_tak_tersamarkan, pikselkan, samarkan
 from sahabat.riwayat import Riwayat
 
@@ -64,10 +66,12 @@ def buat_riwayat(folder: Path, pengaturan: dict) -> Riwayat:
     return r
 
 
-def catat_kata_kasar(riwayat: Riwayat, t: float, kamera: str, nama: str, teks: str, note: str = ""):
-    """Kata kasar sebagai kejadian Riwayat: hanya waktu, kamera, dan kata yang SUDAH tersensor (mis. 'a*u'). Suara tidak direkam.
-    Klip videonya (detik sebelum dan sesudah) ada bila sekolah menyalakan Simpan klip, jadi guru bisa memutar ulang momennya."""
-    rec = riwayat.event(t, "kata_kasar", "none", [], "suara", kamera=kamera, kamera_nama=nama)
+def catat_kata_kasar(riwayat: Riwayat, t: float, kamera: str, nama: str, teks: str, note: str = "", jenis: str = "kata_kasar"):
+    """Kata kasar / bullying verbal / suara darurat sebagai kejadian Riwayat: hanya waktu, kamera, dan teks peringatan yang SUDAH
+    tersensor (mis. 'a*u' atau 'ejekan'). Suara tidak direkam di sini. Klip videonya (detik sebelum dan sesudah) ada bila sekolah
+    menyalakan Simpan klip, jadi guru bisa memutar ulang momennya."""
+    rec = riwayat.event(t, jenis if jenis in ("kata_kasar", "suara_darurat") else "kata_kasar", "none", [], "suara",
+                        kamera=kamera, kamera_nama=nama)
     if rec is not None and teks:
         riwayat.set_tindak(rec.id, None, ("Terdengar: " + teks + (" · " + note if note else ""))[:200])
     return rec
@@ -94,6 +98,7 @@ class SesiKamera:
         self.tampil_no = 0
         self.simpan_kerangka = False                      # CCTV: kerangka disimpan untuk digambar di kartu (tidak ikut disiarkan tiap status)
         self.bingkai_terakhir: tuple[bytes, list, list] | None = None      # (gambar, ukuran, orang) dari frame yang SAMA
+        self._alarm_luar: queue.SimpleQueue = queue.SimpleQueue()            # alarm dari AI pendengar (utas lain), dibunyikan di proses()
 
     def tampilkan(self, jpeg: bytes) -> None:
         """Frame yang baru masuk, langsung bisa disiarkan ke penonton tanpa menunggu penilaian (dua hal yang terpisah)."""
@@ -114,6 +119,7 @@ class SesiKamera:
             frame = cv2.resize(frame, (LEBAR_KERJA, round(frame.shape[0] * LEBAR_KERJA / frame.shape[1])))
         self._last = t
         self.jpeg_terakhir = bytes(jpeg)                          # untuk gambar acuan saat guru menggambar zona (bukan siaran video)
+        self._alarm_suara(t)                                      # alarm dari AI pendengar (utas suara) tampil di frame ini juga
         snap = self.engine.step(t, frame)
         self._ai_penentu(t)                                       # alarm dari AI tampil di layar mulai frame berikutnya
         self._status = {"ok": True, "bar": snap.bar, "text": snap.text, "fps": round(float(snap.fps), 1),
@@ -148,6 +154,28 @@ class SesiKamera:
         except Exception:
             pass
         return berbunyi
+
+    def _alarm_suara(self, t: float) -> bool:
+        berbunyi = False
+        while True:
+            try:
+                a = self._alarm_luar.get_nowait()
+            except queue.Empty:
+                return berbunyi
+            try:
+                berbunyi |= self.engine.tambah_alarm(t, "fall" if a.get("jenis") == "jatuh" else "violence", a)
+            except Exception:
+                pass
+
+    # ---- untuk AI pendengar (cloud/ai_suara.py), dipanggil dari utas lain ------------------------------
+    def gambar(self, t0: float, t1: float) -> list[bytes]:
+        """Gambar kamera ini pada [t0, t1] (waktu mesin), kepala dipikselkan; frame yang tidak bisa dipastikan aman dilewati."""
+        return siapkan_frame(self.riwayat.ambil_frame(self.kamera[0], t0, t1), t1 - 0.5, n=3)
+
+    def alarm(self, info: dict) -> None:
+        """AI pendengar mendengar minta tolong/jeritan dan MELIHAT kekerasan atau orang jatuh di kamera ini: alarm berbunyi di frame
+        berikutnya, tercatat dengan sumber "ai" dan alasannya."""
+        self._alarm_luar.put(dict(info))
 
     def _otomatis(self, t: float) -> bool:
         """Pilihan sekolah 'alarm kembali normal sendiri', dibaca ulang tiap beberapa detik (perubahan langsung berlaku)."""
@@ -191,9 +219,9 @@ class SesiKamera:
             except CloudError:
                 pass                               # kejadian yang tidak lolos validasi tidak boleh menghentikan penilaian
 
-    def catat_kata(self, teks: str, note: str = ""):
-        """Kata kasar yang terdengar dari mikrofon kamera ini, pada waktu mesin sekarang (sama dengan waktu frame klip)."""
-        return catat_kata_kasar(self.riwayat, self._clock(), self.kamera[0], self.kamera[1], teks, note)
+    def catat_kata(self, teks: str, note: str = "", jenis: str = "kata_kasar"):
+        """Kata kasar atau suara darurat yang terdengar dari mikrofon kamera ini, pada waktu mesin sekarang (sama dengan waktu frame klip)."""
+        return catat_kata_kasar(self.riwayat, self._clock(), self.kamera[0], self.kamera[1], teks, note, jenis)
 
     def simpan_terlewat(self) -> tuple[str, str]:
         """Guru melihat kejadian yang TIDAK dibunyikan alarm: ±30 detik terakhir kamera ini disimpan sebagai klip berlabel "terlewat"

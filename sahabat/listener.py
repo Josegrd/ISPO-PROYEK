@@ -48,6 +48,7 @@ class ListenState:
     notice: str            # tulisan pita kuning; kosong bila tidak ada
     notice_seq: int        # naik 1 tiap peringatan baru; halaman memakainya untuk bunyi pendek
     note: str = ""         # catatan pemeriksa tambahan untuk peringatan ini (kosong di aplikasi lokal)
+    jenis: str = "kata_kasar"   # kata_kasar (termasuk bullying verbal) | suara_darurat (teriak, tangis, minta tolong)
 
 
 class Listener:
@@ -55,10 +56,13 @@ class Listener:
                  open_mic: Callable[[int | str | None], Mic], log: PredLog | None = None,
                  clip_dir: Path | None = None, on_toggle: Callable[[bool], None] | None = None,
                  clock: Callable[[], float] = time.monotonic, wall: Callable[[], float] = time.time,
-                 retry_s: float = 2.0, konfirmasi: Callable[[np.ndarray, Verdict], Verdict] | None = None) -> None:
+                 retry_s: float = 2.0, konfirmasi: Callable[[np.ndarray, Verdict], Verdict] | None = None,
+                 pendengar: Callable[[np.ndarray, Verdict], None] | None = None) -> None:
         self.cfg = cfg
         self._konfirmasi = konfirmasi          # pemeriksa kedua atas ucapan yang memuat kata kasar; None = langsung diumumkan
+        self._pendengar = pendengar            # menerima SETIAP ucapan yang dikenali (int16 + putusan), mis. AI pendengar di cloud
         self._notice_note = ""
+        self._notice_jenis = "kata_kasar"
         self.words = load_words(words_path)
         self.prompt = build_prompt(self.words, cfg.words_prompt_limit)
         self.log = log
@@ -95,7 +99,19 @@ class Listener:
         with self._lock:
             status = self._status()
             shown = self._notice if self._clock() - self._notice_t < self.cfg.words_notice_s else ""
-            return ListenState(status, STATUS_LABEL[status], shown, self._notice_seq, self._notice_note if shown else "")
+            return ListenState(status, STATUS_LABEL[status], shown, self._notice_seq, self._notice_note if shown else "",
+                               self._notice_jenis)
+
+    def umumkan(self, teks: str, note: str = "", jenis: str = "kata_kasar") -> bool:
+        """Peringatan yang diputuskan pihak lain (AI pendengar), mis. ejekan tanpa kata terdaftar atau teriakan minta tolong.
+        Diabaikan bila pendengar dimatikan. True bila diumumkan."""
+        with self._lock:
+            if not self._enabled:
+                return False
+            self._notice, self._notice_note, self._notice_jenis = teks, note, jenis
+            self._notice_t = self._clock()
+            self._notice_seq += 1
+            return True
 
     def _status(self) -> str:
         if not self._enabled:
@@ -167,6 +183,7 @@ class Listener:
                 self._notice = NOTICE_TEXT.format(shown)
                 self._notice_t = self._clock()
                 self._notice_note = verdict.note
+                self._notice_jenis = "kata_kasar"
                 self._notice_seq += 1
                 announced = True
         if announced:
@@ -174,6 +191,11 @@ class Listener:
                 self.log.write({"t": round(self._wall(), 1), "kata": [censor(m.word) for m in verdict.matches],
                                     "prob": [round(float(m.prob), 2) for m in verdict.matches]})
         self._save_clip(pcm, verdict)
+        if self._pendengar is not None and verdict.reason != "galat":
+            try:
+                self._pendengar(pcm, verdict)
+            except Exception:                              # AI pendengar tidak boleh mengganggu peringatan kata kasar
+                self._report("pendengar AI")
         return verdict
 
     def _ensure_recognizer(self) -> Recognizer | None:

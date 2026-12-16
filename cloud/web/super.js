@@ -94,6 +94,9 @@
     const s = pilihGrup(null, "Tanpa grup"); s.id = "su-baru-grup"; tempat.append(s);
   }
 
+  const LABEL_SUARA = { kata_kasar: "kata kasar", ejekan: "ejekan", ancaman: "ancaman", pengucilan: "pengucilan",
+    minta_tolong: "minta tolong", teriak: "jeritan", tangis: "tangisan", bukan: "bukan", tidak_yakin: "ragu" };
+
   function persen(a, b) { return b ? Math.round((100 * a) / b) + "%" : "-"; }
 
   function gambarAi() {
@@ -103,7 +106,8 @@
     const ul = node("ul");
     for (const p of ai.penyedia) {
       const li = node("li");
-      li.append(node("div", `${p.nama} · ${p.model_cepat}` + (p.model_kuat && p.model_kuat !== p.model_cepat ? ` (konfirmasi: ${p.model_kuat})` : ""), "judul"));
+      li.append(node("div", `${p.nama} · ${p.model_cepat}` + (p.model_kuat && p.model_kuat !== p.model_cepat ? ` (konfirmasi: ${p.model_kuat})` : "") +
+        (p.model_suara ? ` · mendengar: ${p.model_suara}` : ""), "judul"));
       li.append(node("div", (p.istirahat_s ? `Istirahat ${p.istirahat_s} dtk karena galat beruntun · ` : "Siap · ") +
         `${p.panggilan} panggilan sejak server menyala, ${p.galat} galat` + (p.rata_detik !== null ? `, rata-rata ${p.rata_detik} dtk` : "") +
         (p.galat_terakhir ? ` · galat terakhir: ${p.galat_terakhir}` : ""), "rinci"));
@@ -116,6 +120,8 @@
       p.append(document.createTextNode(r.jumlah ? `${r.jumlah} penilaian AI · kecocokan model kita dengan AI ${persen(r.cocok, r.tegas)} ` +
         `(dari ${r.tegas} jawaban tegas) · terlewat model kita ${r.ai_saja} · alarm keliru model kita ${r.kita_saja} · ` +
         `token ${r.token_masuk + r.token_keluar}` : "belum ada penilaian AI."));
+      const suara = Object.entries(r.suara || {});
+      if (suara.length) p.append(document.createTextNode(" · suara: " + suara.map(([k, n]) => `${LABEL_SUARA[k] || k} ${n}`).join(", ")));
       box.append(p);
     }
     const mb = (ai.latih.byte / 1048576).toFixed(1);

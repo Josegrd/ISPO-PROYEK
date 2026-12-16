@@ -343,3 +343,27 @@ def test_listener_tells_the_judge_how_long_the_utterance_was(words):
     lis, _ = make(words, FakeRecognizer([made_up]))
     assert lis.hear(WORD[:16000]).reason == "terlalu_cepat"                        # 19 kata berbeda dalam 1 detik
     assert lis.snapshot().notice_seq == 0
+
+
+def test_every_recognized_utterance_reaches_the_ai_listener_hook_after_the_word_check(words):
+    seen = []
+    lis, _ = make(words, FakeRecognizer(["selamat pagi semua", "dasar anjir"]),
+                  pendengar=lambda pcm, verdict: seen.append((pcm.dtype.name, verdict.text, len(verdict.matches))))
+    lis.hear(WORD)
+    lis.hear(WORD)
+    assert seen == [("int16", "selamat pagi semua", 0), ("int16", "dasar anjir", 1)]
+    gagal, _ = make(words, FakeRecognizer(["dasar anjir"]), pendengar=lambda pcm, verdict: 1 / 0)
+    assert gagal.hear(WORD).matches and gagal.snapshot().notice_seq == 1        # kait yang galat tidak membatalkan peringatan
+
+
+def test_ai_can_announce_a_notice_of_its_own_kind_without_a_matched_word(words):
+    clock = Clock()
+    lis, _ = make(words, clock=clock)
+    assert lis.umumkan("SUARA DARURAT: teriakan minta tolong", "AI: minta tolong (0.9)", "suara_darurat")
+    s = lis.snapshot()
+    assert (s.notice, s.note, s.jenis, s.notice_seq) == ("SUARA DARURAT: teriakan minta tolong", "AI: minta tolong (0.9)",
+                                                           "suara_darurat", 1)
+    lis.hear(WORD)
+    assert lis.snapshot().jenis == "kata_kasar"
+    lis.set_enabled(False)
+    assert not lis.umumkan("BULLYING VERBAL: ejekan") and lis.snapshot().notice_seq == 2

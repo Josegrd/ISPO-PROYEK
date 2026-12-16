@@ -108,6 +108,22 @@ class AiCloud:
                    BatasHarian(batas("SAHABAT_AI_BATAS_KATA_SEKOLAH"), batas("SAHABAT_AI_BATAS_KATA_TOTAL")),
                    router=router, detail=detail_dari_env(env), **kw)
 
+    def pendengar(self, sekolah_id: int, sumber: str, kunci_sumber: str, umumkan, kamera):
+        """AI pendengar (cloud/ai_suara.py) untuk satu sumber suara sekolah ini. Aktif hanya bila admin menyalakan AI; cara pakainya
+        mengikuti mode AI akun (penuh/ragu/catat) yang diatur superadmin. Kuota memakai batas kata (bila diisi)."""
+        from .ai_suara import PendengarAI
+
+        def aktif() -> bool:
+            try:
+                return bool(self.toko.sekolah(sekolah_id)["ai_aktif"])
+            except Exception:
+                return False
+
+        return PendengarAI(self.router, aktif=aktif, mode=lambda: self.toko.ai_mode(sekolah_id),
+                           kuota=lambda: self.batas_kata.ambil(sekolah_id),
+                           catat=self.data_latih.pencatat(sekolah_id) if self.data_latih is not None else None,
+                           umumkan=umumkan, kamera=kamera, sumber=sumber, kunci_sumber=kunci_sumber, detail=self.detail)
+
     def untuk(self, sekolah_id: int, riwayat) -> Penentu:
         """Penentu untuk satu sesi kamera sekolah ini (satu per kamera: hasilnya dibaca mesin kamera itu saja)."""
         def aktif() -> bool:

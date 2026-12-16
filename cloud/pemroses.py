@@ -242,7 +242,8 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
     nomor_perintah = [0]
     sesi_hub: dict[tuple[int, str], tuple[str, SesiKamera]] = {}     # (sekolah, kunci di Hub) -> (kunci pengaturan tetap, sesi berjalan)
     sesi_aktif: dict[tuple[int, str], SesiKamera] = {}        # (sekolah, kunci kamera di Riwayat) -> sesi yang sedang berjalan
-    kata_terakhir: dict[tuple[int, str], float] = {}
+    kata_terakhir: dict[tuple[int, str, str], float] = {}
+    app.state.kamera_suara = lambda sekolah_id, kunci: sesi_aktif.get((sekolah_id, kunci))   # untuk AI pendengar: gambar + alarm
     cincin = CincinSuara(toko)                                # suara beberapa detik terakhir di memori, hanya untuk sekolah yang menyalakan
     app.state.cincin_suara = cincin
     app.state.hub, app.state.registri = hub, registri
@@ -319,26 +320,26 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
             del sesi_aktif[(sekolah_id, sesi.kamera[0])]
         threading.Thread(target=sesi.tutup, name="tutup-sesi", daemon=True).start()
 
-    def catat_kata(sekolah_id: int, kamera_kunci: str, nama: str, notice: str, note: str = "") -> None:
+    def catat_kata(sekolah_id: int, kamera_kunci: str, nama: str, notice: str, note: str = "", jenis: str = "kata_kasar") -> None:
         """Kata kasar -> Riwayat (jalan di thread pool; tidak pernah melempar galat). Satu entri per kamera tiap 30 detik, supaya
         satu percakapan kasar tidak membanjiri Riwayat. Memakai sesi kamera yang sedang berjalan (klipnya ikut), atau Riwayat
         sekolah langsung (tanpa klip) bila mikrofon dipakai tanpa kamera."""
         try:
             sekarang = time.monotonic()
-            kunci = (sekolah_id, kamera_kunci)
+            kunci = (sekolah_id, kamera_kunci, jenis)
             if sekarang - kata_terakhir.get(kunci, -1e9) < 30.0:
                 return
             kata_terakhir[kunci] = sekarang
             teks = notice.split(": ", 1)[-1][:80]
-            sesi = sesi_aktif.get(kunci)
+            sesi = sesi_aktif.get((sekolah_id, kamera_kunci))
             if sesi is not None:
-                rec = sesi.catat_kata(teks, note)
+                rec = sesi.catat_kata(teks, note, jenis)
                 if rec is not None:                              # suara di sekitar kata ini, bila sekolah menyalakannya
                     cincin.simpan_di_sekitar(sekolah_id, kamera_kunci, sesi.riwayat, rec.id, sekarang)
                 return
             riwayat = registri.ambil(sekolah_id)
             try:
-                rec = catat_kata_kasar(riwayat, sekarang, kamera_kunci, nama, teks, note)
+                rec = catat_kata_kasar(riwayat, sekarang, kamera_kunci, nama, teks, note, jenis)
                 if rec is not None:
                     cincin.simpan_di_sekitar(sekolah_id, kamera_kunci, riwayat, rec.id, sekarang)
             finally:
@@ -519,10 +520,10 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
                 if cid in minta_audio and mulai_audio is not None:
                     kunci_k, loop = kunci_per[cid], asyncio.get_running_loop()
 
-                    def pada_kata(teks, note="", k=kunci_k, n=nama, rk=f"cctv{dev_id}-{cid}"):
-                        hub.kata(sekolah_id, k, n, teks)
-                        loop.run_in_executor(None, catat_kata, sekolah_id, rk, n, teks, note)     # ke Riwayat, di luar event loop
-                    h = mulai_audio(sekolah_id, nama, pada_kata)
+                    def pada_kata(teks, note="", jenis="kata_kasar", k=kunci_k, n=nama, rk=f"cctv{dev_id}-{cid}"):
+                        hub.kata(sekolah_id, k, n, teks, jenis)
+                        loop.run_in_executor(None, catat_kata, sekolah_id, rk, n, teks, note, jenis)   # ke Riwayat, di luar event loop
+                    h = mulai_audio(sekolah_id, nama, pada_kata, kunci_riwayat=f"cctv{dev_id}-{cid}")
                     if h is not None:
                         audio_per[cid] = h
             await kirim({"ok": bool(diterima) or not daftar, "diterima": diterima, "ditolak": ditolak, "audio": sorted(audio_per),

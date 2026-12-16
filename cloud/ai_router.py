@@ -5,6 +5,8 @@
 - Pemutus per penyedia: setelah beberapa galat beruntun, penyedia itu diistirahatkan sebentar lalu dicoba lagi.
 - Dua tingkat model per penyedia: "cepat" (murah, untuk penyaringan) dan "kuat" (untuk konfirmasi). Konfirmasi boleh meminta
   penyedia LAIN dari penilai pertama (pendapat yang benar-benar kedua).
+- Tingkat "suara": hanya penyedia yang punya model pendengar (menerima input_audio). Bawaan hanya SumoPod (Gemini); penyedia
+  lain bisa diberi lewat env *_MODEL_SUARA. Haiku dan GPT-4.1 tidak bisa mendengar.
 - Kunci hanya dari env (atau berkas yang disebut env); tidak pernah dicetak, dicatat, atau dikirim ke halaman.
 """
 from __future__ import annotations
@@ -21,14 +23,18 @@ from sahabat import ai_penilai
 GALAT_BERUNTUN_MAKS = 3
 ISTIRAHAT_S = 120.0
 
-# nama -> (env kunci, env url, url bawaan, env model cepat, model cepat bawaan, env model kuat, model kuat bawaan)
+# nama -> (env kunci, env url, url bawaan, env model cepat, model cepat bawaan, env model kuat, model kuat bawaan,
+#          env model suara, model suara bawaan)
 PENYEDIA = {
     "sumopod": ("SAHABAT_AI_KEY", "SAHABAT_AI_URL", ai_penilai.URL_BAWAAN,
-                "SAHABAT_AI_MODEL", "claude-haiku-5-5", "SAHABAT_AI_MODEL_KUAT", "gemini/gemini-3.5-flash"),
+                "SAHABAT_AI_MODEL", "claude-haiku-5-5", "SAHABAT_AI_MODEL_KUAT", "gemini/gemini-3.5-flash",
+                "SAHABAT_AI_MODEL_SUARA", "gemini/gemini-3.5-flash"),
     "openai": ("SAHABAT_OPENAI_KEY", "SAHABAT_OPENAI_URL", "https://api.openai.com/v1",
-               "SAHABAT_OPENAI_MODEL", "gpt-4.1-mini", "SAHABAT_OPENAI_MODEL_KUAT", "gpt-4.1"),
+               "SAHABAT_OPENAI_MODEL", "gpt-4.1-mini", "SAHABAT_OPENAI_MODEL_KUAT", "gpt-4.1",
+               "SAHABAT_OPENAI_MODEL_SUARA", ""),
     "qwen": ("SAHABAT_QWEN_KEY", "SAHABAT_QWEN_URL", "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
-             "SAHABAT_QWEN_MODEL", "qwen-vl-plus", "SAHABAT_QWEN_MODEL_KUAT", "qwen-vl-max"),
+             "SAHABAT_QWEN_MODEL", "qwen-vl-plus", "SAHABAT_QWEN_MODEL_KUAT", "qwen-vl-max",
+             "SAHABAT_QWEN_MODEL_SUARA", ""),
 }
 URUTAN_BAWAAN = "sumopod,openai,qwen"
 
@@ -40,8 +46,11 @@ class Penyedia:
     kunci: str = field(repr=False)
     model_cepat: str
     model_kuat: str = ""                       # kosong = sama dengan model cepat
+    model_suara: str = ""                      # kosong = penyedia ini tidak dipakai untuk mendengar
 
     def model(self, tingkat: str) -> str:
+        if tingkat == "suara":
+            return self.model_suara
         return self.model_kuat if tingkat == "kuat" and self.model_kuat else self.model_cepat
 
 
@@ -75,6 +84,10 @@ class Router:
         return bool(self.penyedia)
 
     @property
+    def bisa_mendengar(self) -> bool:
+        return any(p.model_suara for p in self.penyedia)
+
+    @property
     def model_utama(self) -> str:
         return self.penyedia[0].model_cepat if self.penyedia else ""
 
@@ -85,13 +98,13 @@ class Router:
         for nama in dict.fromkeys(urutan):
             if nama not in PENYEDIA:
                 continue
-            e_kunci, e_url, url, e_cepat, cepat, e_kuat, kuat = PENYEDIA[nama]
+            e_kunci, e_url, url, e_cepat, cepat, e_kuat, kuat, e_suara, suara = PENYEDIA[nama]
             kunci = (env.get(e_kunci) or "").strip()
             if not kunci and nama == "sumopod" and env.get("SAHABAT_AI_KEY_FILE"):
                 kunci = ai_penilai.baca_kunci(env=env) or ""
             if kunci:
                 daftar.append(Penyedia(nama, (env.get(e_url) or url).strip(), kunci, (env.get(e_cepat) or cepat).strip(),
-                                       (env.get(e_kuat) or kuat).strip()))
+                                       (env.get(e_kuat) or kuat).strip(), (env.get(e_suara) or suara).strip()))
         return cls(daftar, **kw)
 
     def _urutan(self, hindari: str | None) -> list[Penyedia]:
@@ -105,7 +118,7 @@ class Router:
                 timeout: float = ai_penilai.TIMEOUT_S, batas_waktu: float | None = None) -> Balasan:
         """Satu pertanyaan; dicoba ke penyedia berikutnya bila gagal. SemuaGagal bila tidak ada yang menjawab.
         batas_waktu (detik monotonic): jangan memulai percobaan baru bila sisa waktunya kurang dari 2 detik."""
-        urutan = self._urutan(hindari)
+        urutan = [p for p in self._urutan(hindari) if p.model(tingkat)]
         if not urutan:
             raise SemuaGagal("tidak ada penyedia yang siap")
         for p in urutan:
@@ -158,7 +171,7 @@ class Router:
             for p in self.penyedia:
                 st = self._statistik[p.nama]
                 berhasil = st["panggilan"] - st["galat"]
-                out.append({"nama": p.nama, "model_cepat": p.model_cepat, "model_kuat": p.model("kuat"),
+                out.append({"nama": p.nama, "model_cepat": p.model_cepat, "model_kuat": p.model("kuat"), "model_suara": p.model_suara,
                             "istirahat_s": max(0, round(self._istirahat[p.nama] - now)) if now < self._istirahat[p.nama] else 0,
                             "panggilan": st["panggilan"], "galat": st["galat"], "galat_terakhir": st["galat_terakhir"],
                             "rata_detik": round(st["detik"] / berhasil, 1) if berhasil else None,

@@ -219,7 +219,7 @@ def test_real_swearing_reaches_the_page_without_any_ai(tmp_path):
 
 
 def test_a_confirmed_word_reaches_the_page_with_the_ai_note(tmp_path):
-    ai = lambda t: AiCloud(t, "sk-uji", panggil=Panggil('{"kasar": "ya", "keyakinan": 0.95, "alasan": "umpatan"}'))
+    ai = lambda t: AiCloud(t, "sk-uji", panggil=Panggil('{"kejadian": "kata_kasar", "keyakinan": 0.95, "alasan": "umpatan"}'))
     toko, app = lingkungan(tmp_path, "dasar asu kamu", "x", ai)
     with TestClient(app) as c:
         token = kirim(c)
@@ -230,7 +230,7 @@ def test_a_confirmed_word_reaches_the_page_with_the_ai_note(tmp_path):
 
 
 def test_the_ai_can_veto_an_everyday_word_that_looks_like_a_swear_word(tmp_path):
-    ai = lambda t: AiCloud(t, "sk-uji", panggil=Panggil('{"kasar": "bukan", "keyakinan": 0.95, "alasan": "kata biasa"}'))
+    ai = lambda t: AiCloud(t, "sk-uji", panggil=Panggil('{"kejadian": "bukan", "keyakinan": 0.95, "alasan": "kata biasa"}'))
     toko, app = lingkungan(tmp_path, "tolong kontol kelas", "x", ai)
     with TestClient(app) as c:
         token = kirim(c)

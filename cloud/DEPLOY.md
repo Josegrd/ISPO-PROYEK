@@ -251,12 +251,23 @@ Mati sampai dua hal terpenuhi: minimal satu kunci penyedia ada di server, dan ad
   keliru model kita. Model baru dari bahan ini hanya dipasang bila lolos gerbang (tidak boleh turun di tolok ukur lama).
 - Biaya kira-kira sebanding dengan jumlah kamera × lama ramai × 20 penilaian/menit. Bila terlalu mahal: ganti cara AI ke "hanya memeriksa alarm",
   atau isi batas harian.
-- **Kata kasar:** dua lapis pemeriksaan sebelum guru diperingatkan. (1) Penjaga *salinan petunjuk*: pengenal ucapan diberi daftar kata kasar sebagai
-  petunjuk dan kadang menyalinnya dari derau; ucapan dengan ≥4 kata terdaftar berbeda atau frasa "kata kasar" dibuang. Diukur pada suara sintetis
-  (96 kata kasar, 36 bersih): 73 dari 96 tetap terdeteksi dan salah-alarm turun dari 6 ke 3. (2) Bila AI menyala, TEKS hasil pengenalan (bukan suara,
-  bukan gambar) ditanyakan ke AI; peringatan dibuang hanya bila AI yakin ≥0,7 itu bukan kata kasar (mis. "kontrol", "asus"). Ragu atau AI gagal = tetap
-  diumumkan. Teks tidak disimpan; yang tercatat hanya catatan "AI: kasar (0,9)" di Riwayat. Kuota terpisah (bila diisi): `SAHABAT_AI_BATAS_KATA_SEKOLAH`.
-  Catatan: pemeriksaan ulang tanpa petunjuk pernah dicoba dan DIBUANG karena menurunkan kata kasar yang terdeteksi dari 75 ke 29.
+- **Kata kasar, bullying verbal, dan suara darurat (AI pendengar, `cloud/ai_suara.py`):** Whisper di server tetap menjadi pemicu murah;
+  AI yang bisa **mendengar** (bawaan `gemini/gemini-3.5-flash` lewat SumoPod, `SAHABAT_AI_MODEL_SUARA`) dipanggil hanya saat ada pemicu:
+  1. Kata terdaftar dikenali -> AI mendengar ucapan itu + teks 30 detik terakhir. Peringatan dibuang hanya bila AI yakin >=0,7 itu bukan kata
+     kasar; AI galat, ragu, atau mode "catat" = tetap diumumkan. Penjaga *salinan petunjuk* lama tetap jalan lebih dulu (tanpa biaya).
+  2. Kata minta tolong ("tolong", "ampun", "lepasin", ...) -> AI mendengar ±5 detik + gambar kamera di tempat yang sama (kepala dipikselkan).
+  3. Bunyi keras mendadak (>=15 dB di atas kebisingan ruangan) -> 2 detik kemudian AI mendengar 5 detik terakhir (+ gambar). Tertawa dan sorak
+     dijawab "bukan".
+  4. Percakapan biasa: tiap 15 detik teks 30 detik terakhir dibaca model murah (ejekan, ancaman, pengucilan); yang dicurigai dikonfirmasi
+     dengan mendengar suaranya.
+  Pemicu 2-4 hanya pada mode AI "penuh". Hasil: pita peringatan di halaman, Riwayat (jenis `kata_kasar` atau `suara_darurat`), dan WhatsApp.
+  Bila AI mendengar minta tolong/jeritan DAN melihat kekerasan atau orang jatuh di kamera itu, alarm kamera ikut berbunyi (sumber "ai").
+  Yang dikirim ke AI: potongan suara asli (paling lama 10 detik), teks pengenal, dan gambar berkepala terpikselkan. Yang disimpan sebagai
+  bahan latih (hanya saat AI aktif): teks pengenal 30 detik + label AI; suaranya tidak. Persetujuan orang tua harus mencakup suara.
+  Biaya: sekitar 30 token per detik suara; teks berkala ±500 token per 15 detik percakapan. Hanya penyedia dengan model pendengar yang
+  dipakai untuk mendengar (Haiku dan GPT-4.1 tidak bisa); bila tidak ada yang menjawab, AI membaca teksnya saja.
+  Kuota terpisah (bila diisi): `SAHABAT_AI_BATAS_KATA_SEKOLAH`. Belum diukur ulang pada set suara 96 kata kasar / 36 bersih (73/96): set itu
+  tidak ada di server ini.
 - Mematikan Simpan klip otomatis mematikan AI. Kuota habis = tidak ada gambar yang keluar, dan alarm model kita berbunyi seperti biasa.
 
 ## Mengumpulkan data latih (pose bullying yang terlewat)

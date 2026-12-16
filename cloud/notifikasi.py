@@ -26,7 +26,9 @@ from zoneinfo import ZoneInfo
 from .store import Toko
 
 URL_FONNTE = "https://api.fonnte.com/send"
-JENIS_TEKS = {"jatuh": "JATUH terdeteksi", "kekerasan": "INDIKASI KEKERASAN terdeteksi", "kata_kasar": "KATA KASAR terdengar"}
+JENIS_TEKS = {"jatuh": "JATUH terdeteksi", "kekerasan": "INDIKASI KEKERASAN terdeteksi",
+              "kata_kasar": "KATA KASAR terdengar (atau bullying verbal)",
+              "suara_darurat": "SUARA DARURAT terdengar (teriakan, tangisan, atau minta tolong)"}
 JEDA_KALI = {"kata_kasar": 2}          # kata kasar lebih sering berulang: jeda dua kali lipat
 ZONA = ZoneInfo("Asia/Jakarta")
 MAKS_ANTREAN = 50
@@ -68,7 +70,7 @@ class Pemberi:
     def pesan(jenis: str, kamera_nama: str, waktu: float, url_situs: str = "") -> str:
         jam = datetime.fromtimestamp(waktu, ZONA).strftime("%H:%M:%S, %d-%m-%Y")
         baris = ["🚨 *SAHABAT Sekolah*", JENIS_TEKS.get(jenis, jenis.upper()),
-                 f"{'Sumber' if jenis == 'kata_kasar' else 'Kamera'}: {(kamera_nama or 'Kamera').strip()[:60]}", f"Waktu: {jam} WIB"]
+                 f"{'Sumber' if jenis in ('kata_kasar', 'suara_darurat') else 'Kamera'}: {(kamera_nama or 'Kamera').strip()[:60]}", f"Waktu: {jam} WIB"]
         baris.append(f"Segera periksa: {url_situs}" if url_situs else "Segera periksa di halaman SAHABAT.")
         return "\n".join(baris)
 

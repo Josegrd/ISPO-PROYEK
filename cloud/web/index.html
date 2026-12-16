@@ -37,7 +37,7 @@
         <button id="mulai" type="button" disabled>Mulai kamera</button>
         <button id="pilih-sumber" type="button">Pilih kamera atau CCTV…</button>
       </div>
-      <p class="catatan">Gambar dikirim lewat internet untuk diperiksa. Suara hanya didengarkan lalu dibuang, tidak disimpan, dan hanya kalau fitur Kata kasar menyala. Rekaman kejadian hanya disimpan kalau sekolah mengizinkan, dan wajahnya tidak ditutup karena dipakai sebagai bukti. Matikan kamera kalau tidak dipakai.</p>
+      <p class="catatan">Gambar dikirim lewat internet untuk diperiksa. Suara hanya didengarkan kalau fitur Kata kasar menyala. Kalau AI menyala, potongan suara pendek bisa dikirim ke AI saat terdengar kata kasar, minta tolong, atau bunyi keras. Rekaman kejadian hanya disimpan kalau sekolah mengizinkan, dan wajahnya tidak ditutup karena dipakai sebagai bukti. Matikan kamera kalau tidak dipakai.</p>
     </div>
 
     <div id="atas">
@@ -260,7 +260,7 @@
       <p id="ai-detail"></p>
       <div id="ai-help" hidden>
         <p><b>Cara menyalakan.</b> Admin sekolah: Pengaturan, nyalakan Simpan klip lalu Aktifkan AI (butuh persetujuan orang tua). Server juga harus punya kunci AI (chip AI di baris atas menunjukkan bila belum).</p>
-        <p>Yang dikirim hanya beberapa gambar dengan kepala dipikselkan dan teks ucapan yang dicurigai kasar.</p>
+        <p>Yang dikirim: beberapa gambar dengan kepala dipikselkan, teks ucapan, dan potongan suara pendek (paling lama 10 detik) saat ada pemicu.</p>
       </div>
       <p>Di versi cloud cara AI dipakai diatur superadmin. Bila AI yang memutuskan, alarm dari model kita menunggu jawaban AI beberapa detik dan hanya dibatalkan bila AI yakin itu bukan kekerasan; bila AI gagal, terlambat, atau ragu, alarm tetap berbunyi. AI juga memeriksa kamera saat ada beberapa orang bergerak, dan bisa membunyikan alarm yang terlewat oleh model kita.</p>
       <div id="ai-mode-box" hidden>
@@ -284,17 +284,17 @@
       <label><input type="checkbox" id="atur-alarm"> Alarm kembali normal otomatis setelah 5 detik <span class="catatan">(bila tidak dicentang, alarm ditahan sampai guru klik "Sudah diperiksa" atau menekan Spasi)</span></label>
       <label><input type="checkbox" id="atur-suara"> Rekam suara beberapa detik di sekitar kata kasar (terdengar saat klip diputar ulang)</label>
       <label>Hapus klip setelah <input id="atur-hari" type="number" min="1" max="365" value="30"> hari</label>
-      <label class="setuju"><input type="checkbox" id="atur-ortu"> Orang tua siswa sudah menyetujui (wajib untuk menyimpan klip dengan wajah terlihat, merekam suara di sekitar kata kasar, dan mengirim gambar berkepala terpikselkan serta teks ucapan yang dicurigai kasar ke penyedia AI).</label>
+      <label class="setuju"><input type="checkbox" id="atur-ortu"> Orang tua siswa sudah menyetujui (wajib untuk menyimpan klip dengan wajah terlihat, merekam suara di sekitar kata kasar, dan mengirim gambar berkepala terpikselkan, teks ucapan, dan potongan suara pendek ke penyedia AI).</label>
       <div class="baris"><button id="atur-simpan" type="button">Simpan pengaturan</button></div>
       <p id="atur-pesan" role="status"></p>
       <h3>AI (opsional)</h3>
-      <p class="catatan">Beberapa gambar dari kamera dikirim ke penyedia AI pihak ketiga untuk dinilai: saat model kita mendeteksi kekerasan, dan saat ada beberapa orang bergerak. Kepala semua orang di gambar dipikselkan lebih dulu, dan gambar yang kepalanya tidak bisa dipastikan tidak dikirim. Cara AI dipakai diatur superadmin: AI bisa ikut memutuskan alarm (bila AI gagal atau ragu, alarm tetap berbunyi). Jawaban AI disimpan bersama kerangka tubuh (tanpa gambar) untuk melatih model kita. AI juga menilai <em>teks</em> ucapan (bukan suaranya) yang dicurigai kasar. Butuh Simpan klip aktif.</p>
+      <p class="catatan">Beberapa gambar dari kamera dikirim ke penyedia AI pihak ketiga untuk dinilai: saat model kita mendeteksi kekerasan, dan saat ada beberapa orang bergerak. Kepala semua orang di gambar dipikselkan lebih dulu, dan gambar yang kepalanya tidak bisa dipastikan tidak dikirim. Cara AI dipakai diatur superadmin: AI bisa ikut memutuskan alarm (bila AI gagal atau ragu, alarm tetap berbunyi). Jawaban AI disimpan bersama kerangka tubuh (tanpa gambar) untuk melatih model kita. AI juga <em>mendengar</em> potongan suara pendek (paling lama 10 detik) saat terdengar kata kasar, kata minta tolong, atau bunyi keras mendadak, dan membaca teks percakapan tiap 15 detik untuk mencari ejekan, ancaman, atau pengucilan. Teks ucapan dan jawaban AI disimpan untuk melatih model kita; suaranya tidak. Butuh Simpan klip aktif.</p>
       <label><input type="checkbox" id="ai-aktif"> Aktifkan AI</label>
-      <label class="setuju"><input type="checkbox" id="ai-ortu"> Orang tua siswa sudah menyetujui gambar (kepala terpikselkan) dan teks ucapan yang dicurigai kasar dikirim ke penyedia AI.</label>
+      <label class="setuju"><input type="checkbox" id="ai-ortu"> Orang tua siswa sudah menyetujui gambar (kepala terpikselkan), teks ucapan, dan potongan suara pendek dikirim ke penyedia AI.</label>
       <div class="baris"><button id="ai-simpan" type="button">Simpan pengaturan AI</button></div>
       <p id="ai-pesan" role="status"></p>
       <h3>Notifikasi WhatsApp</h3>
-      <p class="catatan">Otomatis saat ada alarm jatuh, indikasi kekerasan (bully), atau kata kasar terdengar, pesan singkat dikirim ke nomor guru ini lewat Fonnte (jenis kejadian, kamera atau sumber suara, dan waktu saja: tanpa gambar, tanpa nama siswa, tanpa kata yang diucapkan). Satu pesan per kamera dan jenis tiap menit (kata kasar tiap 2 menit).</p>
+      <p class="catatan">Otomatis saat ada alarm jatuh, indikasi kekerasan (bully), kata kasar atau bullying verbal, atau suara darurat (teriakan, tangisan, minta tolong), pesan singkat dikirim ke nomor guru ini lewat Fonnte (jenis kejadian, kamera atau sumber suara, dan waktu saja: tanpa gambar, tanpa nama siswa, tanpa kata yang diucapkan). Satu pesan per kamera dan jenis tiap menit (kata kasar tiap 2 menit).</p>
       <label><input type="checkbox" id="wa-aktif" checked> Kirim notifikasi alarm ke WhatsApp</label>
       <label>Nomor penerima (maks. 5, satu per baris)
         <textarea id="wa-nomor" rows="3" inputmode="tel" placeholder="081234567890" autocomplete="off"></textarea></label>
