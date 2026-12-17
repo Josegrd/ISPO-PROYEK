@@ -37,6 +37,7 @@
     if (!d || !d.ok) return false;
     data = { akun: d.akun || [], grup: d.grup || [], ai: d.ai || null };
     gambar();
+    isiPilihanAkun();
     return true;
   }
 
@@ -141,10 +142,105 @@
     if (await kirim("/api/super/grup", { nama: $("su-grup-nama").value }, "Grup dibuat. Masukkan akun lewat pilihan grup di daftar akun.")) $("su-grup-nama").value = "";
   }
 
+  // ---- data wajah -----------------------------------------------------------------------------------
+  let akunWajah = null, urlFoto = [];
+
+  function isiPilihanAkun() {
+    const s = $("su-wj-akun"), lama = s.value;
+    s.textContent = "";
+    for (const a of data.akun) s.append(new Option(a.nama + (a.grup ? ` (grup ${a.grup})` : ""), String(a.id)));
+    if (lama && [...s.options].some((o) => o.value === lama)) s.value = lama;
+    if (s.value && s.value !== String(akunWajah)) muatWajah();
+  }
+
+  function isiBerkas() {
+    const t = $("su-wj-berkas"), n = Number($("su-wj-jumlah").value);
+    t.textContent = "";
+    const judul = n === 1 ? ["Foto wajah"] : ["Foto depan", "Foto agak ke kiri", "Foto agak ke kanan"];
+    for (let i = 0; i < n; i++) {
+      const l = node("label", judul[i] + " ");
+      const f = node("input"); f.type = "file"; f.accept = "image/jpeg,image/png"; f.className = "su-wj-foto";
+      l.append(f); t.append(l);
+    }
+  }
+
+  async function fotoKecil(berkas) {
+    // diperkecil di perangkat ini (sisi terpanjang 960) supaya unggahan ringan; server memeriksa mutunya
+    const bmp = await createImageBitmap(berkas);
+    const s = Math.min(1, 960 / Math.max(bmp.width, bmp.height)), c = document.createElement("canvas");
+    c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
+    c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+    return await new Promise((ok) => c.toBlob(ok, "image/jpeg", 0.9));
+  }
+
+  async function muatWajah() {
+    akunWajah = Number($("su-wj-akun").value);
+    const ul = $("su-wj-daftar"); ul.textContent = "";
+    for (const u of urlFoto) URL.revokeObjectURL(u);
+    urlFoto = [];
+    if (!akunWajah) return;
+    const r = await api("/api/super/wajah?akun=" + akunWajah);
+    if (!r.data.ok) { $("su-wj-status").textContent = r.data.error || "Gagal memuat data wajah."; return; }
+    $("su-wj-status").textContent = r.data.tersedia ? `${r.data.orang.length} orang terdaftar di akun ini.`
+      : "Model wajah belum terpasang di server: data bisa dilihat, tetapi foto baru belum bisa didaftarkan dan wajah belum dikenali.";
+    for (const o of r.data.orang) {
+      const li = node("li", undefined, "su-wajah");
+      const foto = node("span", undefined, "foto");
+      for (let n = 1; n <= o.foto; n++) {
+        const img = node("img"); img.alt = `Foto ${n} ${o.nama}`; img.width = 48; img.height = 48;
+        fetch(`/api/super/wajah/${o.id}/foto/${n}`, { headers: { Authorization: "Bearer " + token } })
+          .then((x) => (x.ok ? x.blob() : null)).then((b) => { if (b) { const u = URL.createObjectURL(b); urlFoto.push(u); img.src = u; } });
+        foto.append(img);
+      }
+      li.append(foto, node("div", o.nama + (o.kelas ? ` (${o.kelas})` : ""), "judul"),
+                node("div", `${o.foto} foto` + (o.live ? ` · ${o.live} tambahan dari kamera` : "") + (o.foto ? "" : " · belum bisa dikenali"), "rinci"));
+      const h = node("button", "Hapus"); h.type = "button";
+      h.addEventListener("click", async () => {
+        if (!confirm(`Hapus data wajah ${o.nama}? Foto dan ciri wajahnya dihapus permanen.`)) return;
+        const x = await api(`/api/super/wajah/${o.id}/hapus`, {});
+        pesan(x.data.ok ? `Data wajah ${o.nama} dihapus.` : (x.data.error || "Gagal menghapus."), !x.data.ok);
+        muatWajah();
+      });
+      li.append(h); ul.append(li);
+    }
+  }
+
+  async function daftarkanWajah() {
+    const berkas = [...document.querySelectorAll(".su-wj-foto")].map((f) => f.files[0]).filter(Boolean);
+    const perlu = Number($("su-wj-jumlah").value);
+    if (!$("su-wj-setuju").checked) { pesan("Centang dulu persetujuan orang tua/wali.", true); return; }
+    if (berkas.length < perlu) { pesan(`Pilih ${perlu} foto.`, true); return; }
+    const tombol = $("su-wj-daftarkan"); tombol.disabled = true;
+    try {
+      const r = await api("/api/super/wajah", { akun: akunWajah, nama: $("su-wj-nama").value, kelas: $("su-wj-kelas").value });
+      if (!r.data.ok) { pesan(r.data.error || "Gagal.", true); return; }
+      const id = r.data.orang.id, ditolak = [];
+      let diterima = 0;
+      for (let i = 0; i < berkas.length; i++) {
+        const blob = await fotoKecil(berkas[i]);
+        const x = await fetch(`/api/super/wajah/${id}/foto`, { method: "POST", headers: { "Content-Type": "image/jpeg", Authorization: "Bearer " + token }, body: blob });
+        let d = {}; try { d = await x.json(); } catch (e) { /* kosong */ }
+        if (d.ok) diterima++; else ditolak.push(`foto ${i + 1}: ${d.error || "gagal"}`);
+      }
+      if (!diterima) {
+        await api(`/api/super/wajah/${id}/hapus`, {});
+        pesan("Tidak ada foto yang layak, data tidak disimpan. " + ditolak.join("; "), true);
+      } else {
+        pesan(`${r.data.orang.nama} terdaftar dengan ${diterima} foto.` + (ditolak.length ? " Ditolak: " + ditolak.join("; ") : ""), ditolak.length > 0);
+        $("su-wj-nama").value = ""; $("su-wj-kelas").value = ""; $("su-wj-setuju").checked = false; isiBerkas();
+      }
+      muatWajah();
+    } finally { tombol.disabled = false; }
+  }
+
   function terimaSaya(d) { token = d.token; $("btn-super").hidden = !d.super; }
   document.addEventListener("sahabat-saya", (ev) => terimaSaya(ev.detail));
   if (window.SahabatSaya) terimaSaya(window.SahabatSaya);           // halaman sudah masuk sebelum skrip ini dimuat
   $("btn-super").addEventListener("click", () => { pesan(""); const d = $("dlg-super"); if (!d.open) d.showModal(); muat(); });
   $("su-buat").addEventListener("click", buatAkun);
   $("su-grup-buat").addEventListener("click", buatGrup);
+  $("su-wj-akun").addEventListener("change", muatWajah);
+  $("su-wj-jumlah").addEventListener("change", isiBerkas);
+  $("su-wj-daftarkan").addEventListener("click", daftarkanWajah);
+  isiBerkas();
 })();

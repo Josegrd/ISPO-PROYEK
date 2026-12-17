@@ -63,6 +63,8 @@ def bangun(env=None):
     app.state.ruview = RelayRuView.dari_env(env)
     if env.get("SAHABAT_CLOUD_PEMROSES") == "1":           # kamera lewat browser: butuh paket penuh (requirements.lock)
         from .pemroses import Kapasitas, pasang_kamera
+        from .wajah import dari_env as wajah_dari_env      # pengenalan wajah (YuNet + SFace di CPU); mati rapi bila berkas model tidak ada
+        app.state.wajah = wajah_dari_env(toko, db.parent, env)
         pasang_kamera(app, toko, db.parent, kapasitas=Kapasitas(int(env.get("SAHABAT_CLOUD_MAKS_KAMERA", "16")),
                                                                 int(env.get("SAHABAT_CLOUD_MAKS_PER_SEKOLAH", "6"))))
         from .riwayat_web import pasang_riwayat              # Riwayat dan pemutar klip (skrip dan gaya lokal, per sekolah)

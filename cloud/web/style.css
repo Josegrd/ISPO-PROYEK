@@ -125,6 +125,9 @@ body[data-bar="kamera_terputus"] #dot { color: var(--gray); }
 .kartu-cctv h3 { margin: 0 0 6px; font-size: 20px; }
 .kartu-cctv .teks { font-weight: 800; font-size: 18px; }
 .kartu-cctv .rinci { color: var(--muted); font-size: 14px; margin-top: 4px; }
+.kartu-cctv .kenal { font-weight: 700; font-size: 16px; margin-top: 6px; }
+.kartu-cctv .kenal:empty { display: none; }
+.kartu-cctv.besar .cuplikan { cursor: pointer; }
 
 #bar {
   position: fixed; left: 0; right: 0; bottom: 0; height: var(--bar-h); display: flex; align-items: center; justify-content: center;
@@ -253,3 +256,4 @@ a.tombol-tautan { display: inline-flex; align-items: center; min-height: 44px; p
 #dlg-super .su-form input, #dlg-super select { width: 100%; }
 #dlg-super li .baris { margin: 8px 0 0; }
 #su-pesan[data-gagal="1"] { color: #ff6b6b; }
+.su-wajah .foto img { width: 48px; height: 48px; object-fit: cover; border-radius: 6px; margin-right: 4px; vertical-align: middle; }

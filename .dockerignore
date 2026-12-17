@@ -16,6 +16,7 @@ assets
 *.md
 *.bat
 models/whisper-base
+models/wajah
 models/versi
 models/aktif.json
 models/*.pt

@@ -32,6 +32,8 @@ SEBELUM_TERLEWAT_S, SESUDAH_TERLEWAT_S, JEDA_TERLEWAT_S = 30.0, 3.0, 10.0
 ALARM_OTOMATIS_S = 5.0          # bila sekolah memilih: alarm kembali normal sendiri sesudah sekian detik
 CEK_PILIHAN_S = 3.0
 TEKS_KERUMUNAN = "KERUMUNAN MENCURIGAKAN: ADA SISWA YANG DIKERUBUNGI"
+JENIS_KENALI = ("jatuh", "kekerasan", "kerumunan")   # kejadian kamera yang dicoba dikenali wajahnya (Riwayat + WhatsApp)
+SEBELUM_KENALI_S = 2.0
 
 
 class RiwayatSamar(Riwayat):
@@ -101,6 +103,8 @@ class SesiKamera:
         self.bingkai_terakhir: tuple[bytes, list, list] | None = None      # (gambar, ukuran, orang) dari frame yang SAMA
         self._alarm_luar: queue.SimpleQueue = queue.SimpleQueue()            # alarm dari AI pendengar (utas lain), dibunyikan di proses()
         self._alarm_kerumunan = None                      # kejadian alarm yang dibunyikan AI karena kerumunan (layar dan WA memakai jenisnya)
+        self.kenali_wajah = None                          # (daftar JPEG) -> nama yang dikenali; diisi pemroses bila pengenalan wajah aktif
+        self._dikenali: tuple[object, list[str]] | None = None     # (alarm aktif, nama) untuk status layar dan WhatsApp
 
     def tampilkan(self, jpeg: bytes) -> None:
         """Frame yang baru masuk, langsung bisa disiarkan ke penonton tanpa menunggu penilaian (dua hal yang terpisah)."""
@@ -142,7 +146,8 @@ class SesiKamera:
                 self._status["ukuran"], self._status["orang"] = ukuran, orang
             if self.simpan_kerangka:
                 self.bingkai_terakhir = (bytes(jpeg), ukuran, orang)
-        self._indeks_kejadian()
+        self._indeks_kejadian(t)
+        self._status_dikenali()
         self._alarm_otomatis(t)
         return dict(self._status)
 
@@ -215,7 +220,31 @@ class SesiKamera:
             except Exception:
                 pass
 
-    def _indeks_kejadian(self) -> None:
+    def _kenali(self, rec: dict, t: float) -> None:
+        """Wajah di sekitar kejadian kamera ini (beberapa frame terakhir; tanpa simpan klip: frame sekarang). Hanya saat kejadian,
+        bukan tiap frame. Gagal: kejadian tetap tercatat tanpa nama."""
+        if self.kenali_wajah is None or rec.get("jenis") not in JENIS_KENALI:
+            return
+        try:
+            frames = [f[1] for f in self.riwayat.ambil_frame(self.kamera[0], t - SEBELUM_KENALI_S, t + 0.01) if f[1]]
+            if not frames and self.jpeg_terakhir:
+                frames = [self.jpeg_terakhir]
+            nama = list(self.kenali_wajah(frames) or [])
+        except Exception:
+            return
+        if nama:
+            self.riwayat.set_dikenali(rec["id"], nama)
+            self._dikenali = (self.engine.alarm.active, nama)
+
+    def _status_dikenali(self) -> None:
+        if self._dikenali is None:
+            return
+        if self.engine.alarm.active is not self._dikenali[0]:
+            self._dikenali = None
+        elif self._status.get("bar") in ("jatuh", "kekerasan"):
+            self._status["dikenali"] = list(self._dikenali[1])
+
+    def _indeks_kejadian(self, t: float | None = None) -> None:
         """Kejadian baru di Riwayat ditulis juga ke tabel kejadian cloud (satu kali per id)."""
         if self.riwayat.seq == self._seq:
             return
@@ -224,6 +253,8 @@ class SesiKamera:
             if rec["id"] in self._diindeks or (rec.get("kamera") or "") != self.kamera[0]:
                 continue                                   # kejadian kamera lain di sekolah yang sama bukan urusan sesi ini
             self._diindeks.add(rec["id"])
+            if t is not None:
+                self._kenali(rec, t)
             try:
                 self.toko.simpan_kejadian(self.perangkat, {"id": rec["id"], "waktu": rec["waktu"], "jenis": rec["jenis"],
                                                            "kamera_nama": self.kamera[1],

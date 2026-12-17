@@ -294,7 +294,7 @@
       <div class="baris"><button id="ai-simpan" type="button">Simpan pengaturan AI</button></div>
       <p id="ai-pesan" role="status"></p>
       <h3>Notifikasi WhatsApp</h3>
-      <p class="catatan">Otomatis saat ada alarm jatuh, indikasi kekerasan (bully), kata kasar atau bullying verbal, suara darurat (teriakan, tangisan, minta tolong), atau kerumunan mencurigakan, pesan singkat dikirim ke nomor guru ini lewat Fonnte (jenis kejadian, kamera atau sumber suara, dan waktu saja: tanpa gambar, tanpa nama siswa, tanpa kata yang diucapkan). Satu pesan per kamera dan jenis tiap menit (kata kasar tiap 2 menit).</p>
+      <p class="catatan">Otomatis saat ada alarm jatuh, indikasi kekerasan (bully), kata kasar atau bullying verbal, suara darurat (teriakan, tangisan, minta tolong), atau kerumunan mencurigakan, pesan singkat dikirim ke nomor guru ini lewat Fonnte (jenis kejadian, kamera atau sumber suara, waktu, dan nama siswa yang wajahnya dikenali bila data wajah diisi superadmin: tanpa gambar, tanpa kata yang diucapkan). Satu pesan per kamera dan jenis tiap menit (kata kasar tiap 2 menit).</p>
       <label><input type="checkbox" id="wa-aktif" checked> Kirim notifikasi alarm ke WhatsApp</label>
       <label>Nomor penerima (maks. 5, satu per baris)
         <textarea id="wa-nomor" rows="3" inputmode="tel" placeholder="081234567890" autocomplete="off"></textarea></label>
@@ -326,6 +326,20 @@
         <label>Grup <span id="su-baru-grup-tempat"></span></label>
       </div>
       <div class="baris"><button id="su-buat" type="button">Buat akun</button></div>
+      <h3>Data wajah</h3>
+      <p class="catatan">Nama siswa yang wajahnya terdaftar tampil saat guru mengeklik orang di kamera yang diperbesar, di Riwayat, dan di pesan WhatsApp kejadian. Wajah dikenali di server sendiri (tidak dikirim ke AI). Data wajah satu akun dipakai juga oleh anggota lain satu grup. Bila wajah kurang jelas atau mirip orang lain, tertulis "tidak dikenal" (salah nama lebih buruk daripada tidak dikenal).</p>
+      <p id="su-wj-status" class="rinci"></p>
+      <div class="baris"><label>Akun <select id="su-wj-akun"></select></label></div>
+      <ul id="su-wj-daftar"></ul>
+      <div class="baris su-form">
+        <label>Nama <input id="su-wj-nama" type="text" maxlength="80" autocomplete="off"></label>
+        <label>Kelas <input id="su-wj-kelas" type="text" maxlength="30" autocomplete="off" placeholder="7A"></label>
+        <label>Jumlah foto <select id="su-wj-jumlah"><option value="1">1 foto</option><option value="3" selected>3 foto (lebih akurat)</option></select></label>
+      </div>
+      <p class="catatan">Foto wajah menghadap kamera, terang, satu orang. Untuk 3 foto: depan, agak ke kiri, agak ke kanan. Dengan 1 foto sistem membuat variasi buatan (lebih gelap, buram, kecil seperti CCTV), tetapi tetap kurang akurat dibanding 3 foto.</p>
+      <div class="baris" id="su-wj-berkas"></div>
+      <label class="setuju"><input type="checkbox" id="su-wj-setuju"> Orang tua/wali siswa ini sudah menyetujui foto wajahnya dipakai untuk pengenalan wajah.</label>
+      <div class="baris"><button id="su-wj-daftarkan" type="button">Daftarkan wajah</button></div>
     </div>
   </dialog>
 

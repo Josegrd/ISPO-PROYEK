@@ -1,6 +1,7 @@
 # Dibuat otomatis saat penyalaan pertama
 runtime/
 models/whisper-base/
+models/wajah/
 models/violence_model_dekat.joblib
 models/versi/
 models/aktif.json

@@ -49,6 +49,7 @@ class Kejadian:
     tanda: str = ""                 # tindak lanjut guru: "" | benar | keliru | tindak (lihat TANDA)
     catatan: str = ""               # catatan singkat guru (teks biasa, maks. MAX_CATATAN huruf)
     ai: dict | None = None          # pendapat kedua AI: {kejadian, keyakinan, alasan, model, diredam, waktu_habis, galat}
+    dikenali: list[str] | None = None   # versi cloud: nama orang yang wajahnya dikenali di sekitar kejadian, mis. "Budi (7A)"
 
 
 @dataclass
@@ -229,6 +230,22 @@ class Riwayat:
         except OSError:
             return False
 
+    def set_dikenali(self, record_id: str, nama: list[str]) -> bool:
+        """Nama orang yang dikenali wajahnya di sekitar kejadian. Gagal menyimpan: False, bukan galat."""
+        if self.disabled or not _safe_id(record_id):
+            return False
+        try:
+            with self._lock:
+                records = self._read_all()
+                target = next((r for r in records if r.id == record_id), None)
+                if target is None:
+                    return False
+                target.dikenali = [str(x)[:120] for x in nama][:10]
+                self._rewrite(records, strict=True)
+            return True
+        except OSError:
+            return False
+
     def ambil_frame(self, kamera: str, t0: float, t1: float) -> list[tuple[float, bytes, dict | None]]:
         """Salinan frame penyangga satu kamera pada waktu mesin [t0, t1]: (t, JPEG, overlay). Kosong bila tidak ada."""
         with self._lock:
@@ -381,7 +398,8 @@ class Riwayat:
                                     str(raw.get("kamera_nama", "")),
                                     raw.get("tanda") if raw.get("tanda") in TANDA else "",
                                     str(raw.get("catatan", ""))[:MAX_CATATAN],
-                                    raw.get("ai") if isinstance(raw.get("ai"), dict) else None))
+                                    raw.get("ai") if isinstance(raw.get("ai"), dict) else None,
+                                    [str(x)[:120] for x in raw["dikenali"][:10]] if isinstance(raw.get("dikenali"), list) else None))
             except (ValueError, KeyError, TypeError):
                 continue
         for r in out:

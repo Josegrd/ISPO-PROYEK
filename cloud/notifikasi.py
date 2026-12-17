@@ -1,8 +1,8 @@
 """Notifikasi WhatsApp lewat Fonnte ke guru saat ada alarm jatuh, indikasi kekerasan, atau kata kasar.
 
 Aturan (privasi dan keandalan):
-- isi pesan HANYA jenis kejadian, nama kamera/sumber suara, waktu, dan tautan ke situs; tanpa gambar, tanpa nama siswa,
-  dan tanpa kata yang diucapkan;
+- isi pesan HANYA jenis kejadian, nama kamera/sumber suara, waktu, tautan ke situs, dan (bila pengenalan wajah dipakai) nama orang
+  yang wajahnya dikenali di sekitar kejadian (keputusan client; persetujuan diurus sekolah); tanpa gambar dan tanpa kata yang diucapkan;
 - token Fonnte hanya dari variabel lingkungan SAHABAT_FONNTE_TOKEN: tidak pernah disimpan di basis data, tidak pernah dicetak;
 - pengiriman lewat antrean di thread sendiri: deteksi tidak pernah menunggu internet, dan galat pengiriman tidak pernah mengganggu alarm;
 - satu pesan per kamera dan jenis dalam `jeda_s` (bawaan 60 dtk), supaya satu kejadian panjang tidak menyepam WhatsApp guru;
@@ -33,6 +33,7 @@ JENIS_TEKS = {"jatuh": "JATUH terdeteksi", "kekerasan": "INDIKASI KEKERASAN terd
 JEDA_KALI = {"kata_kasar": 2}          # kata kasar lebih sering berulang: jeda dua kali lipat
 ZONA = ZoneInfo("Asia/Jakarta")
 MAKS_ANTREAN = 50
+MAKS_NAMA = 5
 
 
 def kirim_fonnte(token: str, nomor: list[str], pesan: str, timeout: float = 10.0) -> tuple[bool, str]:
@@ -68,14 +69,17 @@ class Pemberi:
         return bool(self._token)
 
     @staticmethod
-    def pesan(jenis: str, kamera_nama: str, waktu: float, url_situs: str = "") -> str:
+    def pesan(jenis: str, kamera_nama: str, waktu: float, url_situs: str = "", orang=()) -> str:
         jam = datetime.fromtimestamp(waktu, ZONA).strftime("%H:%M:%S, %d-%m-%Y")
         baris = ["🚨 *SAHABAT Sekolah*", JENIS_TEKS.get(jenis, jenis.upper()),
                  f"{'Sumber' if jenis in ('kata_kasar', 'suara_darurat') else 'Kamera'}: {(kamera_nama or 'Kamera').strip()[:60]}", f"Waktu: {jam} WIB"]
+        nama = [str(x).strip()[:60] for x in (orang or ()) if str(x).strip()][:MAKS_NAMA]
+        if nama:                                              # dari pengenalan wajah (persetujuan diurus sekolah)
+            baris.append("Terlihat: " + ", ".join(nama))
         baris.append(f"Segera periksa: {url_situs}" if url_situs else "Segera periksa di halaman SAHABAT.")
         return "\n".join(baris)
 
-    def beritahu(self, sekolah_id: int, jenis: str, kamera_nama: str, waktu: float) -> bool:
+    def beritahu(self, sekolah_id: int, jenis: str, kamera_nama: str, waktu: float, orang=()) -> bool:
         """Mengantre satu notifikasi; tidak pernah memblokir atau melempar galat. True bila diantre."""
         try:
             if not self.tersedia or jenis not in JENIS_TEKS:
@@ -89,7 +93,7 @@ class Pemberi:
             self._terakhir[kunci] = sekarang
             if len(self.toko.lingkup(sekolah_id)) > 1:         # dalam grup: sebut akunnya, supaya penerima tahu kamera siapa
                 kamera_nama = f"{self.toko.nama_akun(sekolah_id)} · {kamera_nama}"
-            self._antre.put_nowait((nomor, self.pesan(jenis, kamera_nama, waktu, self.url_situs)))
+            self._antre.put_nowait((nomor, self.pesan(jenis, kamera_nama, waktu, self.url_situs, orang)))
         except Exception:                                     # notifikasi gagal tidak boleh mengganggu alarm
             return False
         self._mulai()

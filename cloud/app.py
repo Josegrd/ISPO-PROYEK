@@ -10,17 +10,20 @@ Keamanan yang sengaja dipasang sejak awal (layanan ini menghadap internet dan ke
 from __future__ import annotations
 
 import hmac
+import re
 import time
 from collections import defaultdict, deque
 from typing import Callable
 
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from starlette.concurrency import run_in_threadpool
 
 from .store import PAIRING_S, SESI_S, CloudError, Toko
 
 MAKS_ISI_BYTE = 64 * 1024
+MAKS_FOTO_BYTE = 4 * 1024 * 1024                              # unggah foto wajah (superadmin), satu foto per permintaan
+_JALUR_FOTO = re.compile(r"^/api/super/wajah/\d+/foto$")
 COOKIE_SESI = "sahabat_sesi"
 
 
@@ -50,13 +53,14 @@ def _err(pesan: str, status: int = 400) -> JSONResponse:
 
 
 def create_app(toko: Toko, kode_daftar: str | None = None, percaya_proxy: bool = False,
-               pembatas: Pembatas | None = None, pemberi=None, ai_cloud=None) -> FastAPI:
+               pembatas: Pembatas | None = None, pemberi=None, ai_cloud=None, wajah=None) -> FastAPI:
     """percaya_proxy: baca alamat klien dari X-Forwarded-For (HANYA bila di belakang proxy Anda sendiri)."""
     app = FastAPI(title="SAHABAT Cloud", docs_url=None, redoc_url=None, openapi_url=None)
     batas = pembatas or Pembatas()
     app.state.ai_cloud = ai_cloud                             # cloud.ai_cloud.AiCloud atau None (kunci AI belum dipasang)
     app.state.ruview = None                                   # cloud.ruview.RelayRuView atau None (diisi __main__)
     app.state.pemberi = pemberi                               # cloud.notifikasi.Pemberi atau None (WhatsApp belum dipasang)
+    app.state.wajah = wajah                                   # cloud.wajah.LayananWajah atau None
 
     def alamat(request: Request) -> str:
         if percaya_proxy:
@@ -68,7 +72,8 @@ def create_app(toko: Toko, kode_daftar: str | None = None, percaya_proxy: bool =
     @app.middleware("http")
     async def pengaman(request: Request, call_next):
         try:
-            if int(request.headers.get("content-length", "0")) > MAKS_ISI_BYTE:
+            maks = MAKS_FOTO_BYTE if request.method == "POST" and _JALUR_FOTO.match(request.url.path) else MAKS_ISI_BYTE
+            if int(request.headers.get("content-length", "0")) > maks:
                 return _err("Isi permintaan terlalu besar.", 413)
         except ValueError:
             return _err("Content-Length tidak valid.", 400)
@@ -429,6 +434,87 @@ def create_app(toko: Toko, kode_daftar: str | None = None, percaya_proxy: bool =
         except CloudError as exc:
             return _err(str(exc))
         return ringkas_super()
+
+    # ---- data wajah (pengenalan wajah): hanya superadmin yang mengisi; persetujuan diurus sekolah ----
+    def layanan_wajah():
+        wj = app.state.wajah
+        if wj is None:
+            return None, _err("Pengenalan wajah hanya ada di server dengan pemrosesan kamera.", 404)
+        return wj, None
+
+    @app.get("/api/super/wajah")
+    async def super_wajah(request: Request, akun: int = 0):
+        p, galat = superadmin_dari(request)
+        if galat:
+            return galat
+        wj, galat = layanan_wajah()
+        if galat:
+            return galat
+        return {"ok": True, "tersedia": wj.tersedia, "orang": await run_in_threadpool(wj.daftar, akun)}
+
+    @app.post("/api/super/wajah")
+    async def super_wajah_tambah(request: Request):
+        """{akun, nama, kelas}: orang baru (tanpa foto). Foto diunggah sesudahnya satu per satu."""
+        p, galat = superadmin_dari(request)
+        if galat:
+            return galat
+        wj, galat = layanan_wajah()
+        if galat:
+            return galat
+        body = await isi(request)
+        akun = body.get("akun")
+        if not isinstance(akun, int) or isinstance(akun, bool):
+            return _err("Pilih akun.")
+        try:
+            orang = await run_in_threadpool(wj.tambah_orang, akun, body.get("nama"), body.get("kelas"))
+        except CloudError as exc:
+            return _err(str(exc))
+        return {"ok": True, "orang": orang}
+
+    @app.post("/api/super/wajah/{orang_id}/foto")
+    async def super_wajah_foto(orang_id: int, request: Request):
+        """Isi permintaan = berkas JPEG/PNG satu foto. Foto yang tidak layak ditolak dengan alasannya (tidak disimpan)."""
+        p, galat = superadmin_dari(request)
+        if galat:
+            return galat
+        wj, galat = layanan_wajah()
+        if galat:
+            return galat
+        data = bytearray()
+        async for potong in request.stream():
+            data += potong
+            if len(data) > MAKS_FOTO_BYTE:
+                return _err("Foto terlalu besar (paling besar 4 MB).", 413)
+        try:
+            orang = await run_in_threadpool(wj.tambah_foto, orang_id, bytes(data))
+        except CloudError as exc:
+            return _err(str(exc))
+        return {"ok": True, "orang": orang}
+
+    @app.get("/api/super/wajah/{orang_id}/foto/{n}")
+    async def super_wajah_lihat(orang_id: int, n: int, request: Request):
+        p, galat = superadmin_dari(request)
+        if galat:
+            return galat
+        wj, galat = layanan_wajah()
+        if galat:
+            return galat
+        data = await run_in_threadpool(wj.foto, orang_id, n)
+        if data is None:
+            return _err("Foto tidak ditemukan.", 404)
+        return Response(data, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
+
+    @app.post("/api/super/wajah/{orang_id}/hapus")
+    async def super_wajah_hapus(orang_id: int, request: Request):
+        p, galat = superadmin_dari(request)
+        if galat:
+            return galat
+        wj, galat = layanan_wajah()
+        if galat:
+            return galat
+        if not await run_in_threadpool(wj.hapus_orang, orang_id):
+            return _err("Orang tidak ditemukan.", 404)
+        return {"ok": True}
 
     @app.post("/api/super/grup")
     async def super_buat_grup(request: Request):

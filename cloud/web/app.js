@@ -247,9 +247,11 @@
         const el = node("div", undefined, "kartu-cctv"), kanvas = node("canvas", undefined, "cuplikan");
         kanvas.hidden = true; kanvas.setAttribute("aria-label", "Cuplikan kamera dengan kerangka");
         k = { el, h3: node("h3"), teks: node("div", undefined, "teks"), rinci: node("div", undefined, "rinci"), kanvas, ambil: false,
-              ws: null, kerangka: null, tulang: [], terakhir: 0, menggambar: false, antre: [] };
-        el.append(kanvas, k.h3, k.teks, k.rinci);
-        el.addEventListener("click", () => el.classList.toggle("besar"));
+              ws: null, kerangka: null, tulang: [], terakhir: 0, menggambar: false, antre: [], kenal: node("div", undefined, "kenal") };
+        k.kenal.setAttribute("aria-live", "polite");
+        el.append(kanvas, k.h3, k.teks, k.rinci, k.kenal);
+        // Kartu besar: klik orang di gambar = kenali wajahnya. Klik di luar orang (atau kartu kecil) = perbesar/perkecil seperti biasa.
+        el.addEventListener("click", (ev) => { if (el.classList.contains("besar") && kenaliKlik(kunci, k, ev)) return; el.classList.toggle("besar"); });
         kartuGrid.set(kunci, k); g.append(el);
       }
       k.lokal = lokalDari(kunci);                                      // kamera tambahan perangkat ini: digambar dari videonya sendiri
@@ -258,9 +260,44 @@
       k.el.dataset.bar = s.status ? s.status.bar : "kamera_terputus";
       k.h3.textContent = s.nama;
       k.teks.textContent = s.status ? s.status.text : "MENUNGGU GAMBAR";
-      k.rinci.textContent = s.status ? `${s.status.people} orang · ${s.status.fps} penilaian per detik` : "";
+      k.rinci.textContent = s.status ? `${s.status.people} orang · ${s.status.fps} penilaian per detik` +
+        (s.status.dikenali && s.status.dikenali.length ? ` · Terlihat: ${s.status.dikenali.join(", ")}` : "") : "";
     }
     for (const [kunci, k] of kartuGrid) if (!ada.has(kunci)) { tutupSiaran(k); k.el.remove(); kartuGrid.delete(kunci); }
+  }
+
+  // ---- kenali wajah orang yang diklik (nama hanya tampil di layar ini; tidak disimpan)
+  function orangDiKlik(k, ev) {
+    const c = k.kanvas, d = k.kerangka;
+    if (c.hidden || !d || !d.orang || !d.ukuran || ev.target !== c) return null;
+    const r = c.getBoundingClientRect(), tampil = Math.min(r.width / c.width, r.height / c.height);
+    const px = (ev.clientX - r.left - (r.width - c.width * tampil) / 2) / tampil, py = (ev.clientY - r.top - (r.height - c.height * tampil) / 2) / tampil;
+    const [uw, uh] = d.ukuran, skala = Math.min(c.width / uw, c.height / uh);
+    const x = (px - (c.width - uw * skala) / 2) / skala, y = (py - (c.height - uh * skala) / 2) / skala;
+    let pilih = null, jarak = Infinity;
+    for (const o of d.orang) {
+      const t = o.kp.filter((_, i) => o.conf[i] >= 0.3);
+      if (t.length < 3) continue;
+      const xs = t.map((p) => p[0]), ys = t.map((p) => p[1]);
+      const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), pad = 0.2 * Math.max(x1 - x0, y1 - y0, 20);
+      if (x < x0 - pad || x > x1 + pad || y < y0 - pad || y > y1 + pad) continue;
+      const j = Math.hypot(x - (x0 + x1) / 2, y - (y0 + y1) / 2);
+      if (j < jarak) { jarak = j; pilih = o; }
+    }
+    return pilih;
+  }
+
+  function kenaliKlik(kunci, k, ev) {
+    const o = orangDiKlik(k, ev);
+    if (!o) return false;
+    k.kenal.textContent = "Mengenali wajah…";
+    clearTimeout(k.hapusKenal);
+    api("/api/kamera/kenali?kunci=" + encodeURIComponent(kunci), { id: o.id }).then(({ data }) => {
+      k.kenal.textContent = data.ok ? (data.nama ? `${o.label || "Orang"}: ${data.label}` : `${o.label || "Orang"}: ${data.alasan}`)
+                                    : (data.error || "Gagal mengenali.");
+      k.hapusKenal = setTimeout(() => { k.kenal.textContent = ""; }, 10000);
+    }).catch(() => { k.kenal.textContent = "Gagal mengenali (jaringan)."; });
+    return true;
   }
 
   // ---- siaran: tiap kartu membuka satu sambungan WebSocket selama grid terlihat; gambar mengalir selaju kamera (gerak mulus) dan kerangka

@@ -15,7 +15,7 @@
     if (base === "ruview") return "hanya RuView (kamera tidak setuju)";
     return "sumber: " + [SUMBER[base] || base, ...extra.map((e) => EKSTRA[e] || e)].join(" + ");
   }
-  const ARTI_AI = { kekerasan: "kekerasan", bukan: "bukan kekerasan", tidak_yakin: "ragu", galat: "gagal" };
+  const ARTI_AI = { kekerasan: "kekerasan", bukan: "bukan kekerasan", tidak_yakin: "ragu", galat: "gagal", kerumunan: "kerumunan mencurigakan" };
   function aiLabel(ai) {
     if (!ai) return "";
     const base = "AI: " + (ARTI_AI[ai.kejadian] || ai.kejadian) + (ai.keyakinan ? " (" + ai.keyakinan + ")" : "");
@@ -77,7 +77,8 @@
       const meta = document.createElement("span");
       meta.className = "history-meta";
       const clip = it.klip ? "klip tersedia" : (it.menyimpan ? "menyimpan klip…" : "tanpa klip");
-      meta.textContent = [it.kamera_nama, when(it.waktu), MODE[it.mode], sumberLabel(it.sumber), aiLabel(it.ai), clip].filter(Boolean).join(" · ");
+      const dikenali = it.dikenali && it.dikenali.length ? "Terlihat: " + it.dikenali.join(", ") : "";
+      meta.textContent = [it.kamera_nama, when(it.waktu), MODE[it.mode], sumberLabel(it.sumber), aiLabel(it.ai), dikenali, clip].filter(Boolean).join(" · ");
       if (it.ai && it.ai.alasan) btn.title = it.ai.alasan;
       btn.append(title, meta);
       if (it.tanda) {

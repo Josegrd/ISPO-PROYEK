@@ -71,6 +71,11 @@ RUN --mount=type=cache,target=/root/.cache/huggingface \
     && [ "$ok" = 1 ] \
     && test -s /app/models/whisper-base/model.bin && test -s /app/models/whisper-base/config.json \
     && test -s /app/models/whisper-base/tokenizer.json && test -s /app/models/whisper-base/vocabulary.txt
+# Model pengenalan wajah dari opencv/opencv_zoo (YuNet: MIT, SFace: Apache-2.0), commit dan checksum dipin; build gagal bila berkas berubah.
+ADD --chmod=644 --checksum=sha256:8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4 \
+    https://github.com/opencv/opencv_zoo/raw/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/face_detection_yunet/face_detection_yunet_2023mar.onnx /app/models/wajah/face_detection_yunet_2023mar.onnx
+ADD --chmod=644 --checksum=sha256:0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79 \
+    https://github.com/opencv/opencv_zoo/raw/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/face_recognition_sface/face_recognition_sface_2021dec.onnx /app/models/wajah/face_recognition_sface_2021dec.onnx
 COPY kata-kasar.txt ./
 COPY sahabat ./sahabat
 COPY cloud ./cloud

@@ -306,6 +306,9 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
         if ai is not None:
             engine.ai = ai.untuk(sekolah_id, riwayat)          # anotasi saja; aktif hanya bila admin sekolah menyalakannya
         sesi = SesiKamera(engine, riwayat, toko, perangkat, kamera=kamera)
+        wajah = getattr(app.state, "wajah", None)
+        if wajah is not None:
+            sesi.kenali_wajah = lambda frames, sid=sekolah_id: wajah.kenali_kejadian(toko.lingkup(sid), frames)
         await run_in_threadpool(terapkan_atur, engine, toko.atur_kamera(sekolah_id, kamera[0] or "browser"))
         sesi_aktif[(sekolah_id, kamera[0])] = sesi
         return sesi
@@ -757,6 +760,39 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
         jpeg, ukuran, orang = bingkai
         return JSONResponse({"ok": True, "jpeg": base64.b64encode(jpeg).decode("ascii"), "ukuran": ukuran, "orang": orang,
                              "tulang": [list(e) for e in SKELETON_EDGES]}, headers={"Cache-Control": "no-store"})
+
+    kenali_terakhir: dict[int, float] = {}
+
+    @app.post("/api/kamera/kenali")
+    async def kamera_kenali(request: Request, kunci: str = ""):
+        """{id}: guru mengeklik orang di kartu kamera -> nama dari wajahnya pada frame yang SAMA dengan kerangka yang tampil.
+        Hanya untuk akun (dan grup) pemilik kamera; paling sering 2 kali per detik per pengguna. Gambar tidak disimpan."""
+        h = kamera_dari(request, kunci, False)
+        if isinstance(h, JSONResponse):
+            return h
+        wajah = getattr(app.state, "wajah", None)
+        if wajah is None:
+            return JSONResponse({"ok": False, "error": "Pengenalan wajah tidak aktif di server ini."}, status_code=404)
+        sekarang = time.monotonic()
+        if sekarang - kenali_terakhir.get(h[0]["id"], -1e9) < 0.5:
+            return JSONResponse({"ok": False, "error": "Terlalu cepat. Coba lagi."}, status_code=429)
+        kenali_terakhir[h[0]["id"]] = sekarang
+        try:
+            body = await request.json()
+        except ValueError:
+            body = {}
+        oid = body.get("id") if isinstance(body, dict) else None
+        bingkai = h[2].bingkai_terakhir
+        if bingkai is None or not isinstance(oid, int):
+            return JSONResponse({"ok": False, "error": "Orang itu tidak ditemukan di gambar."}, status_code=404)
+        jpeg, _, orang = bingkai
+        o = next((x for x in orang if x.get("id") == oid), None)
+        if o is None:
+            return JSONResponse({"ok": False, "error": "Orang itu sudah tidak terlihat. Klik lagi."}, status_code=404)
+        hasil, alasan = await run_in_threadpool(wajah.kenali_orang, toko.lingkup(h[0]["sekolah_id"]), jpeg, o.get("kp"), o.get("conf"))
+        if hasil is None or hasil.orang_id is None:
+            return {"ok": True, "id": oid, "nama": None, "alasan": alasan}
+        return {"ok": True, "id": oid, "nama": hasil.nama, "kelas": hasil.kelas, "label": hasil.label, "skor": hasil.skor}
 
     # ---------------------------------------------------------------- halaman guru (pantau)
     @app.websocket("/ws/pantau")

@@ -217,7 +217,7 @@ putus) dan `kata-kasar.txt`. Tombol **Kata kasar** di halaman membuka mikrofon p
 
 ## Notifikasi WhatsApp (Fonnte)
 Saat alarm jatuh, indikasi kekerasan, atau kata kasar (mikrofon browser maupun audio CCTV) berbunyi, server mengirim pesan singkat ke nomor guru yang diatur admin sekolah
-(Pengaturan → Notifikasi WhatsApp). Isi pesan hanya jenis kejadian, nama kamera/sumber, waktu, dan tautan; tanpa gambar, tanpa nama siswa, tanpa kata yang diucapkan.
+(Pengaturan → Notifikasi WhatsApp). Isi pesan hanya jenis kejadian, nama kamera/sumber, waktu, tautan, dan nama orang yang wajahnya dikenali (bila data wajah diisi); tanpa gambar, tanpa kata yang diucapkan.
 1. Di folder proyek pada VPS, buat berkas `.env` (izin ketat, **jangan di-commit**; sudah ada di `.gitignore`):
    ```
    printf 'SAHABAT_FONNTE_TOKEN=ISI_TOKEN_FONNTE\nSAHABAT_CLOUD_URL_PUBLIK=https://ispo.osaosi.id\n' > .env && chmod 600 .env
@@ -251,6 +251,20 @@ Mati sampai dua hal terpenuhi: minimal satu kunci penyedia ada di server, dan ad
   keliru model kita. Model baru dari bahan ini hanya dipasang bila lolos gerbang (tidak boleh turun di tolok ukur lama).
 - Biaya kira-kira sebanding dengan jumlah kamera × lama ramai × 20 penilaian/menit. Bila terlalu mahal: ganti cara AI ke "hanya memeriksa alarm",
   atau isi batas harian.
+- **Pengenalan wajah (`cloud/wajah.py`, hanya paket penuh):** YuNet (menemukan wajah) + SFace (ciri wajah) dari OpenCV, di CPU server
+  sendiri; wajah TIDAK dikirim ke AI. Berkas model `face_detection_yunet_2023mar.onnx` dan `face_recognition_sface_2021dec.onnx` (repositori
+  opencv/opencv_zoo) di `SAHABAT_WAJAH_DIR` (bawaan `models/wajah`; image Docker mengunduhnya sendiri dengan checksum). Tanpa berkas itu fitur ini mati rapi: panel superadmin menulis
+  "Model wajah belum terpasang" dan bagian lain tetap jalan.
+  - Daftar: panel Superadmin -> Data wajah: pilih akun, nama, kelas, 1 atau 3 foto, centang persetujuan orang tua/wali. Foto dicek
+    (satu wajah, lebar wajah >= 80 piksel, tidak buram, tidak terlalu gelap/terang); yang tidak layak ditolak dengan alasannya. Dari tiap foto
+    dibuat 5 variasi buatan (cermin, terang, gelap, buram, kecil seperti CCTV). Foto disimpan di `/data/wajah/<akun>/<orang>/` (0600);
+    Hapus = foto dan ciri dihapus permanen. Data wajah satu akun dipakai juga oleh anggota lain satu grup.
+  - Dikenali: (1) guru memperbesar kartu kamera lalu mengeklik orang -> nama dari wajah di sekitar kepalanya pada frame yang sama;
+    (2) saat alarm jatuh, kekerasan, atau kerumunan -> wajah di frame 2 detik terakhir; namanya tampil di kartu kamera, Riwayat
+    ("Terlihat: Budi (7A)"), dan pesan WhatsApp. Tidak dijalankan tiap frame.
+  - Nama hanya diberikan bila kemiripan >= 0,42 dan selisih dari orang kedua >= 0,05; selain itu "tidak dikenal". Kecocokan yang sangat
+    yakin (>= 0,60) menambah ciri dari kamera (paling banyak 10 per orang, sekali per jam), tanpa menyimpan gambarnya.
+  - Ambang ini belum diukur pada kamera sekolah; ukur dulu dengan foto beberapa siswa (yang sudah setuju) sebelum dipakai untuk WhatsApp.
 - **Kerumunan (`cloud/ai_penentu.py`, hanya mode "penuh"):** >= 4 orang yang pusat badannya dalam sekitar satu tinggi badan dari satu
   orang (dengan ukuran badan sebanding) selama >= 4 detik -> AI ditanya khusus: apakah ada yang dikerubungi, dipojokkan, dipalak, atau
   dikeroyok. Jawaban "kerumunan" (>= 0,6, dikonfirmasi model kuat) membunyikan alarm: bilah merah bertuliskan KERUMUNAN MENCURIGAKAN,
