@@ -63,6 +63,19 @@ def bangun(env=None):
     app.state.ruview = RelayRuView.dari_env(env)
     if env.get("SAHABAT_CLOUD_PEMROSES") == "1":           # kamera lewat browser: butuh paket penuh (requirements.lock)
         from .pemroses import Kapasitas, pasang_kamera
+        from . import pemroses
+        from .belajar import PenjadwalBelajar, siapkan_folder_model     # belajar di latar: model di volume data, latih tiap malam
+        from sahabat.config import MODELS_DIR
+        folder_model = db.parent / "model"
+        (db.parent / "bekal").mkdir(exist_ok=True)                  # tempat bekal latih yang disalin pemilik server
+        try:
+            pemroses.FOLDER_MODEL[0] = siapkan_folder_model(folder_model, MODELS_DIR)
+        except Exception as e:                                   # noqa: BLE001 - kamera tetap jalan dengan model bawaan image
+            print("Folder model di volume tidak bisa disiapkan, memakai model bawaan:", repr(e))
+        app.state.folder_model = folder_model
+        app.state.belajar = PenjadwalBelajar(db.parent, folder_model)
+        if env.get("SAHABAT_BELAJAR", "1") == "1":
+            app.state.belajar.mulai()
         from .wajah import dari_env as wajah_dari_env      # pengenalan wajah (YuNet + SFace di CPU); mati rapi bila berkas model tidak ada
         app.state.wajah = wajah_dari_env(toko, db.parent, env)
         pasang_kamera(app, toko, db.parent, kapasitas=Kapasitas(int(env.get("SAHABAT_CLOUD_MAKS_KAMERA", "16")),

@@ -131,6 +131,76 @@
     box.append(node("p", `Bahan latih tersimpan: ${ai.latih.berkas} berkas harian (${mb} MB).`, "rinci"));
   }
 
+  // ---- belajar di latar -----------------------------------------------------------------------------
+  const NAMA_TOLOK = { rlvs: "RLVS", airtlab: "AIRTLab", bus: "Bus", ut: "UT-Interaction" };
+  const STATUS_BELAJAR = { lolos: "Lolos gerbang", tidak_lolos: "Tidak lolos gerbang", kurang_data: "Belum cukup data", galat: "Gagal" };
+
+  function waktuLokal(detik) { return detik ? new Date(detik * 1000).toLocaleString("id-ID") : "-"; }
+
+  function barisGerbang(g) {
+    const out = [];
+    for (const [k, lama] of Object.entries(g.tolok_lama || {})) {
+      const baru = (g.tolok_baru || {})[k] || {};
+      out.push(`${NAMA_TOLOK[k] || k}: kena ${lama.tp}/${lama.pos} → ${baru.tp}/${baru.pos}, alarm keliru ${lama.fp}/${lama.neg} → ${baru.fp}/${baru.neg}`);
+    }
+    if (g.sekolah_lama) out.push(`Data sekolah 7 hari: kena ${g.sekolah_lama.tp}/${g.sekolah_lama.pos} → ${g.sekolah_baru.tp}/${g.sekolah_baru.pos}, ` +
+      `alarm keliru ${g.sekolah_lama.fp}/${g.sekolah_lama.neg} → ${g.sekolah_baru.fp}/${g.sekolah_baru.neg}`);
+    return out;
+  }
+
+  async function muatBelajar() {
+    const box = $("su-belajar"); box.textContent = "";
+    const r = await api("/api/super/belajar");
+    const d = r.data;
+    const ada = r.status === 200 && d.ok && d.tersedia;
+    $("su-belajar-latih").hidden = $("su-belajar-kembali").hidden = !ada;
+    if (!ada) { box.append(node("p", d.error || "Belajar di latar hanya ada di server pemroses kamera.", "rinci")); return; }
+    if (!d.bekal) box.append(node("p", "Bekal latih belum dipasang di server (bekal-kekerasan-1.joblib di folder data/bekal). Tanpa bekal, latih tidak bisa berjalan.", "rinci"));
+    const s = d.status || {};
+    box.append(node("p", d.berjalan ? "Latih sedang berjalan …" :
+      `Latih terakhir: ${s.selesai ? waktuLokal(s.selesai) + " · " + (s.pesan || STATUS_BELAJAR[s.status] || s.status || "-") : "belum pernah"}` +
+      ` · latih berikutnya ${waktuLokal(d.berikutnya)}`, "rinci"));
+    if (s.data) box.append(node("p", `Data: ${s.data.kejadian || 0} penilaian AI yang yakin · latih ${s.data.latih || 0} (${s.data.latih_kekerasan || 0} kekerasan) · ` +
+      `uji ${s.data.uji || 0} (${s.data.uji_kekerasan || 0} kekerasan)`, "rinci"));
+    const ul = node("ul");
+    for (const v of d.versi || []) {
+      const li = node("li");
+      const aktif = d.aktif && d.aktif.versi === v.versi;
+      const asal = v.sumber === "belajar" ? (v.lolos ? "hasil belajar, lolos gerbang" : "hasil belajar, tidak lolos") :
+                   v.sumber === "bawaan" ? "model bawaan image" : "model sebelumnya";
+      li.append(node("div", `Versi ${v.versi} · ${v.dibuat} · ${asal}` + (aktif ? " · TERPASANG" : ""), "judul"));
+      for (const baris of barisGerbang(v.gerbang || {})) li.append(node("div", baris, "rinci"));
+      for (const a of v.alasan || []) li.append(node("div", "Tidak lolos: " + a, "rinci"));
+      if (!aktif && (v.sumber !== "belajar" || v.lolos)) {
+        const b = node("button", "Pasang versi ini");
+        b.type = "button";
+        b.addEventListener("click", async () => {
+          if (!confirm(`Pasang model versi ${v.versi}? Semua kamera yang menyala langsung memakai model ini. Model sekarang tetap tersimpan dan bisa dikembalikan.`)) return;
+          b.disabled = true;
+          const h = await api("/api/super/belajar/pasang", { versi: v.versi });
+          pesan(h.status === 200 && h.data.ok ? `Versi ${h.data.versi} terpasang (${h.data.kamera} kamera berjalan ikut berganti).` : (h.data.error || "Gagal memasang."), !(h.status === 200 && h.data.ok));
+          muatBelajar();
+        });
+        li.append(b);
+      }
+      ul.append(li);
+    }
+    box.append(ul);
+  }
+
+  async function latihSekarang() {
+    const r = await api("/api/super/belajar/latih", {});
+    pesan(r.status === 200 && r.data.ok ? "Latih dimulai di latar (bisa 10-20 menit). Buka panel ini lagi nanti untuk melihat hasilnya." : (r.data.error || "Gagal."), !(r.status === 200 && r.data.ok));
+    muatBelajar();
+  }
+
+  async function kembaliModel() {
+    if (!confirm("Kembalikan ke model yang terpasang sebelumnya? Semua kamera yang menyala langsung memakainya.")) return;
+    const r = await api("/api/super/belajar/kembali", {});
+    pesan(r.status === 200 && r.data.ok ? `Dikembalikan ke versi ${r.data.versi}.` : (r.data.error || "Gagal."), !(r.status === 200 && r.data.ok));
+    muatBelajar();
+  }
+
   async function buatAkun() {
     const g = $("su-baru-grup").value;
     const ok = await kirim("/api/super/akun", { nama: $("su-baru-nama").value, email: $("su-baru-email").value, sandi: $("su-baru-sandi").value,
@@ -236,7 +306,9 @@
   function terimaSaya(d) { token = d.token; $("btn-super").hidden = !d.super; }
   document.addEventListener("sahabat-saya", (ev) => terimaSaya(ev.detail));
   if (window.SahabatSaya) terimaSaya(window.SahabatSaya);           // halaman sudah masuk sebelum skrip ini dimuat
-  $("btn-super").addEventListener("click", () => { pesan(""); const d = $("dlg-super"); if (!d.open) d.showModal(); muat(); });
+  $("btn-super").addEventListener("click", () => { pesan(""); const d = $("dlg-super"); if (!d.open) d.showModal(); muat(); muatBelajar(); });
+  $("su-belajar-latih").addEventListener("click", latihSekarang);
+  $("su-belajar-kembali").addEventListener("click", kembaliModel);
   $("su-buat").addEventListener("click", buatAkun);
   $("su-grup-buat").addEventListener("click", buatGrup);
   $("su-wj-akun").addEventListener("change", muatWajah);

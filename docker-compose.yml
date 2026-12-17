@@ -39,6 +39,7 @@ services:
       SAHABAT_CLOUD_MAKS_PER_SEKOLAH: ${SAHABAT_CLOUD_MAKS_PER_SEKOLAH:-6}  # per akun (browser, HP, kamera USB tambahan, dan CCTV penghubung)
       SAHABAT_CLOUD_MAKS_SUARA: ${SAHABAT_CLOUD_MAKS_SUARA:-4}              # pendengar kata kasar dari mikrofon browser, seluruh server
       SAHABAT_CLOUD_MAKS_SUARA_SEKOLAH: ${SAHABAT_CLOUD_MAKS_SUARA_SEKOLAH:-2}  # per sekolah (satu per perangkat atau tab yang menyalakan kamera)
+      SAHABAT_BELAJAR: ${SAHABAT_BELAJAR:-1}                   # 0 = latih ulang tiap malam dimatikan (tombol Latih sekarang tetap ada)
       SAHABAT_CLOUD_URL_PUBLIK: ${SAHABAT_CLOUD_URL_PUBLIK:-}  # mis. https://ispo.osaosi.id: tautan di pesan WhatsApp
       SAHABAT_RUVIEW_UDP: ${SAHABAT_RUVIEW_UDP:-}              # dasbor RuView: ruview:5005 (relay paket papan ke layanan ruview); kosong = mati
       SAHABAT_RUVIEW_SEKOLAH: ${SAHABAT_RUVIEW_SEKOLAH:-}      # id sekolah yang boleh memakainya, mis. 1 (dasbor RuView tidak memisahkan sekolah)

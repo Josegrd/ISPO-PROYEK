@@ -312,6 +312,10 @@
       <h3>AI penentu</h3>
       <p class="catatan">Selama model kita belajar, AI yang memutuskan alarm. Tiap jawaban AI disimpan sebagai bahan latih (kerangka tubuh dan label, tanpa gambar). Cara AI dipakai diatur per akun di daftar Akun; AI hanya berjalan di akun yang admin-nya menyalakan AI dan Simpan klip.</p>
       <div id="su-ai"></div>
+      <h3>Belajar di latar</h3>
+      <p class="catatan">Tiap malam pukul 02.00 WIB server melatih ulang penilai kekerasan dari jawaban AI yang yakin. Data 7 hari terakhir tidak ikut dilatih, dipakai untuk menguji. Model baru hanya bisa dipasang bila lolos gerbang: di tiap uji lama, kekerasan yang terdeteksi tidak boleh turun dan alarm keliru tidak boleh naik, dan di data sekolah harus lebih cocok dengan AI. Tidak ada yang terpasang sendiri.</p>
+      <div id="su-belajar"></div>
+      <div class="baris"><button id="su-belajar-latih" type="button">Latih sekarang</button><button id="su-belajar-kembali" type="button">Kembalikan model sebelumnya</button></div>
       <h3>Grup</h3>
       <p class="catatan">Akun dalam satu grup dipantau sebagai satu sistem: kamera dan Riwayat semua anggota tampil di halaman tiap anggota, dan notifikasi WhatsApp dikirim ke nomor semua anggota. Akun tanpa grup tetap terpisah.</p>
       <ul id="su-grup"></ul>

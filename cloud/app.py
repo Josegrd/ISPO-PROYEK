@@ -516,6 +516,96 @@ def create_app(toko: Toko, kode_daftar: str | None = None, percaya_proxy: bool =
             return _err("Orang tidak ditemukan.", 404)
         return {"ok": True}
 
+    # ---------------------------------------------------------------- belajar di latar (model kekerasan)
+    def _ringkas_versi(m: dict) -> dict:
+        skor = m.get("skor") or {}
+        return {"versi": m.get("versi"), "dibuat": m.get("dibuat"), "sumber": (m.get("asal") or {}).get("sumber") or "",
+                "lolos": bool(skor.get("lolos")), "data": skor.get("data") or {}, "gerbang": skor.get("gerbang") or {},
+                "alasan": skor.get("alasan") or [], "catatan": m.get("catatan") or ""}
+
+    def keadaan_belajar() -> dict:
+        from sahabat import paket_model as pm
+        from .belajar import NAMA_BEKAL, baca_status
+        folder, jadwal = app.state.folder_model, app.state.belajar
+        versi = [_ringkas_versi(m) for m in pm.daftar(folder)][-20:]
+        return {"ok": True, "tersedia": True, "status": baca_status(folder), "aktif": pm.aktif(folder),
+                "versi": list(reversed(versi)), "bekal": (folder.parent / "bekal" / NAMA_BEKAL).is_file(),
+                "berjalan": jadwal.berjalan, "berikutnya": jadwal.berikutnya}
+
+    def belajar_siap():
+        if getattr(app.state, "belajar", None) is None or getattr(app.state, "folder_model", None) is None:
+            return _err("Belajar di latar hanya ada di server pemroses kamera.", 404)
+        return None
+
+    @app.get("/api/super/belajar")
+    async def super_belajar(request: Request):
+        p, galat = superadmin_dari(request)
+        if galat:
+            return galat
+        if getattr(app.state, "belajar", None) is None:
+            return {"ok": True, "tersedia": False}
+        return await run_in_threadpool(keadaan_belajar)
+
+    @app.post("/api/super/belajar/latih")
+    async def super_belajar_latih(request: Request):
+        p, galat = superadmin_dari(request)
+        if galat:
+            return galat
+        if (galat := belajar_siap()):
+            return galat
+        if not app.state.belajar.minta_sekarang():
+            return _err("Latih sedang berjalan.", 409)
+        return {"ok": True}
+
+    def _pasang_versi(nomor: int | None) -> dict:
+        from sahabat import paket_model as pm
+        from .belajar import kunci_folder
+        folder = app.state.folder_model
+        with kunci_folder(folder):
+            if nomor is None:
+                meta = pm.kembali(folder)
+            else:
+                meta = next((m for m in pm.daftar(folder) if m["versi"] == nomor), None)
+                if meta is None:
+                    raise pm.PaketError("Versi tidak ada.")
+                if (meta.get("asal") or {}).get("sumber") == "belajar" and not (meta.get("skor") or {}).get("lolos"):
+                    raise pm.PaketError("Versi ini tidak lolos gerbang, jadi tidak bisa dipasang.")
+                meta = pm.pasang(folder, nomor)
+        n = app.state.ganti_model_semua() if callable(getattr(app.state, "ganti_model_semua", None)) else 0
+        return {"ok": True, "versi": meta["versi"], "kamera": n}
+
+    @app.post("/api/super/belajar/pasang")
+    async def super_belajar_pasang(request: Request):
+        """{versi}: pasang versi itu (hasil belajar hanya bila lolos gerbang). Kamera berjalan langsung memakainya."""
+        p, galat = superadmin_dari(request)
+        if galat:
+            return galat
+        if (galat := belajar_siap()):
+            return galat
+        nomor = (await isi(request)).get("versi")
+        if not isinstance(nomor, int) or isinstance(nomor, bool):
+            return _err("Pilih versi.")
+        from sahabat.paket_model import PaketError
+        from .belajar import BelajarError
+        try:
+            return await run_in_threadpool(_pasang_versi, nomor)
+        except (PaketError, BelajarError) as e:
+            return _err(str(e))
+
+    @app.post("/api/super/belajar/kembali")
+    async def super_belajar_kembali(request: Request):
+        p, galat = superadmin_dari(request)
+        if galat:
+            return galat
+        if (galat := belajar_siap()):
+            return galat
+        from sahabat.paket_model import PaketError
+        from .belajar import BelajarError
+        try:
+            return await run_in_threadpool(_pasang_versi, None)
+        except (PaketError, BelajarError) as e:
+            return _err(str(e))
+
     @app.post("/api/super/grup")
     async def super_buat_grup(request: Request):
         p, galat = superadmin_dari(request)

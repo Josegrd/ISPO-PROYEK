@@ -127,13 +127,20 @@ class RegistriRiwayat:
             return len(self._ada)
 
 
+FOLDER_MODEL: list[Path | None] = [None]       # folder model di volume data (belajar di latar); None = models/ bawaan image
+
+
+def model_kamera(posisi: str):
+    from sahabat.profil_kamera import model_untuk
+    return model_untuk(posisi, FOLDER_MODEL[0]) if FOLDER_MODEL[0] is not None else model_untuk(posisi)
+
+
 def engine_nyata(riwayat, kamera: tuple[str, str] = ("", "")):
     """Mesin sungguhan (model dan YOLO dimuat di sini, sehingga hanya terjadi saat ada sesi)."""
     from sahabat.config import Config
     from sahabat.engine import Engine
     from sahabat.pose import YoloPose
-    from sahabat.profil_kamera import model_untuk
-    models = model_untuk("dada")
+    models = model_kamera("dada")
     return Engine(Config(), None, YoloPose(416), riwayat=riwayat, violence_model=models.violence, fall_model=models.fall,
                   kamera=kamera)
 
@@ -244,6 +251,16 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
     sesi_aktif: dict[tuple[int, str], SesiKamera] = {}        # (sekolah, kunci kamera di Riwayat) -> sesi yang sedang berjalan
     kata_terakhir: dict[tuple[int, str, str], float] = {}
     app.state.kamera_suara = lambda sekolah_id, kunci: sesi_aktif.get((sekolah_id, kunci))   # untuk AI pendengar: gambar + alarm
+
+    def ganti_model_semua() -> int:
+        """Model baru dipasang superadmin: semua kamera yang berjalan memakainya mulai penilaian berikutnya."""
+        n = 0
+        for sesi in list(sesi_aktif.values()):
+            engine = getattr(sesi, "engine", None)
+            if engine is not None and hasattr(engine, "ganti_model"):
+                pasang_posisi(engine, getattr(engine, "posisi_cloud", "dada"))
+                n += 1
+        return n
     cincin = CincinSuara(toko)                                # suara beberapa detik terakhir di memori, hanya untuk sekolah yang menyalakan
     app.state.cincin_suara = cincin
     app.state.hub, app.state.registri = hub, registri
@@ -288,11 +305,13 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
         """Model untuk posisi kamera (sama dengan pilihan Posisi kamera di aplikasi lokal)."""
         if not hasattr(engine, "ganti_model"):
             return
-        from sahabat.profil_kamera import model_untuk
-        models = model_untuk(posisi)
+        models = model_kamera(posisi)
         engine.ganti_model(models.violence, models.fall)
+        engine.posisi_cloud = posisi
         if hasattr(engine, "atur_profil"):
             engine.atur_profil(models.confirm_window_s, posisi == "dekat")
+
+    app.state.ganti_model_semua = ganti_model_semua
 
     async def buka_sesi(sekolah_id: int, perangkat: dict, kamera: tuple[str, str]) -> SesiKamera:
         """Riwayat bersama sekolah + mesin baru untuk kamera ini. Bila gagal, semuanya dikembalikan."""

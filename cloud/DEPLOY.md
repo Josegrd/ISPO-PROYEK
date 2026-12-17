@@ -290,6 +290,26 @@ Mati sampai dua hal terpenuhi: minimal satu kunci penyedia ada di server, dan ad
   tidak ada di server ini.
 - Mematikan Simpan klip otomatis mematikan AI. Kuota habis = tidak ada gambar yang keluar, dan alarm model kita berbunyi seperti biasa.
 
+## Belajar di latar (latih ulang penilai kekerasan tiap malam)
+
+- Tiap malam pukul 02.00 WIB server melatih ulang penilai kekerasan dari bahan latih AI (`/data/latih_ai`), di proses terpisah dengan
+  2 thread. Hanya jawaban AI yang yakin (>= 0,8) dan bukan dari suara yang dipakai. Kejadian 7 hari terakhir disisihkan untuk menguji.
+  Latih baru jalan bila ada minimal 30 kejadian latih berumur lebih dari 7 hari (5 di antaranya kekerasan) dan 10 kejadian uji.
+- **Bekal latih wajib disalin sekali** (dibuat di laptop: `python -m latih.bekal D:/sahabat-data --cek-ulang`, ±97 MB, tidak ada di git):
+  ```bash
+  scp models/bekal/bekal-kekerasan-1.joblib root@VPS:/tmp/
+  docker compose cp /tmp/bekal-kekerasan-1.joblib cloud:/data/bekal/bekal-kekerasan-1.joblib   # folder /data/bekal dibuat server saat mulai
+  ```
+  Server hanya memuat bekal yang SHA-256-nya sama dengan `SHA_BEKAL` di `cloud/belajar.py` (berkas joblib = pickle).
+- Gerbang: di tiap tolok ukur lama (RLVS uji, AIRTLab uji, bus uji, UT) kekerasan yang terdeteksi tidak boleh turun dan alarm keliru tidak boleh
+  naik dibanding model terpasang, dan di data sekolah 7 hari terakhir model baru harus lebih cocok dengan AI. Replay sesi webcam lama dan regresi
+  NTU tidak ikut (hanya di laptop).
+- Model yang dipakai kamera ada di volume (`/data/model`, versi di `/data/model/versi`), jadi tidak hilang saat deploy ulang. Bila image membawa
+  model bawaan baru, model itu dipasang otomatis kecuali yang terpasang adalah hasil belajar.
+- Panel Superadmin -> Belajar di latar: hasil latih terakhir, tabel angka lama -> baru, tombol Pasang (hanya versi yang lolos gerbang),
+  Latih sekarang, dan Kembalikan model sebelumnya. Memasang langsung berlaku untuk semua kamera yang menyala.
+- Mematikan jadwal malam: `SAHABAT_BELAJAR=0` (tombol Latih sekarang tetap ada).
+
 ## Mengumpulkan data latih (pose bullying yang terlewat)
 - **Tombol "Simpan kejadian terlewat"** (baris atas halaman guru): bila guru melihat bullying yang tidak membunyikan alarm, ±30 detik terakhir
   kamera itu disimpan sebagai klip berlabel *terlewat* dan ditandai kejadian benar. Butuh Simpan klip aktif (persetujuan orang tua). Satu kali

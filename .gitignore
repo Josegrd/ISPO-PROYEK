@@ -2,6 +2,7 @@
 runtime/
 models/whisper-base/
 models/wajah/
+models/bekal/
 models/violence_model_dekat.joblib
 models/versi/
 models/aktif.json
