@@ -126,13 +126,14 @@ class Hub:
         info = self._kamera.get(sekolah_id, {}).get(kunci)
         if info is None or not status.get("ok") or "bar" not in status:
             return
-        info["status"] = {k: status[k] for k in ("bar", "text", "fps", "people", "slow", "alarm_seq", "slow_text") if k in status}
+        info["status"] = {k: status[k] for k in ("bar", "text", "fps", "people", "slow", "alarm_seq", "slow_text", "jenis_alarm")
+                          if k in status}
         sekarang = self._clock()
         waktu, bar, alarm = self._terakhir.get((sekolah_id, kunci), (-1e9, None, -1))
         penting = status["bar"] != bar or status.get("alarm_seq") != alarm
         if penting and status["bar"] in ("jatuh", "kekerasan") and self.pada_alarm is not None:
             try:
-                self.pada_alarm(sekolah_id, status["bar"], info["nama"], time.time())
+                self.pada_alarm(sekolah_id, status.get("jenis_alarm") or status["bar"], info["nama"], time.time())
             except Exception:                                  # pemberi kabar tidak boleh mengganggu penyiaran status
                 pass
         if not penting and sekarang - waktu < self.jeda_s:

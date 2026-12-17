@@ -342,9 +342,10 @@ class Engine:
             self._report("riwayat")
         return record_ids
 
-    def tambah_alarm(self, t: float, kind: str, ai: dict | None = None) -> bool:
+    def tambah_alarm(self, t: float, kind: str, ai: dict | None = None, jenis: str | None = None) -> bool:
         """Alarm dari penilai luar (AI penentu yang memindai kamera, versi cloud): berbunyi seketika dan dicatat di Riwayat dengan
-        sumber "ai" beserta alasan AI. False bila sudah ada alarm yang belum diperiksa (tidak menumpuk alarm untuk momen yang sama)."""
+        sumber "ai" beserta alasan AI. False bila sudah ada alarm yang belum diperiksa (tidak menumpuk alarm untuk momen yang sama).
+        `jenis` mengganti jenis kejadian di Riwayat (mis. "kerumunan"); layar tetap memakai bilah jatuh/kekerasan."""
         if kind not in ("fall", "violence"):
             return False
         with self._lock:
@@ -355,7 +356,7 @@ class Engine:
             self._alarm_seq += 1
         if self.riwayat is not None:
             try:
-                jenis = "jatuh" if kind == "fall" else "kekerasan"
+                jenis = jenis or ("jatuh" if kind == "fall" else "kekerasan")
                 if self.kamera[0]:
                     rec = self.riwayat.event(t, jenis, "none", (), "ai", kamera=self.kamera[0], kamera_nama=self.kamera[1])
                 else:

@@ -4,6 +4,9 @@ Tiga cara (dipilih superadmin per akun, dibaca ulang tiap beberapa detik, jadi b
 - penuh: alarm kekerasan dari model kita DITAHAN sampai AI menjawab, lalu hanya diredam bila AI yakin itu bukan kekerasan.
   Selain itu kamera DIPINDAI berkala saat ada >= 2 orang yang bergerak (dan segera saat skor model kita mulai naik), supaya
   kejadian yang terlewat oleh model kita tetap bisa dibunyikan oleh AI. Inilah yang membuat ketepatan tidak lagi dibatasi model kita.
+  Kerumunan: >= 4 orang berdekatan (dalam sekitar satu tinggi badan dari satu orang di tengah) selama >= 4 detik juga dipindai, dengan
+  pertanyaan khusus: apakah ada siswa yang dikerubungi, dipojokkan, dipalak, atau dikeroyok. Kerumunan yang tetap ada (mis. kelas)
+  dipindai makin jarang (1, 2, 4, ... sampai 10 menit) sampai bubar, jadi biayanya kecil.
 - ragu: hanya alarm model kita yang diperiksa AI (tanpa pindai berkala). Langkah tengah saat model kita sudah cukup pintar.
 - catat: model kita yang memutuskan; AI hanya mencatat pendapatnya (perilaku lama).
 
@@ -45,6 +48,18 @@ PROMPT_PINDAI = (
 )
 KEJADIAN_PINDAI = ("kekerasan", "jatuh", "bukan", "tidak_yakin")
 
+PROMPT_KERUMUNAN = (
+    "Anda membantu guru memantau kamera sekolah. Gambar-gambar berikut berurutan dari satu kamera (sekitar 4 detik); wajah sengaja "
+    "dipikselkan. Ada sekelompok orang berkumpul berdekatan. Apakah ini PERUNDUNGAN BERKELOMPOK: satu orang dikerubungi atau "
+    "dikepung, dipojokkan ke dinding/sudut, dipalak, didorong-dorong, ditarik, barangnya direbut, atau dikeroyok, sementara ia tampak "
+    "terdesak atau menghindar? Berkumpul biasa (mengobrol, belajar kelompok, duduk di kelas, antre, menonton HP bersama, bermain, "
+    "berfoto, merayakan) BUKAN kejadian. Jangan menebak identitas siapa pun. Jawab HANYA satu objek JSON: "
+    '{"kejadian": "kerumunan" | "kekerasan" | "jatuh" | "bukan" | "tidak_yakin", "keyakinan": angka 0 sampai 1, '
+    '"alasan": paling banyak 20 kata bahasa Indonesia berdasarkan yang terlihat}. "kerumunan" = perundungan berkelompok tanpa '
+    'pukulan jelas; "kekerasan" = ada pukulan, tendangan, atau dorongan keras. Bila gambar kurang jelas atau Anda ragu, jawab "tidak_yakin".'
+)
+KEJADIAN_KERUMUNAN = ("kerumunan",) + KEJADIAN_PINDAI
+
 MODE_CACHE_S = 3.0
 PINDAI_S = 3.0                  # jeda minimal antar pindai berkala satu kamera
 JEDA_CALON_S = 1.5              # jeda minimal pindai karena skor model kita mulai naik
@@ -55,21 +70,48 @@ JEDA_SETELAH_ALARM_S = 20.0     # setelah AI membunyikan alarm, pindai berhenti 
 SESUDAH_PINDAI_S = 1.0          # tunggu frame sesudah momen pindai
 N_PINDAI = 4
 TENGGAT_PINDAI_S = 25.0
+KERUMUNAN_MIN = 4               # orang dalam satu kerumunan (termasuk yang di tengah)
+JARAK_KERUMUNAN = 1.0           # jarak pusat badan maksimal, dikali rata-rata tinggi badan kedua orang
+SKALA_MIRIP = 0.5               # tinggi badan dua orang minimal setengahnya (bukan orang jauh yang kebetulan bertumpuk di gambar)
+KERUMUNAN_S = 4.0               # kerumunan harus bertahan sekian detik sebelum dipindai
+KEDIP_S = 1.5                   # kerumunan yang hilang sebentar (orang tertutup) masih dianggap sama
+BUBAR_S = 10.0                  # kerumunan dianggap bubar sesudah tidak terlihat sekian detik: jeda pindai kembali pendek
+JEDA_KERUMUNAN_S = 60.0         # jeda pindai kerumunan yang sama, berlipat dua tiap kali sampai JEDA_KERUMUNAN_MAKS_S
+JEDA_KERUMUNAN_MAKS_S = 600.0
+SEBELUM_KERUMUNAN_S = 3.0
 
 
-def parse_pindai(teks: str) -> tuple[str, float, str]:
+def parse_pindai(teks: str, boleh: tuple[str, ...] = KEJADIAN_PINDAI) -> tuple[str, float, str]:
     match = re.search(r"\{.*\}", teks or "", re.DOTALL)
     try:
         data = json.loads(match.group(0)) if match else None
     except ValueError:
         data = None
-    if not isinstance(data, dict) or data.get("kejadian") not in KEJADIAN_PINDAI:
+    if not isinstance(data, dict) or data.get("kejadian") not in boleh:
         return "tidak_yakin", 0.0, "jawaban model tidak sah"
     try:
         yakin = min(1.0, max(0.0, float(data.get("keyakinan", 0.0))))
     except (TypeError, ValueError):
         yakin = 0.0
     return data["kejadian"], yakin, str(data.get("alasan", ""))[:ai_penilai.MAX_ALASAN]
+
+
+def parse_kerumunan(teks: str) -> tuple[str, float, str]:
+    return parse_pindai(teks, KEJADIAN_KERUMUNAN)
+
+
+def ukuran_kerumunan(posisi: list[tuple[float, float, float]]) -> int:
+    """Kerumunan terbesar: jumlah orang yang pusat badannya dekat dengan satu orang (dia sendiri ikut dihitung). posisi = (x, y, tinggi).
+    Hanya orang dengan tinggi badan sebanding yang dihitung dekat, supaya orang di depan dan di belakang yang bertumpuk di gambar tidak
+    dianggap berkerumun."""
+    terbesar = 0
+    for xi, yi, hi in posisi:
+        n = 0
+        for xj, yj, hj in posisi:
+            if min(hi, hj) / max(hi, hj) >= SKALA_MIRIP and np.hypot(xj - xi, yj - yi) <= JARAK_KERUMUNAN * (hi + hj) / 2:
+                n += 1
+        terbesar = max(terbesar, n)
+    return terbesar
 
 
 def isi_gambar(frames: list[bytes], teks: str, detail: str = "") -> list[dict]:
@@ -120,6 +162,10 @@ class Penentu(Verifikator):
         self._pindai_terakhir = float("-inf")
         self._diam_sampai = float("-inf")
         self._jejak: dict[int, deque] = {}
+        self._kerumunan_sejak: float | None = None
+        self._kerumunan_akhir = float("-inf")
+        self._kerumunan_berikut = float("-inf")
+        self._kerumunan_jeda = JEDA_KERUMUNAN_S
 
     # ---- mode -----------------------------------------------------------------------------------
 
@@ -178,6 +224,7 @@ class Penentu(Verifikator):
         """Dipanggil tiap frame sesudah mesin menilai. Memutuskan apakah momen ini perlu dipindai AI (hanya mode penuh)."""
         if self.mode() != "penuh":
             self._jejak.clear()
+            self._kerumunan_sejak = None
             return
         terbaru = self._ambil(kamera, t - 0.3, t + 0.01)
         if not terbaru:
@@ -185,12 +232,13 @@ class Penentu(Verifikator):
         overlay = terbaru[-1][2] or {}
         orang = overlay.get("orang") or []
         skor = float((overlay.get("skor") or {}).get("kekerasan") or 0.0)
-        gerak, cukup = 0.0, 0
+        gerak, cukup, posisi = 0.0, 0, []
         for p in orang:
             pos = _pusat(p.get("kp"), p.get("conf"))
             if pos is None or p.get("id") is None:
                 continue
             cukup += 1
+            posisi.append(pos)
             dq = self._jejak.setdefault(int(p["id"]), deque(maxlen=30))
             dq.append((t, *pos))
             lama = next((x for x in dq if t - x[0] <= 0.9), None)
@@ -198,22 +246,40 @@ class Penentu(Verifikator):
                 gerak = max(gerak, float(np.hypot(pos[0] - lama[1], pos[1] - lama[2])) / pos[2])
         for i in [i for i, dq in self._jejak.items() if t - dq[-1][0] > 3.0]:
             del self._jejak[i]
+        self._amati_kerumunan(t, posisi)
         if alarm_aktif or self._pindai_jalan or t < self._diam_sampai:
             return
         sejak = t - self._pindai_terakhir
         if skor >= PROB_CALON and sejak >= JEDA_CALON_S:
             pemicu = "calon"
+        elif (self._kerumunan_sejak is not None and t - self._kerumunan_sejak >= KERUMUNAN_S and t >= self._kerumunan_berikut
+              and sejak >= PINDAI_S):
+            pemicu = "kerumunan"
         elif cukup >= 2 and gerak >= GERAK_MIN and sejak >= PINDAI_S:
             pemicu = "pindai"
         else:
             return
         if not self.siap_menerima():
             return
+        if pemicu == "kerumunan":                         # kerumunan yang sama dipindai makin jarang sampai bubar
+            self._kerumunan_berikut = t + self._kerumunan_jeda
+            self._kerumunan_jeda = min(self._kerumunan_jeda * 2, JEDA_KERUMUNAN_MAKS_S)
         self._pindai_jalan, self._pindai_terakhir = True, t
         try:
             self._pool.submit(self._kerja_pindai, t, kamera, pemicu, skor)
         except RuntimeError:                              # sudah ditutup
             self._pindai_jalan = False
+
+    def _amati_kerumunan(self, t: float, posisi: list) -> None:
+        if ukuran_kerumunan(posisi) >= KERUMUNAN_MIN:
+            if self._kerumunan_sejak is None:
+                self._kerumunan_sejak = t
+            self._kerumunan_akhir = t
+            return
+        if self._kerumunan_sejak is not None and t - self._kerumunan_akhir > KEDIP_S:
+            self._kerumunan_sejak = None
+        if t - self._kerumunan_akhir > BUBAR_S:
+            self._kerumunan_jeda, self._kerumunan_berikut = JEDA_KERUMUNAN_S, float("-inf")
 
     def ambil_alarm(self) -> list[dict]:
         out = []
@@ -227,16 +293,18 @@ class Penentu(Verifikator):
         try:
             while self._clock() < t + SESUDAH_PINDAI_S:
                 self._sleep(0.1)
-            rekaman = self._ambil(kamera, t - 2.0, t + SESUDAH_PINDAI_S)
+            kerumunan = pemicu == "kerumunan"
+            rekaman = self._ambil(kamera, t - (SEBELUM_KERUMUNAN_S if kerumunan else 2.0), t + SESUDAH_PINDAI_S)
             frames = siapkan_frame(rekaman, t - 0.5, n=N_PINDAI)
             if not frames or not self._kuota():
                 return
 
             def perlu_kuat(j):                            # yang mencurigakan atau ragu dikonfirmasi; "bukan" cukup sekali
-                return j.kejadian in ("kekerasan", "jatuh", "tidak_yakin")
+                return j.kejadian in ("kekerasan", "jatuh", "kerumunan", "tidak_yakin")
 
-            jawaban, tingkat = self.bertingkat(frames, PROMPT_PINDAI, parse_pindai, self._clock() + TENGGAT_PINDAI_S, perlu_kuat)
-            if jawaban.kejadian in ("kekerasan", "jatuh") and jawaban.keyakinan >= AMBANG_ALARM:
+            prompt, parse = (PROMPT_KERUMUNAN, parse_kerumunan) if kerumunan else (PROMPT_PINDAI, parse_pindai)
+            jawaban, tingkat = self.bertingkat(frames, prompt, parse, self._clock() + TENGGAT_PINDAI_S, perlu_kuat)
+            if jawaban.kejadian in ("kekerasan", "jatuh", "kerumunan") and jawaban.keyakinan >= AMBANG_ALARM:
                 self._diam_sampai = self._clock() + JEDA_SETELAH_ALARM_S
                 self._alarm.put({"jenis": jawaban.kejadian, "kejadian": jawaban.kejadian, "keyakinan": round(jawaban.keyakinan, 2),
                                  "alasan": jawaban.alasan, "model": getattr(jawaban, "model_dipakai", ""), "pemicu": pemicu})

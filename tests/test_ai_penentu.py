@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 
 from cloud.ai_cloud import AiCloud
-from cloud.ai_penentu import Penentu, parse_pindai
+from cloud.ai_penentu import Penentu, parse_kerumunan, parse_pindai, ukuran_kerumunan
 from cloud.ai_router import Penyedia, Router, SemuaGagal
 from cloud.data_latih import DataLatih
 from cloud.sesi_kamera import buat_riwayat
@@ -29,6 +29,7 @@ class Palsu:
 
     def __call__(self, model, content, kunci, url, timeout=20.0):
         self.panggilan.append({"url": url, "model": model, "kunci": kunci,
+                               "teks": " ".join(c.get("text", "") for c in content if c.get("type") == "text"),
                                "gambar": sum(c.get("type") == "image_url" for c in content),
                                "detail": [c["image_url"].get("detail") for c in content if c.get("type") == "image_url"]})
         isi = self.per_url[url]
@@ -309,3 +310,138 @@ def test_a_camera_session_feeds_the_decider_each_frame_and_sounds_and_stores_its
     kejadian = toko.daftar_kejadian(1)
     assert riwayat.list()[0]["sumber"] == "ai"
     assert kejadian[0]["jenis"] == "jatuh" and kejadian[0]["sumber"] == "ai"         # masuk tabel kejadian (dan WhatsApp)
+
+
+# ------------------------------------------------------------------------------------------ kerumunan
+class Segera:
+    """Pengganti kolam pekerja: pindai dijalankan langsung, supaya urutan pindai bisa diuji tanpa menunggu."""
+
+    def submit(self, f, *a):
+        f(*a)
+
+    def shutdown(self, *a, **k):
+        pass
+
+
+def kumpul(riwayat, v, t0, detik, xs, langkah=0.5):
+    """Orang berdiri diam di posisi xs selama `detik`; tiap frame masuk Riwayat lalu diamati penentu."""
+    k = 0
+    while k * langkah < detik:
+        t = t0 + k * langkah
+        riwayat.frame(t, jpeg(), kamera="", overlay={"orang": [orang(i + 1, x) for i, x in enumerate(xs)], "ukuran": [160, 90],
+                                                     "skor": {"kekerasan": 0.0}})
+        v.amati(t, "", False)
+        k += 1
+    return t0 + k * langkah
+
+
+RAPAT = [40, 55, 70, 85]                     # tinggi badan 64: semua dalam satu tinggi badan dari orang kedua
+TERSEBAR = [10, 120, 250, 380]
+
+
+def test_crowd_size_counts_people_around_one_person_of_similar_size():
+    assert ukuran_kerumunan([(x, 45, 64) for x in RAPAT]) == 4
+    assert ukuran_kerumunan([(x, 45, 64) for x in TERSEBAR]) == 1
+    assert ukuran_kerumunan([(50, 45, 64), (60, 45, 64), (70, 45, 64), (55, 40, 20), (65, 40, 20)]) == 3   # orang jauh di belakang
+    assert ukuran_kerumunan([]) == 0
+
+
+def test_four_people_staying_together_are_asked_the_crowd_question_and_can_sound_a_crowd_alarm(sekolah):
+    toko, riwayat, tmp_path = sekolah
+    palsu = Palsu({"u-sumo": {"kejadian": "kerumunan", "keyakinan": 0.8, "alasan": "dikepung"},
+                   "u-oa": {"kejadian": "kerumunan", "keyakinan": 0.85, "alasan": "satu siswa dipojokkan"}})
+    v = penentu(toko, riwayat, palsu, tmp_path)
+    v._pool = Segera()
+    t0 = time.monotonic() - 30.0
+    kumpul(riwayat, v, t0, 3.5, RAPAT)
+    assert palsu.panggilan == []                                                 # belum 4 detik
+    kumpul(riwayat, v, t0 + 3.5, 1.0, RAPAT)
+    alarm = v.ambil_alarm()
+    assert [a["jenis"] for a in alarm] == ["kerumunan"] and alarm[0]["pemicu"] == "kerumunan" and alarm[0]["keyakinan"] == 0.85
+    assert "PERUNDUNGAN BERKELOMPOK" in palsu.panggilan[0]["teks"] and len(palsu.panggilan) == 2
+    r = toko.ringkasan_ai(0)
+    assert r["kerumunan"] == {"kerumunan": 1} and r["tegas"] == 0 and r["ai_saja"] == 0     # bukan pertanyaan model kita
+    v.tutup()
+
+
+def test_a_crowd_that_stays_is_scanned_less_and_less_until_it_breaks_up(sekolah):
+    toko, riwayat, tmp_path = sekolah
+    palsu = Palsu({"u-sumo": {"kejadian": "bukan", "keyakinan": 0.9, "alasan": "belajar kelompok"}, "u-oa": {"kejadian": "bukan"}})
+    v = penentu(toko, riwayat, palsu, tmp_path)
+    v._pool = Segera()
+    t0 = time.monotonic() - 1000.0
+    def kerumunan():
+        return sum("PERUNDUNGAN BERKELOMPOK" in p["teks"] for p in palsu.panggilan)
+
+    t = kumpul(riwayat, v, t0, 300.0, RAPAT)                                    # dipindai pada detik 4, 64, dan 184
+    assert kerumunan() == 3 == len(palsu.panggilan)
+    t = kumpul(riwayat, v, t, 12.0, TERSEBAR)                                   # bubar (perpindahannya memicu pindai gerak biasa)
+    kumpul(riwayat, v, t, 5.0, RAPAT)                                           # berkumpul lagi: jeda kembali pendek
+    assert kerumunan() == 4 and v.ambil_alarm() == []
+    assert toko.ringkasan_ai(0)["kerumunan"] == {"bukan": 4}
+    v.tutup()
+
+
+@pytest.mark.parametrize("keadaan", ["ragu", "tersebar", "tiga_orang"])
+def test_no_crowd_scan_outside_full_mode_or_without_four_people_together(sekolah, keadaan):
+    toko, riwayat, tmp_path = sekolah
+    palsu = Palsu({"u-sumo": {"kejadian": "kerumunan", "keyakinan": 0.9}, "u-oa": {"kejadian": "kerumunan", "keyakinan": 0.9}})
+    if keadaan == "ragu":
+        toko.atur_ai_mode(1, "ragu")
+    v = penentu(toko, riwayat, palsu, tmp_path)
+    v._pool = Segera()
+    xs = {"tersebar": TERSEBAR, "tiga_orang": RAPAT[:3]}.get(keadaan, RAPAT)
+    kumpul(riwayat, v, time.monotonic() - 30.0, 10.0, xs)
+    assert palsu.panggilan == [] and v.ambil_alarm() == []
+    v.tutup()
+
+
+def test_parse_crowd_answer_accepts_crowd_and_the_scan_labels():
+    assert parse_kerumunan('{"kejadian": "kerumunan", "keyakinan": 0.7, "alasan": "dikepung"}') == ("kerumunan", 0.7, "dikepung")
+    assert parse_kerumunan('{"kejadian": "kekerasan", "keyakinan": 0.7}')[0] == "kekerasan"
+    assert parse_pindai('{"kejadian": "kerumunan"}')[0] == "tidak_yakin"         # pindai biasa tidak mengenal kerumunan
+
+
+def test_a_crowd_alarm_shows_its_own_text_is_stored_as_a_crowd_and_reaches_whatsapp_as_one(sekolah):
+    from cloud.hub import Hub
+    from cloud.sesi_kamera import TEKS_KERUMUNAN, SesiKamera
+
+    toko, riwayat, _ = sekolah
+
+    class AiTiruan:
+        menahan = False
+
+        def siap_menerima(self):
+            return False
+
+        def ajukan(self, *a):
+            return False
+
+        def selesai(self):
+            return []
+
+        def __init__(self):
+            self.alarm = [{"jenis": "kerumunan", "kejadian": "kerumunan", "keyakinan": 0.8, "alasan": "dipojokkan",
+                           "model": "sumopod/x", "pemicu": "kerumunan"}]
+
+        def amati(self, t, kamera, alarm_aktif):
+            pass
+
+        def ambil_alarm(self):
+            out, self.alarm = self.alarm, []
+            return out
+
+    jam = [100.0]
+    mesin = Engine(Config(), None, PoseKosong(), riwayat=riwayat)
+    mesin.ai = AiTiruan()
+    sesi = SesiKamera(mesin, riwayat, toko, toko.perangkat_browser(1), clock=lambda: jam[0])
+    sesi.proses(jpeg())
+    jam[0] += 0.5
+    st = sesi.proses(jpeg())
+    assert (st["bar"], st["text"], st["jenis_alarm"]) == ("kekerasan", TEKS_KERUMUNAN, "kerumunan")
+    assert riwayat.list()[0]["jenis"] == "kerumunan" and toko.daftar_kejadian(1)[0]["jenis"] == "kerumunan"
+    wa = []
+    hub = Hub(pada_alarm=lambda sid, jenis, nama, t: wa.append(jenis))
+    hub.kamera_muncul(1, "k", "Kelas 7A", "browser")
+    hub.status(1, "k", st)
+    assert wa == ["kerumunan"]

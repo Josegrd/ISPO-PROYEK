@@ -95,7 +95,7 @@
   }
 
   const LABEL_SUARA = { kata_kasar: "kata kasar", ejekan: "ejekan", ancaman: "ancaman", pengucilan: "pengucilan",
-    minta_tolong: "minta tolong", teriak: "jeritan", tangis: "tangisan", bukan: "bukan", tidak_yakin: "ragu" };
+    minta_tolong: "minta tolong", teriak: "jeritan", tangis: "tangisan", bukan: "bukan", tidak_yakin: "ragu", kerumunan: "dikerubungi", kekerasan: "kekerasan", jatuh: "jatuh", galat: "galat" };
 
   function persen(a, b) { return b ? Math.round((100 * a) / b) + "%" : "-"; }
 
@@ -122,6 +122,8 @@
         `token ${r.token_masuk + r.token_keluar}` : "belum ada penilaian AI."));
       const suara = Object.entries(r.suara || {});
       if (suara.length) p.append(document.createTextNode(" · suara: " + suara.map(([k, n]) => `${LABEL_SUARA[k] || k} ${n}`).join(", ")));
+      const kerumunan = Object.entries(r.kerumunan || {});
+      if (kerumunan.length) p.append(document.createTextNode(" · kerumunan: " + kerumunan.map(([k, n]) => `${LABEL_SUARA[k] || k} ${n}`).join(", ")));
       box.append(p);
     }
     const mb = (ai.latih.byte / 1048576).toFixed(1);

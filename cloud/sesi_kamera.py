@@ -31,6 +31,7 @@ TINGKAT = "kepala"
 SEBELUM_TERLEWAT_S, SESUDAH_TERLEWAT_S, JEDA_TERLEWAT_S = 30.0, 3.0, 10.0
 ALARM_OTOMATIS_S = 5.0          # bila sekolah memilih: alarm kembali normal sendiri sesudah sekian detik
 CEK_PILIHAN_S = 3.0
+TEKS_KERUMUNAN = "KERUMUNAN MENCURIGAKAN: ADA SISWA YANG DIKERUBUNGI"
 
 
 class RiwayatSamar(Riwayat):
@@ -99,6 +100,7 @@ class SesiKamera:
         self.simpan_kerangka = False                      # CCTV: kerangka disimpan untuk digambar di kartu (tidak ikut disiarkan tiap status)
         self.bingkai_terakhir: tuple[bytes, list, list] | None = None      # (gambar, ukuran, orang) dari frame yang SAMA
         self._alarm_luar: queue.SimpleQueue = queue.SimpleQueue()            # alarm dari AI pendengar (utas lain), dibunyikan di proses()
+        self._alarm_kerumunan = None                      # kejadian alarm yang dibunyikan AI karena kerumunan (layar dan WA memakai jenisnya)
 
     def tampilkan(self, jpeg: bytes) -> None:
         """Frame yang baru masuk, langsung bisa disiarkan ke penonton tanpa menunggu penilaian (dua hal yang terpisah)."""
@@ -125,6 +127,11 @@ class SesiKamera:
         self._status = {"ok": True, "bar": snap.bar, "text": snap.text, "fps": round(float(snap.fps), 1),
                         "people": int(snap.people), "slow": bool(snap.slow), "alarm_seq": int(snap.alarm_seq),
                         "slow_text": snap.slow_text}
+        if self._alarm_kerumunan is not None:
+            if self.engine.alarm.active is not self._alarm_kerumunan:
+                self._alarm_kerumunan = None                      # sudah diperiksa guru atau kembali normal
+            elif snap.bar == "kekerasan":                         # frame tempat alarm dipasang masih menampilkan bilah sebelumnya
+                self._status["text"], self._status["jenis_alarm"] = TEKS_KERUMUNAN, "kerumunan"
         if kerangka or self.simpan_kerangka:
             ukuran = [int(frame.shape[1]), int(frame.shape[0])]
             orang = [{"id": int(ov.track_id), "warna": ov.color, "label": ov.label,
@@ -150,7 +157,12 @@ class SesiKamera:
         try:
             amati(t, self.engine.kamera[0], self.engine.alarm.active is not None)
             for a in ai.ambil_alarm():
-                berbunyi |= self.engine.tambah_alarm(t, "fall" if a.get("jenis") == "jatuh" else "violence", a)
+                kerumunan = a.get("jenis") == "kerumunan"
+                bunyi = self.engine.tambah_alarm(t, "fall" if a.get("jenis") == "jatuh" else "violence", a,
+                                                 "kerumunan" if kerumunan else None)
+                if bunyi and kerumunan:
+                    self._alarm_kerumunan = self.engine.alarm.active
+                berbunyi |= bunyi
         except Exception:
             pass
         return berbunyi

@@ -251,6 +251,12 @@ Mati sampai dua hal terpenuhi: minimal satu kunci penyedia ada di server, dan ad
   keliru model kita. Model baru dari bahan ini hanya dipasang bila lolos gerbang (tidak boleh turun di tolok ukur lama).
 - Biaya kira-kira sebanding dengan jumlah kamera × lama ramai × 20 penilaian/menit. Bila terlalu mahal: ganti cara AI ke "hanya memeriksa alarm",
   atau isi batas harian.
+- **Kerumunan (`cloud/ai_penentu.py`, hanya mode "penuh"):** >= 4 orang yang pusat badannya dalam sekitar satu tinggi badan dari satu
+  orang (dengan ukuran badan sebanding) selama >= 4 detik -> AI ditanya khusus: apakah ada yang dikerubungi, dipojokkan, dipalak, atau
+  dikeroyok. Jawaban "kerumunan" (>= 0,6, dikonfirmasi model kuat) membunyikan alarm: bilah merah bertuliskan KERUMUNAN MENCURIGAKAN,
+  Riwayat berjenis `kerumunan`, dan WhatsApp. Kerumunan yang tetap ada (kelas, kantin) dipindai lagi sesudah 1, 2, 4, ... sampai 10 menit;
+  sesudah bubar 10 detik jedanya kembali 1 menit. Penilaian kerumunan tidak ikut dihitung dalam kecocokan model kita (model kita tidak
+  punya kelas kerumunan); panel superadmin menampilkannya terpisah.
 - **Kata kasar, bullying verbal, dan suara darurat (AI pendengar, `cloud/ai_suara.py`):** Whisper di server tetap menjadi pemicu murah;
   AI yang bisa **mendengar** (bawaan `gemini/gemini-3.5-flash` lewat SumoPod, `SAHABAT_AI_MODEL_SUARA`) dipanggil hanya saat ada pemicu:
   1. Kata terdaftar dikenali -> AI mendengar ucapan itu + teks 30 detik terakhir. Peringatan dibuang hanya bila AI yakin >=0,7 itu bukan kata

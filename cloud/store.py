@@ -25,11 +25,11 @@ SESI_S = 12 * 3600
 PAIRING_S = 600
 KODE_HURUF = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"      # tanpa 0/O/1/I supaya mudah dibaca dari layar
 KODE_PANJANG = 8
-JENIS = ("jatuh", "kekerasan", "kata_kasar", "suara_darurat", "terlewat")
+JENIS = ("jatuh", "kekerasan", "kerumunan", "kata_kasar", "suara_darurat", "terlewat")
 TANDA = ("", "benar", "keliru", "tindak")
 PERAN = ("admin", "guru")
 AI_MODE = ("penuh", "ragu", "catat")         # penuh: AI penentu + pindai; ragu: AI hanya memeriksa alarm model kita; catat: AI hanya mencatat
-AI_LABEL = ("kekerasan", "jatuh", "bukan", "tidak_yakin", "galat",
+AI_LABEL = ("kekerasan", "jatuh", "bukan", "tidak_yakin", "galat", "kerumunan",
             "kata_kasar", "ejekan", "ancaman", "pengucilan", "minta_tolong", "teriak", "tangis")      # baris kedua: AI pendengar
 _ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 _EMAIL = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,190}\.[^@\s]{2,}$")
@@ -443,7 +443,7 @@ class Toko:
         if sekolah_ids is not None:
             if not sekolah_ids:
                 return {"jumlah": 0, "per_label": {}, "tegas": 0, "cocok": 0, "ai_saja": 0, "kita_saja": 0, "per_pemicu": {},
-                        "per_penyedia": [], "token_masuk": 0, "token_keluar": 0, "suara": {}}
+                        "per_penyedia": [], "token_masuk": 0, "token_keluar": 0, "suara": {}, "kerumunan": {}}
             syarat += " AND sekolah_id IN (%s)" % ",".join("?" * len(sekolah_ids))
             arg += [int(i) for i in sekolah_ids]
         with self._lock:
@@ -452,7 +452,9 @@ class Toko:
                 f"SELECT pemicu, count(*) n FROM penilaian_ai WHERE {syarat} GROUP BY pemicu", arg)}
             suara = {r["ai"]: r["n"] for r in self._db.execute(
                 f"SELECT ai, count(*) n FROM penilaian_ai WHERE {syarat} AND pemicu LIKE 'suara%' GROUP BY ai", arg)}
-            kamera = "pemicu NOT LIKE 'suara%' AND "                     # kecocokan hanya untuk penilaian gambar kamera
+            kerumunan = {r["ai"]: r["n"] for r in self._db.execute(
+                f"SELECT ai, count(*) n FROM penilaian_ai WHERE {syarat} AND pemicu = 'kerumunan' GROUP BY ai", arg)}
+            kamera = "pemicu NOT LIKE 'suara%' AND pemicu != 'kerumunan' AND "     # kecocokan: hanya pertanyaan yang sama dengan model kita
             r = self._db.execute(
                 "SELECT count(*) jumlah, "
                 f"sum(CASE WHEN {kamera}ai IN ('kekerasan','jatuh','bukan') THEN 1 ELSE 0 END) tegas, "
@@ -465,7 +467,7 @@ class Toko:
                 f"FROM penilaian_ai WHERE {syarat} AND penyedia != '' GROUP BY penyedia ORDER BY n DESC", arg)]
         return {"jumlah": r["jumlah"] or 0, "per_label": per_label, "tegas": r["tegas"] or 0, "cocok": r["cocok"] or 0,
                 "ai_saja": r["ai_saja"] or 0, "kita_saja": r["kita_saja"] or 0, "per_pemicu": per_pemicu, "per_penyedia": penyedia,
-                "token_masuk": r["tin"], "token_keluar": r["tout"], "suara": suara}
+                "token_masuk": r["tin"], "token_keluar": r["tout"], "suara": suara, "kerumunan": kerumunan}
 
     def atur_ai(self, sekolah_id: int, aktif: bool) -> dict:
         if not isinstance(aktif, bool):

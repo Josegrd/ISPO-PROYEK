@@ -28,7 +28,8 @@ from .store import Toko
 URL_FONNTE = "https://api.fonnte.com/send"
 JENIS_TEKS = {"jatuh": "JATUH terdeteksi", "kekerasan": "INDIKASI KEKERASAN terdeteksi",
               "kata_kasar": "KATA KASAR terdengar (atau bullying verbal)",
-              "suara_darurat": "SUARA DARURAT terdengar (teriakan, tangisan, atau minta tolong)"}
+              "suara_darurat": "SUARA DARURAT terdengar (teriakan, tangisan, atau minta tolong)",
+              "kerumunan": "KERUMUNAN MENCURIGAKAN (ada siswa yang dikerubungi atau dikeroyok)"}
 JEDA_KALI = {"kata_kasar": 2}          # kata kasar lebih sering berulang: jeda dua kali lipat
 ZONA = ZoneInfo("Asia/Jakarta")
 MAKS_ANTREAN = 50
