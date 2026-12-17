@@ -72,6 +72,7 @@ def daftar(lw, sekolah, nama, kelas, warna):
 @pytest.mark.parametrize("isi,alasan", [
     (foto(), "tidak ditemukan"),
     (foto((MERAH, 120, 20, 20), (HIJAU, 120, 200, 200)), "lebih dari satu"),
+    (foto((MERAH, 120, 50, 100), (HIJAU, 120, 174, 110)), "menyamping"),     # dua kotak berhimpit: telinga foto samping terbaca wajah
     (foto((MERAH, 60, 100, 100)), "terlalu kecil"),
     (foto(((34, 34, 40), 160, 100, 100)), "gelap"),
 ])

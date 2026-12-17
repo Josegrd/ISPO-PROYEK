@@ -142,6 +142,15 @@ def _potong(gambar: np.ndarray, kotak) -> np.ndarray:
     return gambar[y0:max(y0, y + h), x0:max(x0, x + w)]
 
 
+def _berhimpit(a, b, longgar: float = 0.15) -> bool:
+    """Dua kotak wajah saling menempel/menimpa (dengan kelonggaran sekian kali lebar kotak a). Pada foto samping penuh YuNet sering
+    membaca pipi dan telinga sebagai dua wajah yang berhimpit; dua orang sungguhan di satu foto biasanya berjarak."""
+    ax, ay, aw, ah = a
+    bx, by, bw, bh = b
+    m = longgar * aw
+    return ax - m < bx + bw and bx < ax + aw + m and ay - m < by + bh and by < ay + ah + m
+
+
 def cek_mutu(gambar: np.ndarray, wajah: list[Wajah]) -> tuple[Wajah | None, str]:
     """(wajah utama, "") bila foto layak didaftarkan; (None, alasan) bila tidak. Wajah lain yang jauh lebih kecil (orang di latar)
     diabaikan."""
@@ -150,6 +159,9 @@ def cek_mutu(gambar: np.ndarray, wajah: list[Wajah]) -> tuple[Wajah | None, str]
     urut = sorted(wajah, key=lambda w: w.kotak[2], reverse=True)
     utama = urut[0]
     if len(urut) > 1 and urut[1].kotak[2] >= 0.5 * utama.kotak[2]:
+        if _berhimpit(utama.kotak, urut[1].kotak):
+            return None, ("Wajah terlalu menyamping (telinga ikut terbaca sebagai wajah). Pakai foto lurus atau agak serong "
+                          "dengan kedua mata terlihat, satu orang saja.")
         return None, "Ada lebih dari satu wajah. Pakai foto satu orang saja."
     if utama.kotak[2] < LEBAR_DAFTAR_MIN:
         return None, "Wajah terlalu kecil. Pakai foto yang lebih dekat ke wajah."
