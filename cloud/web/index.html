@@ -24,6 +24,15 @@
     </form>
   </main>
 
+  <!-- Layar sambutan: tampil dulu setelah masuk, sama seperti layar awal di aplikasi lokal -->
+  <main id="sambutan" hidden>
+    <h1>SAHABAT Sekolah</h1>
+    <p id="sambutan-sekolah" class="nama-sekolah"></p>
+    <p>Peringatan dini jatuh dan indikasi kekerasan fisik. Setiap peringatan harus diperiksa guru.</p>
+    <button id="sambutan-mulai" type="button">Mulai</button>
+    <button id="sambutan-keluar" type="button">Keluar</button>
+  </main>
+
   <!-- Layar utama: sama seperti aplikasi lokal (kamera layar penuh, bar status besar di bawah) -->
   <div id="utama" hidden data-kamera="mati">
     <video id="video" playsinline muted></video>

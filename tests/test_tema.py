@@ -41,3 +41,14 @@ def test_logo_burung_hantu_ada_dan_ringan(folder):
         assert berkas.stat().st_size < 200_000, f"{nama} terlalu berat untuk dimuat tiap halaman"
     assert 'src="/static/logo.png"' in (WEB[folder] / "index.html").read_text(encoding="utf-8")
     assert "/static/logo.png" in (WEB[folder] / "tema.css").read_text(encoding="utf-8")      # layar awal dan masuk
+
+
+def test_cloud_tampilkan_sambutan_dulu_setelah_masuk():
+    html = (WEB["cloud"] / "index.html").read_text(encoding="utf-8")
+    js = (WEB["cloud"] / "app.js").read_text(encoding="utf-8")
+    assert html.index('id="masuk"') < html.index('id="sambutan"') < html.index('id="utama"')
+    assert 'id="sambutan-mulai"' in html and 'src="/static/logo.png"' in html
+    isi = js.split("async function bukaUtama()")[1].split("\n  }\n")[0]
+    assert 'layar("sambutan")' in isi and 'layar("utama")' not in isi      # kamera baru tampil setelah tombol Mulai
+    assert '$("sambutan-mulai").addEventListener("click", () => layar("utama"))' in js
+    assert "#sambutan" in (WEB["cloud"] / "tema.css").read_text(encoding="utf-8")

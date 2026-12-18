@@ -94,7 +94,7 @@ body[data-bar="jatuh"] #bar-text::before, body[data-bar="kekerasan"] #bar-text::
 }
 
 /* ---- layar mulai (lokal) dan layar masuk (cloud): langit cerah dengan bulatan warna datar ---- */
-#start-layer, #masuk {
+#start-layer, #masuk, #sambutan {
   color: var(--ink);
   background:
     radial-gradient(circle 20vmax at 6% 10%, var(--kuning) 98%, #0000 100%),
@@ -102,19 +102,19 @@ body[data-bar="jatuh"] #bar-text::before, body[data-bar="kekerasan"] #bar-text::
     radial-gradient(circle 7vmax at 90% 12%, var(--mint) 98%, #0000 100%),
     var(--langit);
 }
-#start-layer { gap: 2.2vh; }
-#start-layer h1, #form-masuk h1 { font-weight: 800; letter-spacing: -0.02em; color: var(--ink); }
-#start-layer h1 { font-size: 5.4vh; }
-#start-layer h1::before, #form-masuk h1::before {
+#start-layer, #sambutan { gap: 2.2vh; }
+#start-layer h1, #sambutan h1, #form-masuk h1 { font-weight: 800; letter-spacing: -0.02em; color: var(--ink); }
+#start-layer h1, #sambutan h1 { font-size: 5.4vh; }
+#start-layer h1::before, #sambutan h1::before, #form-masuk h1::before {
   content: ""; display: block; width: 15vh; height: 15vh; max-width: 130px; max-height: 130px; min-width: 84px; min-height: 84px;
   margin: 0 auto 2vh; background: url("/static/logo.png") center / contain no-repeat;
 }
 #form-masuk h1::before { margin: 0 0 12px; }
-#start-layer p { color: var(--ink-2); font-size: 2.4vh; line-height: 1.55; font-weight: 500; }
+#start-layer p, #sambutan p { color: var(--ink-2); font-size: 2.4vh; line-height: 1.55; font-weight: 500; }
 #start-layer .hint { color: var(--ink-2); font-size: 2vh; }
-button#start { font-size: 3.6vh; padding: 2vh 5vw; border-radius: 999px; margin: 1.4vh 0; }
-#start-devices { background: var(--putih); color: var(--ink); border: 2px solid var(--ink); box-shadow: 0 3px 0 var(--ink); border-radius: 999px; padding: 1.2vh 2.2vw; font-size: 2.2vh; }
-#start-devices:hover { background: var(--kuning-muda); }
+button#start, button#sambutan-mulai { font-size: 3.6vh; padding: 2vh 5vw; border-radius: 999px; margin: 1.4vh 0; }
+#start-devices, #sambutan-keluar { background: var(--putih); color: var(--ink); border: 2px solid var(--ink); box-shadow: 0 3px 0 var(--ink); border-radius: 999px; padding: 1.2vh 2.2vw; font-size: 2.2vh; }
+#start-devices:hover, #sambutan-keluar:hover { background: var(--kuning-muda); }
 #form-masuk, #mulai-kartu {
   background: var(--kertas); color: var(--ink); border: 3px solid var(--ink); border-radius: 24px; box-shadow: 0 6px 0 var(--ink);
 }
@@ -124,13 +124,13 @@ button#start { font-size: 3.6vh; padding: 2vh 5vw; border-radius: 999px; margin:
 #pesan-masuk { color: #b4232a; font-weight: 600; }
 
 /* ---- tombol utama (kuning) dan tombol biasa (putih), sama di mana pun ---- */
-button#start, button#mulai, button#device-apply, button#zone-save, button#kc-simpan, button#pakai-webcam, #form-masuk button[type="submit"] {
+button#start, button#sambutan-mulai, button#mulai, button#device-apply, button#zone-save, button#kc-simpan, button#pakai-webcam, #form-masuk button[type="submit"] {
   background: var(--kuning); color: var(--ink); border: 3px solid var(--ink); box-shadow: 0 4px 0 var(--ink); font-weight: 800;
 }
 button#kamera-save { background: var(--kuning) !important; color: var(--ink); border: 3px solid var(--ink); box-shadow: 0 4px 0 var(--ink); font-weight: 800; }
-button#start:hover:not(:disabled), button#mulai:hover:not(:disabled), button#device-apply:hover, button#zone-save:hover:not(:disabled),
+button#start:hover:not(:disabled), button#sambutan-mulai:hover:not(:disabled), button#mulai:hover:not(:disabled), button#device-apply:hover, button#zone-save:hover:not(:disabled),
 button#kc-simpan:hover, button#pakai-webcam:hover:not(:disabled), #form-masuk button[type="submit"]:hover { transform: translateY(-2px); box-shadow: 0 6px 0 var(--ink); }
-button#start:active, button#mulai:active, button#device-apply:active, button#zone-save:active, button#kc-simpan:active, button#kamera-save:active,
+button#start:active, button#sambutan-mulai:active, button#mulai:active, button#device-apply:active, button#zone-save:active, button#kc-simpan:active, button#kamera-save:active,
 button#pakai-webcam:active, #form-masuk button[type="submit"]:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
 #form-masuk button { border-radius: 14px; min-height: 48px; }
 
@@ -298,7 +298,7 @@ body:not([data-layar]) #mark { top: calc(2vh + 146px); }
 @media (max-width: 700px) {
   #bar-text { font-size: min(7vh, 5vw); }
   body[data-bar="jatuh"] #bar-text, body[data-bar="kekerasan"] #bar-text { font-size: min(7vh, 4.4vw); }
-  #start-layer h1 { font-size: 4.4vh; }
+  #start-layer h1, #sambutan h1 { font-size: 4.4vh; }
 }
 @media (max-width: 760px) {
   body[data-layar] #top-row button, body[data-layar] #chip { min-height: 34px; padding: 4px 10px; }
@@ -318,13 +318,13 @@ body:not([data-layar]) #mark { top: calc(2vh + 146px); }
   body[data-layar] #bar-buttons button { font-size: 15px; padding: 8px 14px; min-height: 40px; border-radius: 14px; }
 }
 @media (max-height: 520px) {
-  #start-layer { gap: 1vh; padding: 2vh 4vw; }
-  #start-layer h1::before { width: 64px; height: 64px; min-width: 0; min-height: 0; margin-bottom: 1vh; }
+  #start-layer, #sambutan { gap: 1vh; padding: 2vh 4vw; }
+  #start-layer h1::before, #sambutan h1::before { width: 64px; height: 64px; min-width: 0; min-height: 0; margin-bottom: 1vh; }
   #logo-kecil { height: 34px; }
-  #start-layer h1 { font-size: clamp(22px, 7vh, 40px); }
-  #start-layer p { font-size: clamp(13px, 4vh, 18px); }
-  button#start { font-size: clamp(16px, 6vh, 26px); padding: 1.4vh 6vw; }
-  #start-devices { font-size: clamp(12px, 4vh, 16px); }
+  #start-layer h1, #sambutan h1 { font-size: clamp(22px, 7vh, 40px); }
+  #start-layer p, #sambutan p { font-size: clamp(13px, 4vh, 18px); }
+  button#start, button#sambutan-mulai { font-size: clamp(16px, 6vh, 26px); padding: 1.4vh 6vw; }
+  #start-devices, #sambutan-keluar { font-size: clamp(12px, 4vh, 16px); }
 }
 @media (min-width: 1800px) {
   :is(#kamera-dialog, #device-dialog, #lan-dialog, #sensor-dialog) { font-size: 19px; }
@@ -343,7 +343,7 @@ body:not([data-layar]) #mark { top: calc(2vh + 146px); }
 @keyframes naik-notice { from { opacity: 0; transform: translateY(14px); } }
 
 @media (prefers-reduced-motion: no-preference) {
-  #start-layer h1::before, #form-masuk h1::before { animation: bob 3.6s ease-in-out infinite; }
+  #start-layer h1::before, #sambutan h1::before, #form-masuk h1::before { animation: bob 3.6s ease-in-out infinite; }
   body:not([data-bar="kamera_terputus"]) #dot { display: inline-block; animation: denyut 1.8s ease-in-out infinite; }
   body[data-bar="jatuh"] #bar, body[data-bar="kekerasan"] #bar { animation: kedip-alarm 0.9s ease-in-out infinite, cincin 1.3s ease-out infinite; }
   body[data-bar="jatuh"] #bar-text::before, body[data-bar="kekerasan"] #bar-text::before { display: inline-block; transform-origin: 50% 85%; animation: goyang 1.1s ease-in-out infinite; }

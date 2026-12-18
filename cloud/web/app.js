@@ -41,6 +41,7 @@
   function layar(nama) {
     document.body.dataset.layar = nama;
     $("masuk").hidden = nama !== "masuk";
+    $("sambutan").hidden = nama !== "sambutan";
     $("utama").hidden = nama !== "utama";
   }
 
@@ -60,9 +61,9 @@
     const saya = await api("/api/saya");
     if (saya.status !== 200) { keluar(false); return; }
     admin = saya.data.peran === "admin";
-    $("nama-sekolah").textContent = saya.data.sekolah;
+    $("nama-sekolah").textContent = saya.data.sekolah; $("sambutan-sekolah").textContent = saya.data.sekolah;
     $("btn-atur").hidden = !admin;
-    layar("utama");
+    layar("sambutan");                                   // setelah masuk, sambutan dulu; kamera baru tampil setelah Mulai
     hubungkanPantau();
     muatRingkasRiwayat(); clearInterval(timerRiwayat); timerRiwayat = setInterval(muatRingkasRiwayat, 20000);
     perbaruiAi(); clearInterval(timerAi); timerAi = setInterval(perbaruiAi, 120000);
@@ -785,6 +786,8 @@
   // ------------------------------------------------------------------ pasang
   $("form-masuk").addEventListener("submit", masuk);
   $("btn-keluar").addEventListener("click", () => keluar(true));
+  $("sambutan-mulai").addEventListener("click", () => layar("utama"));
+  $("sambutan-keluar").addEventListener("click", () => keluar());
   $("mulai").addEventListener("click", () => mulai($("pilih-webcam").value || undefined));
   $("pakai-webcam").addEventListener("click", () => { $("dlg-kamera").close(); mulai($("pilih-webcam").value || undefined); });
   $("pilih-sumber").addEventListener("click", bukaKamera);
