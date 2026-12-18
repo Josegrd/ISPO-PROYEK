@@ -12,6 +12,18 @@ Dibuktikan pada papan ESP32-S3 (revisi v0.2, flash 16 MB) dengan firmware RuView
 3. Tunggu ±30 detik, lalu di dialog yang sama tekan **Cari papan di jaringan** dan **Tambah**. Papan didaftarkan lewat **node ID** (bukan alamat IP), jadi tetap dikenali
    walau alamatnya berganti. Beri node ID berbeda untuk tiap papan di jaringan yang sama.
 
+**Papan yang sudah berisi RuView, pindah WiFi atau komputer:** di halaman yang sama centang **hanya ganti WiFi, alamat, dan nomor papan**. Hanya pengaturan
+(24 KB) yang ditulis, programnya tetap; selesai dalam hitungan detik. Pilihan ini juga satu-satunya yang tersedia bila firmware belum ditaruh di server.
+Halaman ini harus dibuka di Chrome atau Edge biasa; jendela browser di dalam aplikasi lain sering tidak bisa memilih port COM ("Pemasangan dibatalkan").
+
+**Windows: izinkan UDP 5005 masuk.** Bila WiFi tercatat sebagai jaringan *Publik*, Windows Firewall menolak paket papan walau papan sudah tersambung
+(papan "tanpa data", padahal log papan menulis `UDP sender initialized`). Di PowerShell sebagai Administrator:
+`New-NetFirewallRule -DisplayName "SAHABAT sensor ESP32 (UDP 5005)" -Direction Inbound -Protocol UDP -LocalPort 5005 -RemoteAddress LocalSubnet -Program "<python penghubung>" -Action Allow`
+
+**WiFi yang sepi:** papan hanya bisa mengukur bingkai WiFi yang sampai kepadanya. Diukur 18 Des 2026 di WiFi rumah yang sepi: tanpa lalu lintas hanya ±0,6 bingkai CSI
+per detik. Karena itu penghubung otomatis mengirim paket kecil (1 byte, 50 per detik) ke tiap papan RuView di jaringan lokal; hasilnya ±29 bingkai per detik.
+Atur dengan `SAHABAT_PANCING_HZ` (0 = mati, paling tinggi 100).
+
 Catatan jujur: pemasangan dari browser sudah diuji bagian-bagiannya (encoder konfigurasi identik byte demi byte dengan skrip resmi, firmware terverifikasi checksum, penemuan papan dan
 pendaftaran diuji dengan papan asli), tetapi **penulisan ke papan lewat Web Serial belum bisa saya uji sendiri** (butuh izin port dari tangan manusia). Bila gagal, jalur terminal di bawah tetap berlaku.
 **Jangan memakai alamat siaran (x.x.x.255) sebagai tujuan:** diuji pada papan asli, paket yang sampai turun dari ±10 per detik (alamat komputer) menjadi ±0,2 per detik, sehingga sensor sering "tanpa data" dan kalibrasi gagal. Beri komputer penghubung alamat tetap di router (reservasi DHCP); bila alamatnya berubah, ulangi pemasangan papan.
@@ -83,6 +95,19 @@ Hentikan penghubung dan SAHABAT dulu (port 5005 harus bebas). Lalu, di terminal 
 Hasil uji berisi dua blok: skor buatan kita dan deteksi bawaan RuView. Lolos hanya bila AUC ≥ 0,85 dan p < 0,01 di kedua putaran. Kalau tidak lolos, geser papan atau
 router (1-1,5 m di atas lantai, antena bebas, jauh dari logam, tidak di dalam tanah atau air) lalu ulangi. Jangan dipakai sebagai dasar keputusan sebelum lolos.
 
+Dari web juga bisa: tombol **Kamera** → **Sensor WiFi** → **Setel awal** pada papan (penghubung tetap jalan; aba-aba 8 detik lalu 30 detik tenang).
+
+## Kaitkan papan ke kamera (opsional)
+Di dialog **Zona dan posisi** kamera, centang papan di **Sensor WiFi terkait** lalu Simpan. Akibatnya:
+- Gerak dari papan membuat AI boleh memindai kamera itu walau hanya ada 1 orang terlihat (tetap berjeda; gambar tanpa orang terdeteksi tidak pernah dikirim).
+- **Hemat saat sepi** (bawaan mati): kamera dinilai ±2 kali per detik bila semua papan terkait tenang dan tidak ada orang terlihat selama 30 detik.
+  Orang terlihat, alarm, atau gerak dari papan langsung mengembalikan laju penuh. Papan yang putus lebih dari 10 detik atau belum disetel = laju penuh.
+- Ringkasan angka papan (10 detik sebelum sampai 2 detik sesudah) ikut tersimpan di data latih penilaian AI.
+
+Papan hanya bisa dikaitkan ke kamera di akun yang sama. Uji di laptop (Desember 2026): saat ruangan sepi laju turun dari ±9,5 ke 2 penilaian per detik,
+dan kembali ±9,7 dalam detik yang sama saat papan merasakan orang masuk. Saat menguji dari browser, biarkan tab kamera terlihat: Chrome memperlambat tab tersembunyi
+sampai ±1 penilaian per detik.
+
 ## Langkah 8 (opsional): dasbor RuView di komputer ini
 Dasbor RuView menampilkan peta sinyal dan klasifikasi dari papan, sebagai tampilan tambahan. Butuh Docker (di Mac: OrbStack, `brew install --cask orbstack`, buka aplikasinya sekali).
 ```
@@ -114,7 +139,9 @@ dan dasbor RuView hanya bila admin server menyalakannya. Sekolah yang tidak puny
 | Port muncul tetapi `No serial data received` | Papan masih berjalan dan tidak mau di-reset dari port USB bawaan: pindah ke port COM |
 | `paket/dtk` 0 | Lihat langkah 5 |
 | `Address already in use` pada port 5005 | Ada program lain (penghubung, SAHABAT, server RuView) yang sedang membaca; hentikan dulu |
-| Chip "tanpa data" | Papan berhenti mengirim: periksa daya, WiFi, dan alamat komputer |
+| Chip "tanpa data" | Papan berhenti mengirim: periksa daya, WiFi, dan alamat komputer. Di Windows, periksa juga aturan firewall UDP 5005 (lihat atas) |
+| Log papan `WiFi disconnected, reason=201` | Nama WiFi di papan tidak ditemukan (WiFi lain, atau 5 GHz): ganti WiFi lewat halaman pasang papan |
+| Paket sampai tetapi sangat sedikit (< 5 per detik) | Pancingan dimatikan (`SAHABAT_PANCING_HZ=0`) atau penghubung versi lama |
 
 ## Jangan lakukan
 - Jangan membuka port serial papan dari program lain saat papan jalan. Itu bisa me-reset papan.

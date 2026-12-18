@@ -158,7 +158,7 @@
     const st = sendiri && sendiri.status;
     $("fps").textContent = st ? st.fps : 0;
     $("people").textContent = st ? st.people : [...sumber.values()].reduce((n, s) => n + (s.status ? s.status.people : 0), 0);
-    $("info").textContent = galatServer || (st && st.slow_text) || "";
+    $("info").textContent = galatServer || (st && st.slow_text) || (st && st.hemat ? "Hemat: ruangan sepi, sensor WiFi tenang" : "");
     // CCTV: grid saat kamera browser mati, deretan chip kecil saat hidup
     const hidup = $("utama").dataset.kamera === "hidup";
     if (fokusCctv && !sumber.has(fokusCctv)) fokusCctv = "";           // kamera yang dipilih terputus: kembali ke tampilan biasa
@@ -261,7 +261,8 @@
       k.h3.textContent = s.nama;
       k.teks.textContent = s.status ? s.status.text : "MENUNGGU GAMBAR";
       k.rinci.textContent = s.status ? `${s.status.people} orang · ${s.status.fps} penilaian per detik` +
-        (s.status.dikenali && s.status.dikenali.length ? ` · Terlihat: ${s.status.dikenali.join(", ")}` : "") : "";
+        (s.status.dikenali && s.status.dikenali.length ? ` · Terlihat: ${s.status.dikenali.join(", ")}` : "") +
+        (s.status.hemat ? " · hemat (sepi)" : "") : "";
     }
     for (const [kunci, k] of kartuGrid) if (!ada.has(kunci)) { tutupSiaran(k); k.el.remove(); kartuGrid.delete(kunci); }
   }

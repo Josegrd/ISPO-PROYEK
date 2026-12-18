@@ -46,6 +46,7 @@
     const pos = $("zona-posisi"); pos.textContent = "";
     for (const p of a.data.pilihan_posisi) { const o = node("option", p.label); o.value = p.id; pos.append(o); }
     pos.value = a.data.posisi;
+    tampilSensor(a.data);
     const img = $("zona-gambar");
     if (urlGambar) { URL.revokeObjectURL(urlGambar); urlGambar = null; }
     if (g.status === 200) { urlGambar = URL.createObjectURL(await g.r.blob()); img.src = urlGambar; img.hidden = false; }
@@ -59,6 +60,37 @@
     if (r.status !== 200) { pesan(r.data.error || "Zona belum tersimpan."); return; }
     titik = (r.data.zona || []).map((p) => p.slice()); gambar();
     pesan(r.data.zona ? "Zona tersimpan dan langsung berlaku." : "Zona dihapus: seluruh gambar dinilai.");
+  }
+
+  const TINGKAT = { tenang: "tenang", ada_gerak: "ada gerak", belum_kalibrasi: "belum dikalibrasi", tanpa_data: "tanpa data" };
+
+  function tampilSensor(d) {
+    const kotak = $("zona-sensor"); kotak.textContent = "";
+    const pilihan = d.pilihan_sensor || [], terkait = new Set(d.sensor || []);
+    if (!pilihan.length) kotak.append(node("p", "Belum ada sensor WiFi yang tersambung ke akun ini."));
+    for (const s of pilihan) {
+      const label = node("label"), cek = node("input");
+      cek.type = "checkbox"; cek.value = s.kunci; cek.checked = terkait.has(s.kunci); cek.className = "zona-sensor-pilih";
+      label.append(cek, " " + s.nama + (s.aktif ? ` (${TINGKAT[s.tingkat] || s.tingkat || "?"})` : ""));
+      kotak.append(label);
+    }
+    $("zona-hemat").checked = !!d.hemat;
+    aturHemat();
+  }
+
+  function aturHemat() {
+    const ada = [...document.querySelectorAll(".zona-sensor-pilih")].some((c) => c.checked);
+    $("zona-hemat").disabled = !ada;
+    if (!ada) $("zona-hemat").checked = false;
+  }
+
+  async function simpanSensor() {
+    pesan("Menyimpan…");
+    const sensor = [...document.querySelectorAll(".zona-sensor-pilih")].filter((c) => c.checked).map((c) => c.value);
+    const r = await json("/api/kamera/pengaturan", { kunci: kunci(), sensor, hemat: $("zona-hemat").checked });
+    if (r.status !== 200) { pesan(r.data.error || "Sensor belum tersimpan."); return; }
+    tampilSensor(r.data);
+    pesan(sensor.length ? "Sensor terkait tersimpan dan langsung berlaku." : "Kamera ini tidak lagi dikaitkan dengan sensor.");
   }
 
   async function simpanPosisi() {
@@ -84,5 +116,7 @@
   $("zona-seluruh").addEventListener("click", () => simpanZona(null));
   $("zona-simpan").addEventListener("click", () => simpanZona(titik));
   $("zona-simpan-posisi").addEventListener("click", simpanPosisi);
+  $("zona-simpan-sensor").addEventListener("click", simpanSensor);
+  $("zona-sensor").addEventListener("change", aturHemat);
   $("dlg-zona").addEventListener("close", () => { if (urlGambar) { URL.revokeObjectURL(urlGambar); urlGambar = null; } });
 })();

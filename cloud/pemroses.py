@@ -38,6 +38,7 @@ from sahabat.types import SKELETON_EDGES
 from .app import COOKIE_SESI
 from .hub import Hub
 from .lingkup import awali, urai
+from .pemicu_sensor import PemicuSensor, StatusSensor, kunci_sah
 from .rekam_suara import CincinSuara
 from .sesi_kamera import SesiKamera, buat_riwayat, catat_kata_kasar
 from .store import Toko
@@ -251,6 +252,16 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
     sesi_aktif: dict[tuple[int, str], SesiKamera] = {}        # (sekolah, kunci kamera di Riwayat) -> sesi yang sedang berjalan
     kata_terakhir: dict[tuple[int, str, str], float] = {}
     app.state.kamera_suara = lambda sekolah_id, kunci: sesi_aktif.get((sekolah_id, kunci))   # untuk AI pendengar: gambar + alarm
+    app.state.sesi_aktif = sesi_aktif
+    status_sensor = StatusSensor()                            # ringkasan sensor WiFi tiap detik, untuk pemicu kamera terkait
+    app.state.status_sensor = status_sensor
+
+    def pasang_pemicu(sesi: SesiKamera, sekolah_id: int, atur: dict) -> None:
+        """Kaitan sensor WiFi kamera ini (dari pengaturan kamera): dipakai sesi (mode hemat) dan AI penentu (pindai karena gerak)."""
+        sesi.pemicu_sensor = PemicuSensor(status_sensor, sekolah_id, atur["sensor"], atur["hemat"]) if atur.get("sensor") else None
+        ai = getattr(sesi.engine, "ai", None)
+        if ai is not None and hasattr(ai, "sensor"):
+            ai.sensor = lambda sesi=sesi: sesi.pemicu_sensor
 
     def ganti_model_semua() -> int:
         """Model baru dipasang superadmin: semua kamera yang berjalan memakainya mulai penilaian berikutnya."""
@@ -328,7 +339,9 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
         wajah = getattr(app.state, "wajah", None)
         if wajah is not None:
             sesi.kenali_wajah = lambda frames, sid=sekolah_id: wajah.kenali_kejadian(toko.lingkup(sid), frames)
-        await run_in_threadpool(terapkan_atur, engine, toko.atur_kamera(sekolah_id, kamera[0] or "browser"))
+        atur = toko.atur_kamera(sekolah_id, kamera[0] or "browser")
+        await run_in_threadpool(terapkan_atur, engine, atur)
+        pasang_pemicu(sesi, sekolah_id, atur)
         sesi_aktif[(sekolah_id, kamera[0])] = sesi
         return sesi
 
@@ -593,6 +606,7 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
                             sah = _ringkas_sensor_sah(item, sensor_sah)
                             if sah is not None:
                                 hub.sensor(sekolah_id, f"sensor:{dev_id}:{sah[0]}", sensor_sah[sah[0]], sah[1])
+                                status_sensor.catat(sekolah_id, f"sensor:{dev_id}:{sah[0]}", sah[1])
                                 sensor_tampak.add(sah[0])
                         continue
                     if isinstance(isi, dict) and isi.get("aksi") == "ack" and isi.get("kamera") in sesi_per:
@@ -610,6 +624,7 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
                 t.cancel()
             for sid in sensor_tampak:
                 hub.sensor_hilang(sekolah_id, f"sensor:{dev_id}:{sid}")
+                status_sensor.hilang(sekolah_id, f"sensor:{dev_id}:{sid}")
             for h in audio_per.values():
                 h.tutup()
             for cid, sesi in sesi_per.items():
@@ -709,9 +724,12 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
             return JSONResponse({"ok": False, "error": "Kamera itu sedang tidak menyala."}, status_code=404)
         return {**p, "sekolah_id": tujuan[0]}, ada[0], ada[1]
 
-    def bentuk_atur(atur: dict) -> dict:
-        return {"ok": True, "zona": atur["zona"], "posisi": atur["posisi"],
-                "pilihan_posisi": [{"id": k, "label": LABEL_POSISI[k]} for k in POSISI]}
+    def bentuk_atur(atur: dict, sekolah_id: int) -> dict:
+        aktif = {z["kunci"]: z for z in hub.snapshot_sensor(sekolah_id)}
+        pilihan = [{"kunci": k, "nama": z["nama"], "tingkat": z.get("tingkat"), "aktif": True} for k, z in sorted(aktif.items())]
+        pilihan += [{"kunci": k, "nama": "Sensor tidak tersambung", "tingkat": None, "aktif": False} for k in atur["sensor"] if k not in aktif]
+        return {"ok": True, "zona": atur["zona"], "posisi": atur["posisi"], "sensor": atur["sensor"], "hemat": atur["hemat"],
+                "pilihan_sensor": pilihan, "pilihan_posisi": [{"id": k, "label": LABEL_POSISI[k]} for k in POSISI]}
 
     @app.get("/api/kamera/pengaturan")
     async def kamera_atur_baca(request: Request, kunci: str = ""):
@@ -719,12 +737,12 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
         if isinstance(h, JSONResponse):
             return h
         p, atur_kunci, _ = h
-        return bentuk_atur(toko.atur_kamera(p["sekolah_id"], atur_kunci))
+        return bentuk_atur(toko.atur_kamera(p["sekolah_id"], atur_kunci), p["sekolah_id"])
 
     @app.post("/api/kamera/pengaturan")
     async def kamera_atur_simpan(request: Request):
-        """Hanya admin. {kunci, titik?: [[x,y],...] | null, posisi?: dada|tinggi|dekat}. Berlaku seketika pada kamera yang menyala dan
-        diingat untuk sesi berikutnya kamera yang sama."""
+        """Hanya admin. {kunci, titik?: [[x,y],...] | null, posisi?: dada|tinggi|dekat, sensor?: [kunci sensor], hemat?: bool}.
+        Berlaku seketika pada kamera yang menyala dan diingat untuk sesi berikutnya kamera yang sama."""
         try:
             isi = await request.json()
         except ValueError:
@@ -746,15 +764,26 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
             if isi["posisi"] not in POSISI:
                 return JSONResponse({"ok": False, "error": "Pilih posisi kamera dari daftar."}, status_code=400)
             posisi = isi["posisi"]
-        if zona is ... and posisi is ...:
+        sensor, hemat = ..., ...
+        if "sensor" in isi:
+            sensor = kunci_sah(isi["sensor"])
+            if sensor is None:
+                return JSONResponse({"ok": False, "error": "Pilih paling banyak 4 sensor dari daftar."}, status_code=400)
+        if "hemat" in isi:
+            if not isinstance(isi["hemat"], bool):
+                return JSONResponse({"ok": False, "error": "Isian hemat tidak valid."}, status_code=400)
+            hemat = isi["hemat"]
+        if zona is ... and posisi is ... and sensor is ... and hemat is ...:
             return JSONResponse({"ok": False, "error": "Tidak ada yang diubah."}, status_code=400)
-        atur = toko.simpan_atur_kamera(p["sekolah_id"], atur_kunci, zona=zona, posisi=posisi)
+        atur = toko.simpan_atur_kamera(p["sekolah_id"], atur_kunci, zona=zona, posisi=posisi, sensor=sensor, hemat=hemat)
+        if sensor is not ... or hemat is not ...:
+            pasang_pemicu(sesi, p["sekolah_id"], atur)
         # berlaku seketika; di thread karena mengganti model bisa memuat berkas
         if zona is not ... and hasattr(sesi.engine, "set_zone"):
             await run_in_threadpool(sesi.engine.set_zone, atur["zona"])
         if posisi is not ...:
             await run_in_threadpool(pasang_posisi, sesi.engine, atur["posisi"])
-        return bentuk_atur(atur)
+        return bentuk_atur(atur, p["sekolah_id"])
 
     @app.get("/api/kamera/gambar")
     async def kamera_gambar(request: Request, kunci: str = ""):

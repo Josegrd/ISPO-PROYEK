@@ -40,6 +40,18 @@ def test_viewer_gets_the_current_picture_and_then_updates():
     jalankan(uji)
 
 
+def test_saved_mode_from_the_wifi_sensor_reaches_viewers_and_the_snapshot():
+    async def uji():
+        hub = Hub(clock=Jam())
+        hub.kamera_muncul(1, "k", "Kelas 7A", "cctv")
+        q = hub.daftar_penonton(1)
+        kosongkan(q)
+        hub.status(1, "k", status(hemat=True))
+        assert kosongkan(q)[0]["hemat"] is True
+        assert hub.snapshot(1)[0]["status"]["hemat"] is True
+    jalankan(uji)
+
+
 def test_a_school_never_sees_another_schools_cameras_or_status():
     async def uji():
         hub = Hub(clock=Jam())

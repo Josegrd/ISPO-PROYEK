@@ -127,7 +127,7 @@ class Hub:
         if info is None or not status.get("ok") or "bar" not in status:
             return
         info["status"] = {k: status[k] for k in ("bar", "text", "fps", "people", "slow", "alarm_seq", "slow_text", "jenis_alarm",
-                                                 "dikenali") if k in status}
+                                                 "dikenali", "hemat") if k in status}
         sekarang = self._clock()
         waktu, bar, alarm = self._terakhir.get((sekolah_id, kunci), (-1e9, None, -1))
         penting = status["bar"] != bar or status.get("alarm_seq") != alarm

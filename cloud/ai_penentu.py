@@ -78,6 +78,7 @@ KEDIP_S = 1.5                   # kerumunan yang hilang sebentar (orang tertutup
 BUBAR_S = 10.0                  # kerumunan dianggap bubar sesudah tidak terlihat sekian detik: jeda pindai kembali pendek
 JEDA_KERUMUNAN_S = 60.0         # jeda pindai kerumunan yang sama, berlipat dua tiap kali sampai JEDA_KERUMUNAN_MAKS_S
 JEDA_KERUMUNAN_MAKS_S = 600.0
+CSI_SEBELUM_S, CSI_SESUDAH_S = 10.0, 2.0      # jendela ringkasan sensor yang ikut disimpan di data latih
 SEBELUM_KERUMUNAN_S = 3.0
 
 
@@ -166,6 +167,7 @@ class Penentu(Verifikator):
         self._kerumunan_akhir = float("-inf")
         self._kerumunan_berikut = float("-inf")
         self._kerumunan_jeda = JEDA_KERUMUNAN_S
+        self.sensor: Callable[[], object] | None = None      # () -> PemicuSensor kamera ini atau None (diisi pemroses)
 
     # ---- mode -----------------------------------------------------------------------------------
 
@@ -257,6 +259,9 @@ class Penentu(Verifikator):
             pemicu = "kerumunan"
         elif cukup >= 2 and gerak >= GERAK_MIN and sejak >= PINDAI_S:
             pemicu = "pindai"
+        elif cukup >= 1 and sejak >= PINDAI_S and self._gerak_sensor(t):
+            pemicu = "sensor"                             # gerak dirasakan papan ESP32: satu orang, atau gerak kecil yang tidak lolos GERAK_MIN.
+                                                          # Tanpa orang terdeteksi tidak dipindai: kepala tidak bisa dipikselkan (privasi)
         else:
             return
         if not self.siap_menerima():
@@ -269,6 +274,19 @@ class Penentu(Verifikator):
             self._pool.submit(self._kerja_pindai, t, kamera, pemicu, skor)
         except RuntimeError:                              # sudah ditutup
             self._pindai_jalan = False
+
+    def _pemicu_sensor(self):
+        try:
+            return self.sensor() if self.sensor is not None else None
+        except Exception:
+            return None
+
+    def _gerak_sensor(self, t: float) -> bool:
+        ps = self._pemicu_sensor()
+        try:
+            return bool(ps is not None and ps.gerak(t))
+        except Exception:
+            return False
 
     def _amati_kerumunan(self, t: float, posisi: list) -> None:
         if ukuran_kerumunan(posisi) >= KERUMUNAN_MIN:
@@ -356,7 +374,9 @@ class Penentu(Verifikator):
         if self._catat is None or not tingkat:
             return
         try:
-            self._catat({"kamera": kamera, "pemicu": pemicu, "kita": kita, "prob_kita": skor, "ai": jawaban.kejadian,
+            ps = self._pemicu_sensor()
+            csi = ps.ringkas(t, t - CSI_SEBELUM_S, t + CSI_SESUDAH_S) if ps is not None else []
+            self._catat({**({"csi": csi} if csi else {}), "kamera": kamera, "pemicu": pemicu, "kita": kita, "prob_kita": skor, "ai": jawaban.kejadian,
                          "keyakinan": jawaban.keyakinan, "alasan": jawaban.alasan, "tingkat": tingkat,
                          "penyedia": getattr(jawaban, "penyedia", ""), "model": getattr(jawaban, "model_nama", ""),
                          "detik": sum(x["detik"] for x in tingkat), "token_masuk": jawaban.token_masuk,

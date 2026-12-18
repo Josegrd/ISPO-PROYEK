@@ -236,6 +236,14 @@
       <label>Kamera <select id="zona-kamera"></select></label>
       <label>Posisi kamera <select id="zona-posisi"></select></label>
       <div class="baris"><button id="zona-simpan-posisi" type="button">Simpan posisi</button></div>
+      <fieldset class="zona-sensor">
+        <legend>Sensor WiFi terkait</legend>
+        <div id="zona-sensor"></div>
+        <label><input id="zona-hemat" type="checkbox"> Hemat saat sepi: dinilai pelan (2 kali per detik) bila sensor tenang dan tidak ada orang selama 30 detik</label>
+        <p class="catatan">Saat sensor merasakan gerak, AI memindai kamera ini walau hanya ada satu orang. Kamera kembali dinilai penuh begitu ada gerak
+          atau orang terlihat. Sensor yang belum dikalibrasi, putus, atau tanpa data membuat kamera selalu dinilai penuh.</p>
+        <div class="baris"><button id="zona-simpan-sensor" type="button">Simpan sensor</button></div>
+      </fieldset>
       <p class="catatan">Klik sudut-sudut area yang dipantau pada gambar di bawah (minimal 3 titik). Orang yang titik tengah badannya di luar zona tidak dinilai.
         Tandai batasnya di lantai dengan lakban supaya pengunjung tidak masuk tanpa sengaja. Gambar di bawah satu cuplikan terakhir dari kamera, bukan siaran video.</p>
       <div class="zona-panggung"><img id="zona-gambar" alt="Cuplikan kamera; klik untuk menambah titik zona" hidden><svg id="zona-svg" aria-label="Zona pantau"></svg></div>

@@ -21,6 +21,7 @@ from sahabat.ai_verifikasi import siapkan_frame
 from sahabat.anonim import jumlah_tak_tersamarkan, pikselkan, samarkan
 from sahabat.riwayat import Riwayat
 
+from .pemicu_sensor import HEMAT_ANTAR_S
 from .store import CloudError, Toko
 
 MAKS_JPEG_BYTE = 300 * 1024
@@ -105,6 +106,7 @@ class SesiKamera:
         self._alarm_kerumunan = None                      # kejadian alarm yang dibunyikan AI karena kerumunan (layar dan WA memakai jenisnya)
         self.kenali_wajah = None                          # (daftar JPEG) -> nama yang dikenali; diisi pemroses bila pengenalan wajah aktif
         self._dikenali: tuple[object, list[str]] | None = None     # (alarm aktif, nama) untuk status layar dan WhatsApp
+        self.pemicu_sensor = None                         # PemicuSensor (cloud/pemicu_sensor.py) bila kamera ini dikaitkan dengan sensor WiFi
 
     def tampilkan(self, jpeg: bytes) -> None:
         """Frame yang baru masuk, langsung bisa disiarkan ke penonton tanpa menunggu penilaian (dua hal yang terpisah)."""
@@ -116,8 +118,9 @@ class SesiKamera:
         if not isinstance(jpeg, (bytes, bytearray)) or not jpeg or len(jpeg) > MAKS_JPEG_BYTE:
             return {"ok": False, "error": "Ukuran gambar tidak valid."}
         t = self._clock()
-        if t - self._last < MIN_ANTAR_S:
-            return {**self._status, "dilewati": True}
+        hemat = self._hemat(t)
+        if t - self._last < (HEMAT_ANTAR_S if hemat else MIN_ANTAR_S):
+            return {**self._status, "dilewati": True, "hemat": hemat}
         frame = cv2.imdecode(np.frombuffer(jpeg, np.uint8), cv2.IMREAD_COLOR)
         if frame is None or max(frame.shape[:2]) > MAKS_SISI_MASUK:
             return {"ok": False, "error": "Gambar tidak valid."}
@@ -130,7 +133,7 @@ class SesiKamera:
         self._ai_penentu(t)                                       # alarm dari AI tampil di layar mulai frame berikutnya
         self._status = {"ok": True, "bar": snap.bar, "text": snap.text, "fps": round(float(snap.fps), 1),
                         "people": int(snap.people), "slow": bool(snap.slow), "alarm_seq": int(snap.alarm_seq),
-                        "slow_text": snap.slow_text}
+                        "slow_text": snap.slow_text, "hemat": hemat}
         if self._alarm_kerumunan is not None:
             if self.engine.alarm.active is not self._alarm_kerumunan:
                 self._alarm_kerumunan = None                      # sudah diperiksa guru atau kembali normal
@@ -150,6 +153,17 @@ class SesiKamera:
         self._status_dikenali()
         self._alarm_otomatis(t)
         return dict(self._status)
+
+    def _hemat(self, t: float) -> bool:
+        """Mode hemat (diatur admin per kamera): dinilai pelan hanya saat sensor terkait tenang dan tidak ada orang cukup lama."""
+        ps = self.pemicu_sensor
+        if ps is None:
+            return False
+        try:
+            alarm = getattr(getattr(self.engine, "alarm", None), "active", None) is not None
+            return bool(ps.boleh_hemat(t, int(self._status.get("people") or 0), alarm))
+        except Exception:
+            return False                                  # ragu: laju penuh
 
     def _ai_penentu(self, t: float) -> bool:
         """AI penentu (cloud/ai_penentu.py): beri tahu momen ini untuk kemungkinan dipindai, lalu bunyikan alarm yang diputuskan AI.

@@ -40,12 +40,12 @@ def nyalakan(c, dev):
 def test_toko_menyimpan_hanya_isian_yang_diberikan(tmp_path):
     t = Toko(tmp_path / "x.db")
     t._db.execute("INSERT INTO sekolah (id, nama, dibuat) VALUES (1, 'A', 0), (2, 'B', 0)")
-    assert t.atur_kamera(1, "cctv1-0") == {"zona": None, "posisi": "dada"}
+    assert t.atur_kamera(1, "cctv1-0") == {"zona": None, "posisi": "dada", "sensor": [], "hemat": False}
     t.simpan_atur_kamera(1, "cctv1-0", zona=ZONA)
     t.simpan_atur_kamera(1, "cctv1-0", posisi="tinggi")
-    assert t.atur_kamera(1, "cctv1-0") == {"zona": ZONA, "posisi": "tinggi"}
+    assert t.atur_kamera(1, "cctv1-0") == {"zona": ZONA, "posisi": "tinggi", "sensor": [], "hemat": False}
     t.simpan_atur_kamera(1, "cctv1-0", zona=None)
-    assert t.atur_kamera(1, "cctv1-0") == {"zona": None, "posisi": "tinggi"}
+    assert t.atur_kamera(1, "cctv1-0") == {"zona": None, "posisi": "tinggi", "sensor": [], "hemat": False}
     assert t.atur_kamera(2, "cctv1-0")["posisi"] == "dada"                   # sekolah lain tidak terpengaruh
     for salah in ("", "a b", "x" * 65, "../x", None):
         with pytest.raises(CloudError):

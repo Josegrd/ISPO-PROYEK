@@ -58,7 +58,8 @@ CREATE TABLE IF NOT EXISTS penilaian_ai (id INTEGER PRIMARY KEY, sekolah_id INTE
   detik REAL, token_masuk INTEGER NOT NULL DEFAULT 0, token_keluar INTEGER NOT NULL DEFAULT 0, berkas TEXT NOT NULL DEFAULT '');
 CREATE INDEX IF NOT EXISTS penilaian_ai_waktu ON penilaian_ai (waktu, sekolah_id);
 CREATE TABLE IF NOT EXISTS kamera_atur (sekolah_id INTEGER NOT NULL REFERENCES sekolah(id), kunci TEXT NOT NULL,
-  zona TEXT, posisi TEXT NOT NULL DEFAULT 'dada', PRIMARY KEY (sekolah_id, kunci));
+  zona TEXT, posisi TEXT NOT NULL DEFAULT 'dada', sensor TEXT NOT NULL DEFAULT '[]', hemat INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (sekolah_id, kunci));
 """
 
 
@@ -143,6 +144,9 @@ class Toko:
             if "wa_nomor" not in kolom:                      # basis data dari versi sebelum notifikasi WhatsApp
                 self._db.execute("ALTER TABLE sekolah ADD COLUMN wa_nomor TEXT NOT NULL DEFAULT ''")
                 self._db.execute("ALTER TABLE sekolah ADD COLUMN wa_aktif INTEGER NOT NULL DEFAULT 1")
+            if "sensor" not in {r["name"] for r in self._db.execute("PRAGMA table_info(kamera_atur)")}:   # kaitan sensor WiFi (ESP32)
+                self._db.execute("ALTER TABLE kamera_atur ADD COLUMN sensor TEXT NOT NULL DEFAULT '[]'")
+                self._db.execute("ALTER TABLE kamera_atur ADD COLUMN hemat INTEGER NOT NULL DEFAULT 0")
 
     def tutup(self) -> None:
         self._db.close()
@@ -352,19 +356,26 @@ class Toko:
             cur = self._db.execute("UPDATE perangkat SET dicabut = 1 WHERE id = ? AND sekolah_id = ?", (perangkat_id, sekolah_id))
         return cur.rowcount > 0
 
-    # ---- pengaturan per kamera (zona pantau dan posisi kamera); kunci tetap antar sesi: "browser" atau "cctv<perangkat>-<id>" ----
+    # ---- pengaturan per kamera (zona pantau, posisi kamera, sensor WiFi terkait, mode hemat);
+    #      kunci tetap antar sesi: "browser", "web-<id>", atau "cctv<perangkat>-<id>" ----
     def atur_kamera(self, sekolah_id: int, kunci: str) -> dict:
         with self._lock:
-            r = self._db.execute("SELECT zona, posisi FROM kamera_atur WHERE sekolah_id = ? AND kunci = ?", (sekolah_id, kunci)).fetchone()
+            r = self._db.execute("SELECT zona, posisi, sensor, hemat FROM kamera_atur WHERE sekolah_id = ? AND kunci = ?",
+                                 (sekolah_id, kunci)).fetchone()
         if r is None:
-            return {"zona": None, "posisi": "dada"}
+            return {"zona": None, "posisi": "dada", "sensor": [], "hemat": False}
         try:
             zona = json.loads(r["zona"]) if r["zona"] else None
         except ValueError:
             zona = None
-        return {"zona": zona, "posisi": r["posisi"]}
+        try:
+            sensor = json.loads(r["sensor"] or "[]")
+            sensor = [k for k in sensor if isinstance(k, str)] if isinstance(sensor, list) else []
+        except ValueError:
+            sensor = []
+        return {"zona": zona, "posisi": r["posisi"], "sensor": sensor, "hemat": bool(r["hemat"])}
 
-    def simpan_atur_kamera(self, sekolah_id: int, kunci: str, zona=..., posisi=...) -> dict:
+    def simpan_atur_kamera(self, sekolah_id: int, kunci: str, zona=..., posisi=..., sensor=..., hemat=...) -> dict:
         """Hanya isian yang diberikan yang berubah (zona None = seluruh gambar). Validasi bentuk dilakukan pemanggil."""
         if not isinstance(kunci, str) or not _ID.match(kunci):
             raise CloudError("Kamera tidak valid.")
@@ -373,10 +384,16 @@ class Toko:
             saat_ini["zona"] = zona
         if posisi is not ...:
             saat_ini["posisi"] = posisi
+        if sensor is not ...:
+            saat_ini["sensor"] = list(sensor)
+        if hemat is not ...:
+            saat_ini["hemat"] = bool(hemat)
         with self._lock:
-            self._db.execute("INSERT INTO kamera_atur (sekolah_id, kunci, zona, posisi) VALUES (?, ?, ?, ?) "
-                             "ON CONFLICT (sekolah_id, kunci) DO UPDATE SET zona = excluded.zona, posisi = excluded.posisi",
-                             (sekolah_id, kunci, json.dumps(saat_ini["zona"]) if saat_ini["zona"] else None, saat_ini["posisi"]))
+            self._db.execute("INSERT INTO kamera_atur (sekolah_id, kunci, zona, posisi, sensor, hemat) VALUES (?, ?, ?, ?, ?, ?) "
+                             "ON CONFLICT (sekolah_id, kunci) DO UPDATE SET zona = excluded.zona, posisi = excluded.posisi, "
+                             "sensor = excluded.sensor, hemat = excluded.hemat",
+                             (sekolah_id, kunci, json.dumps(saat_ini["zona"]) if saat_ini["zona"] else None, saat_ini["posisi"],
+                              json.dumps(saat_ini["sensor"]), int(saat_ini["hemat"])))
         return saat_ini
 
     # ---- pengaturan sekolah dan perangkat browser ----
