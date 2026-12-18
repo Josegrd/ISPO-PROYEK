@@ -794,3 +794,62 @@ def test_papan_dengan_alamat_ip_lain_ditolak_walau_node_cocok():
         assert tunggu(lambda: s.paket_asing >= 1) and s.status()["rv"] is None
     finally:
         s.tutup()
+
+
+def test_pancingan_hanya_mengincar_papan_ruview_di_jaringan_lokal_dan_melupakannya_bila_diam():
+    from penghubung.csi import PANCING_BASI_S, PANCING_MAKS, Pancingan
+    p = Pancingan(hz=50, kirim=lambda ip: None)
+    p.lihat("192.168.1.84", bingkai_adr018(), 0.0)
+    p.lihat("8.8.8.8", bingkai_adr018(), 0.0)                                        # alamat internet: tidak pernah dipancing
+    p.lihat("127.0.0.1", bingkai_adr018(), 0.0)
+    p.lihat("192.168.1.90", b"bukan paket papan", 0.0)
+    assert p.tujuan(1.0) == ["192.168.1.84"]
+    assert p.tujuan(PANCING_BASI_S + 0.5) == []                                       # papan diam/dicabut: berhenti dipancing
+    for i in range(PANCING_MAKS + 5):
+        p.lihat(f"10.0.0.{i + 1}", bingkai_adr018(), 100.0)
+    assert len(p.tujuan(100.0)) == PANCING_MAKS
+
+
+def test_pancingan_mengirim_satu_paket_ke_tiap_papan_per_ketukan_dan_galat_kirim_tidak_menghentikannya():
+    from penghubung.csi import Pancingan
+    terkirim = []
+    def kirim(ip):
+        terkirim.append(ip)
+        if ip == "10.0.0.1":
+            raise ConnectionResetError("papan menolak")
+    p = Pancingan(hz=50, kirim=kirim)
+    p.lihat("10.0.0.1", bingkai_adr018(), 0.0)
+    p.lihat("10.0.0.2", bingkai_adr018(), 0.0)
+    assert p.tembak(1.0) == 1 and sorted(terkirim) == ["10.0.0.1", "10.0.0.2"]
+
+
+def test_pancingan_berjalan_di_thread_sendiri_dan_bisa_dimatikan():
+    from penghubung.csi import Pancingan
+    terkirim = []
+    p = Pancingan(hz=100, kirim=terkirim.append)
+    p.lihat("10.0.0.7", bingkai_adr018(), time.monotonic())
+    p.mulai()
+    time.sleep(0.3)
+    p.henti()
+    n = len(terkirim)
+    time.sleep(0.1)
+    assert 5 <= n and len(terkirim) == n                                              # berhenti sungguhan
+    mati = Pancingan(hz=0, kirim=terkirim.append)
+    mati.mulai()
+    assert not mati.berjalan()
+
+
+def test_penerima_udp_mencatat_papan_untuk_dipancing():
+    port = _port_bebas()
+    s = Sensor("papan", f"udp:{port}")
+    s.mulai()
+    time.sleep(0.3)
+    kirim = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    kirim.sendto(bingkai_adr018(), ("127.0.0.1", port))
+    mulai = time.monotonic()
+    while s.paket_total < 1 and time.monotonic() - mulai < 5:
+        time.sleep(0.02)
+    penerima = csi.PenerimaUdp._semua.get(port)
+    lihat = penerima.pancingan if penerima else None
+    s.tutup()
+    assert lihat is not None and lihat.dilihat >= 1                                   # 127.0.0.1 sendiri tidak dipancing, tapi datagramnya sampai ke pancingan

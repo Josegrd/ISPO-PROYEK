@@ -85,7 +85,7 @@ def test_berkas_di_luar_manifes_atau_jalur_aneh_tidak_disajikan(lingkungan, jalu
     assert c.get("/api/firmware/berkas/" + jalur, headers=h).status_code in (404, 400, 422)
 
 
-def test_tanpa_firmware_di_server_manifes_menjawab_404_yang_jelas(tmp_path):
+def test_tanpa_firmware_di_server_manifes_tetap_memberi_alamat_nvs_untuk_ganti_wifi(tmp_path):
     toko = Toko(tmp_path / "cloud.db")
     app = create_app(toko, kode_daftar=UNDANGAN)
     pasang_firmware(app, toko, tmp_path / "tidak-ada")
@@ -93,5 +93,6 @@ def test_tanpa_firmware_di_server_manifes_menjawab_404_yang_jelas(tmp_path):
         c.post("/api/daftar", json={"sekolah": "SMP 29", "email": "a@b.id", "sandi": "sandi-panjang-1", "undangan": UNDANGAN})
         h = {"Authorization": "Bearer " + c.post("/api/masuk", json={"email": "a@b.id", "sandi": "sandi-panjang-1"}).json()["token"]}
         r = c.get("/api/firmware/manifes", headers=h)
-        assert r.status_code == 404 and "belum tersedia" in r.json()["error"]
+        d = r.json()
+        assert r.status_code == 200 and d["ok"] and d["varian"] == {} and d["alamat_nvs"] > 0 and d["ukuran_nvs"] > 0
     toko.tutup()

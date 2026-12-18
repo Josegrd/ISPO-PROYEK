@@ -30,7 +30,9 @@
       <label>Nomor papan <input id="node" type="number" min="0" max="255" value="1" required> <span class="catatan">Beri nomor berbeda untuk tiap papan (1, 2, 3…). Nomor ini dipakai supaya papan mudah dikenali.</span></label>
       <label>Alamat komputer Penyambung <input id="tujuan" type="text" placeholder="misalnya 192.168.1.20" required>
         <span class="catatan" id="tujuan-info">Papan mengirim datanya ke alamat ini.</span></label>
-      <label class="setuju"><input id="mengerti" type="checkbox"> Saya mengerti isi lama papan akan terhapus.</label>
+      <label class="setuju"><input id="hanya-wifi" type="checkbox"> Papan sudah berisi program RuView: <b>hanya ganti WiFi, alamat, dan nomor papan</b> (lebih cepat; programnya tetap).
+        <span class="catatan" id="hanya-wifi-info">Pakai ini bila WiFi sekolah atau alamat komputer Penyambung berganti.</span></label>
+      <label class="setuju"><input id="mengerti" type="checkbox"> <span id="mengerti-teks">Saya mengerti isi lama papan akan terhapus.</span></label>
       <div class="baris"><button id="pasang-tombol" type="submit" disabled>Pilih papan lalu pasang</button></div>
       <progress id="kemajuan" max="100" value="0" hidden></progress>
       <p id="pesan" role="status"></p>

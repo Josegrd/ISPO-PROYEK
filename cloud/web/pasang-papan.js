@@ -44,7 +44,18 @@ async function mulai() {
   if (m.status === 403) { $("status-awal").textContent = "Hanya admin sekolah yang boleh memasang papan."; $("status-awal").dataset.galat = "1"; return; }
   if (m.status !== 200 || !m.data.ok) { $("status-awal").textContent = m.data.error || "Program untuk papan belum tersedia. Hubungi admin."; $("status-awal").dataset.galat = "1"; return; }
   manifes = m.data; $("versi").textContent = manifes.versi || "?"; $("form").hidden = false; $("status-awal").textContent = "";
+  if (!Object.keys(manifes.varian || {}).length) {                               // server tanpa firmware: hanya ganti WiFi
+    $("hanya-wifi").checked = true; $("hanya-wifi").disabled = true;
+    $("hanya-wifi-info").textContent = "Program papan tidak tersedia di server ini, jadi hanya pengaturan WiFi yang bisa ditulis.";
+  }
+  aturMode();
   isiTujuan();
+}
+
+function aturMode() {
+  $("mengerti-teks").textContent = $("hanya-wifi").checked ? "Saya mengerti pengaturan WiFi lama di papan akan diganti."
+                                                           : "Saya mengerti isi lama papan akan terhapus.";
+  $("pasang-tombol").textContent = $("hanya-wifi").checked ? "Pilih papan lalu ganti WiFi" : "Pilih papan lalu pasang";
 }
 
 function pilihVarian(ukuranFlash) {
@@ -72,12 +83,16 @@ async function pasang(ev) {
     const chip = await loader.main();
     catat(`Chip: ${chip}`);
     if (!/ESP32-S3/i.test(chip)) throw new Error(`Ini bukan papan yang cocok (${chip}). Program ini hanya untuk papan ESP32-S3.`);
-    const ukuranFlash = await loader.getFlashSize();
-    const varian = pilihVarian(ukuranFlash);
-    catat(`Flash: ${ukuranFlash}; memakai firmware ${varian}.`);
-    pesan("Mengambil dan memeriksa program papan…");
     const bagian = [];
-    for (const b of manifes.varian[varian]) bagian.push({ address: b.alamat, data: keStringBiner(await ambilBerkas(varian, b)), nama: b.nama });
+    if (!$("hanya-wifi").checked) {
+      const ukuranFlash = await loader.getFlashSize();
+      const varian = pilihVarian(ukuranFlash);
+      catat(`Flash: ${ukuranFlash}; memakai firmware ${varian}.`);
+      pesan("Mengambil dan memeriksa program papan…");
+      for (const b of manifes.varian[varian]) bagian.push({ address: b.alamat, data: keStringBiner(await ambilBerkas(varian, b)), nama: b.nama });
+    } else {
+      catat("Hanya mengganti pengaturan WiFi; program papan tidak disentuh.");
+    }
     bagian.push({ address: manifes.alamat_nvs, data: keStringBiner(nvs), nama: "konfigurasi WiFi (NVS)" });
     pesan("Sedang mengisi papan. Jangan cabut kabel!");
     await loader.writeFlash({
@@ -99,4 +114,5 @@ async function pasang(ev) {
 
 $("form").addEventListener("submit", pasang);
 $("mengerti").addEventListener("change", () => { $("pasang-tombol").disabled = !$("mengerti").checked || sibuk; });
+$("hanya-wifi").addEventListener("change", aturMode);
 mulai();

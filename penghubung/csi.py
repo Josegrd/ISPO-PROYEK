@@ -23,6 +23,7 @@ import glob
 import ipaddress
 import json
 import math
+import os
 import socket
 import struct
 import threading
@@ -45,6 +46,10 @@ Z_MASUK, Z_KELUAR = 4.0, 2.0
 MASUK_BERUNTUN, KELUAR_BERUNTUN = 2, 3
 BAUD_BAWAAN = 921600                              # tidak disebut dokumentasi esp-csi; ubah dengan --baud bila keluarannya acak-acakan
 STATUS = ("belum_kalibrasi", "tenang", "ada_gerak", "tanpa_data")
+PANCING_HZ = 50                                   # paket kecil per detik ke tiap papan RuView (0 = mati; ubah dengan SAHABAT_PANCING_HZ)
+PANCING_BASI_S = 10.0                             # papan yang tidak terdengar selama ini berhenti dipancing
+PANCING_MAKS = 8                                  # papan paling banyak yang dipancing sekaligus
+PANCING_PORT = 5006                               # tujuan pancingan di papan; papan tidak perlu mendengarkan port ini
 
 
 @dataclass(frozen=True)
@@ -229,6 +234,111 @@ class Penemuan:
 PENEMUAN = Penemuan()
 
 
+def _hz_pancing() -> int:
+    try:
+        return max(0, min(100, int(os.environ.get("SAHABAT_PANCING_HZ", PANCING_HZ))))
+    except ValueError:
+        return PANCING_HZ
+
+
+class Pancingan:
+    """Mengirim paket UDP kecil ke tiap papan RuView yang terdengar, supaya papan punya lalu lintas WiFi untuk diukur.
+
+    Papan hanya bisa mengukur CSI dari bingkai WiFi yang sampai kepadanya. Di jaringan yang sepi (diukur di WiFi kost, 18 Des 2026) papan hanya
+    memberi ~0,6 bingkai CSI per detik, terlalu jarang untuk kalibrasi; dengan 20 paket/detik dari komputer menjadi ~8/detik, dengan 50 menjadi ~23/detik.
+    Yang dipancing hanya alamat IPv4 lokal (jaringan pribadi) yang mengirim paket RuView, paling banyak PANCING_MAKS papan, dan berhenti bila papan
+    tidak terdengar lagi. Galat kirim (mis. papan membalas "port tertutup") diabaikan dan tidak mengganggu penerimaan."""
+
+    def __init__(self, hz: int | None = None, clock=time.monotonic, kirim: Callable[[str], None] | None = None) -> None:
+        self.hz = _hz_pancing() if hz is None else hz
+        self._clock = clock
+        self._kirim_fn = kirim
+        self._sock: socket.socket | None = None
+        self._tujuan: dict[str, float] = {}
+        self._kunci = threading.Lock()
+        self._henti = threading.Event()
+        self._thread: threading.Thread | None = None
+        self.dilihat = 0
+        self.terkirim = 0
+
+    def lihat(self, ip: str, data: bytes, t: float) -> None:
+        if node_datagram(data) is None:
+            return
+        self.dilihat += 1
+        try:
+            alamat = ipaddress.ip_address(ip)
+        except ValueError:
+            return
+        if alamat.version != 4 or not alamat.is_private or alamat.is_loopback or alamat.is_link_local:
+            return
+        with self._kunci:
+            if ip not in self._tujuan:
+                self._buang_basi(t)
+                if len(self._tujuan) >= PANCING_MAKS:
+                    return
+            self._tujuan[ip] = t
+
+    def _buang_basi(self, sekarang: float) -> None:
+        for ip in [ip for ip, t in self._tujuan.items() if sekarang - t > PANCING_BASI_S]:
+            del self._tujuan[ip]
+
+    def tujuan(self, sekarang: float) -> list[str]:
+        with self._kunci:
+            self._buang_basi(sekarang)
+            return sorted(self._tujuan)
+
+    def _kirim(self, ip: str) -> None:
+        if self._kirim_fn is not None:
+            self._kirim_fn(ip)
+            return
+        if self._sock is None:
+            self._sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)    # soket sendiri: balasan "port tertutup" tidak mengganggu soket penerima
+        self._sock.sendto(b"\x00", (ip, PANCING_PORT))
+
+    def tembak(self, sekarang: float) -> int:
+        """Satu paket ke tiap papan; mengembalikan jumlah yang berhasil dikirim."""
+        n = 0
+        for ip in self.tujuan(sekarang):
+            try:
+                self._kirim(ip)
+                n += 1
+            except OSError:
+                pass
+        self.terkirim += n
+        return n
+
+    def berjalan(self) -> bool:
+        return self._thread is not None and self._thread.is_alive()
+
+    def mulai(self) -> None:
+        if self.hz <= 0 or self.berjalan():
+            return
+        self._henti.clear()
+        self._thread = threading.Thread(target=self._jalan, name="pancingan-csi", daemon=True)
+        self._thread.start()
+
+    def _jalan(self) -> None:
+        jeda = 1.0 / self.hz
+        berikut = self._clock()
+        while not self._henti.is_set():
+            self.tembak(self._clock())
+            berikut += jeda
+            tunggu = berikut - self._clock()
+            if tunggu < -1.0:                                                  # tertinggal jauh (komputer tidur): jangan mengejar dengan semburan
+                berikut, tunggu = self._clock(), 0.0
+            if tunggu > 0:
+                self._henti.wait(tunggu)
+
+    def henti(self) -> None:
+        self._henti.set()
+        if self._thread is not None:
+            self._thread.join(timeout=2.0)
+            self._thread = None
+        if self._sock is not None:
+            self._sock.close()
+            self._sock = None
+
+
 class PenerimaUdp:
     """Satu pembaca UDP per port yang dipakai bersama semua Sensor di port itu (beberapa papan, atau papan baru yang belum didaftarkan).
 
@@ -252,6 +362,7 @@ class PenerimaUdp:
         self._henti = threading.Event()
         self._thread: threading.Thread | None = None
         self.galat = ""
+        self.pancingan = Pancingan(clock=clock)
 
     def daftar(self, sensor) -> None:
         with self._kunci:
@@ -260,6 +371,7 @@ class PenerimaUdp:
                 self._henti.clear()
                 self._thread = threading.Thread(target=self._jalan, name=f"udp-{self.port}", daemon=True)
                 self._thread.start()
+                self.pancingan.mulai()
 
     def lepas(self, sensor) -> None:
         with self._kunci:
@@ -276,6 +388,7 @@ class PenerimaUdp:
                     del self._semua[self.port]
             if thread is not None:
                 thread.join(timeout=3.0)
+            self.pancingan.henti()
 
     def _sensors_sekarang(self) -> list:
         with self._kunci:
@@ -306,7 +419,9 @@ class PenerimaUdp:
                         for s in self._sensors_sekarang():
                             s.tik()
                         continue
-                    PENEMUAN.lihat(asal[0], data, self._clock())
+                    t = self._clock()
+                    PENEMUAN.lihat(asal[0], data, t)
+                    self.pancingan.lihat(asal[0], data, t)
                     for s in self._sensors_sekarang():
                         s.masuk_datagram(data, asal[0])
             except OSError as exc:

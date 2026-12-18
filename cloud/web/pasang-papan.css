@@ -1,5 +1,5 @@
 /* Halaman Pasang papan ESP32: halaman biasa (bukan layar penuh kamera) di atas gaya dasar SAHABAT. */
-body.halaman-statis { display: block; overflow: auto; height: auto; min-height: 100dvh; padding: 20px var(--pinggir, 16px) 60px; }
+body.halaman-statis { display: block; overflow-y: auto; height: 100dvh; box-sizing: border-box; padding: 20px var(--pinggir, 16px) 60px; }   /* html dikunci gaya dasar: body yang digulir */
 #pasang { max-width: 720px; margin: 0 auto; }
 #pasang a { color: #7cc4ff; }
 #pasang h1 { font-size: clamp(22px, 5vw, 30px); margin: 8px 0; }

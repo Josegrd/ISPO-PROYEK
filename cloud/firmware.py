@@ -81,9 +81,7 @@ def pasang_firmware(app: FastAPI, toko: Toko, folder: Path) -> None:
         p = admin(request)
         if isinstance(p, JSONResponse):
             return p
-        m = manifes()
-        if not m["varian"]:
-            return JSONResponse({"ok": False, "error": "Firmware belum tersedia di server ini (hubungi admin server)."}, status_code=404)
+        m = manifes()                     # tanpa firmware di server: halaman tetap bisa mengganti WiFi papan yang sudah berisi RuView
         return JSONResponse({"ok": True, **m}, headers={"Cache-Control": "no-store"})
 
     @app.get("/api/firmware/berkas/{varian}/{nama}")
