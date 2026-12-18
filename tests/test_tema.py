@@ -24,3 +24,20 @@ def test_tema_dan_font_ada(folder):
     for nama in berkas:
         assert (WEB[folder] / nama).is_file(), nama
     assert (WEB[folder] / "fonts" / "OFL-Montserrat.txt").is_file()      # syarat lisensi font
+
+
+@pytest.mark.parametrize("folder,halaman", HALAMAN)
+def test_halaman_punya_ikon_tab(folder, halaman):
+    html = (WEB[folder] / halaman).read_text(encoding="utf-8")
+    assert '<link rel="icon" type="image/png" href="/static/favicon.png">' in html
+    assert 'rel="apple-touch-icon" href="/static/apple-touch-icon.png"' in html
+
+
+@pytest.mark.parametrize("folder", WEB)
+def test_logo_burung_hantu_ada_dan_ringan(folder):
+    for nama in ("logo.png", "favicon.png", "apple-touch-icon.png"):
+        berkas = WEB[folder] / nama
+        assert berkas.is_file(), nama
+        assert berkas.stat().st_size < 200_000, f"{nama} terlalu berat untuk dimuat tiap halaman"
+    assert 'src="/static/logo.png"' in (WEB[folder] / "index.html").read_text(encoding="utf-8")
+    assert "/static/logo.png" in (WEB[folder] / "tema.css").read_text(encoding="utf-8")      # layar awal dan masuk

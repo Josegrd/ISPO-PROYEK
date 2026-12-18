@@ -38,7 +38,6 @@
   --muted: #4a5578;
   --accent: #2f6fe0;
   --aksen: #2f6fe0;
-  --wajah: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='%23ffd23f' stroke='%231d2b53' stroke-width='4'/%3E%3Ccircle cx='23' cy='26' r='4' fill='%231d2b53'/%3E%3Ccircle cx='41' cy='26' r='4' fill='%231d2b53'/%3E%3Cpath d='M20 37c3 8 21 8 24 0' fill='none' stroke='%231d2b53' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E");
 }
 
 /* ---- dasar ---- */
@@ -107,8 +106,8 @@ body[data-bar="jatuh"] #bar-text::before, body[data-bar="kekerasan"] #bar-text::
 #start-layer h1, #form-masuk h1 { font-weight: 800; letter-spacing: -0.02em; color: var(--ink); }
 #start-layer h1 { font-size: 5.4vh; }
 #start-layer h1::before, #form-masuk h1::before {
-  content: ""; display: block; width: 9vh; height: 9vh; max-width: 72px; max-height: 72px; min-width: 56px; min-height: 56px;
-  margin: 0 auto 2vh; background: var(--wajah) center / contain no-repeat;
+  content: ""; display: block; width: 15vh; height: 15vh; max-width: 130px; max-height: 130px; min-width: 84px; min-height: 84px;
+  margin: 0 auto 2vh; background: url("/static/logo.png") center / contain no-repeat;
 }
 #form-masuk h1::before { margin: 0 0 12px; }
 #start-layer p { color: var(--ink-2); font-size: 2.4vh; line-height: 1.55; font-weight: 500; }
@@ -270,6 +269,7 @@ body.noticing #bar-buttons { bottom: calc(var(--bar-h) + 7vh + 1vh); }
   padding: 3px 3px 9px; max-width: 100%;
 }
 #top-row > * { flex: 0 0 auto; scroll-snap-align: start; }
+#logo-kecil { height: 44px; width: auto; aspect-ratio: 1; align-self: center; pointer-events: none; }
 /* cloud: ukuran huruf chip sama kecilnya dengan lokal supaya baris muat di laptop sekolah */
 body[data-layar] { --f-kecil: clamp(12.5px, 0.6vw + 6px, 18px); }
 body[data-layar] #top-row > * { padding: 0.4em 0.85em; }
@@ -319,7 +319,8 @@ body:not([data-layar]) #mark { top: calc(2vh + 146px); }
 }
 @media (max-height: 520px) {
   #start-layer { gap: 1vh; padding: 2vh 4vw; }
-  #start-layer h1::before { width: 44px; height: 44px; min-width: 0; min-height: 0; margin-bottom: 1vh; }
+  #start-layer h1::before { width: 64px; height: 64px; min-width: 0; min-height: 0; margin-bottom: 1vh; }
+  #logo-kecil { height: 34px; }
   #start-layer h1 { font-size: clamp(22px, 7vh, 40px); }
   #start-layer p { font-size: clamp(13px, 4vh, 18px); }
   button#start { font-size: clamp(16px, 6vh, 26px); padding: 1.4vh 6vw; }
