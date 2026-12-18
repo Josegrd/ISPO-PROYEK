@@ -1,0 +1,7 @@
+/* Sumber Tailwind untuk layar lokal (sahabat/web). Hasilnya: sahabat/web/tema.css (jangan diubah tangan; isinya Tailwind + tailwind/tema-dasar.css).
+   Tanpa "preflight" (reset bawaan Tailwind) supaya style.css yang lama tidak berubah tampilannya. */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+@import "./tema-dasar.css";
+@source "../sahabat/web";

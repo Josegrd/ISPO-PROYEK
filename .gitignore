@@ -18,6 +18,9 @@ dist/
 # Lingkungan Python lokal (macOS/Linux)
 .venv/
 
+# Program Tailwind yang diunduh skrip (hasil CSS-nya tetap ikut git)
+.alat/
+
 # Berkas sementara
 __pycache__/
 *.pyc

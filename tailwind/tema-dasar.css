@@ -1,0 +1,367 @@
+/* Tema tampilan SAHABAT: cerah, datar, bergaya stiker (garis tebal berwarna tinta, bayangan keras, warna ceria).
+   Dipakai bersama oleh layar lokal dan cloud; dimuat SETELAH style.css dan hanya menimpa warna, huruf, bentuk, dan susunan.
+   Sumber tunggal: tailwind/tema-dasar.css. Hasil build: sahabat/web/tema.css dan cloud/web/tema.css (jalankan `make css`). */
+
+@font-face {
+  font-family: "Montserrat";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("/static/fonts/montserrat-latin-wght-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+:root {
+  color-scheme: light;
+  --font: "Montserrat", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --ink: #1d2b53;          /* tinta: teks dan semua garis tepi */
+  --ink-2: #4a5578;        /* teks pendukung */
+  --kertas: #fff9ec;       /* latar dialog */
+  --putih: #ffffff;
+  --tan: #e8dcc0;          /* garis tipis di dalam dialog */
+  --kuning: #ffd23f;
+  --kuning-muda: #fff0a8;
+  --biru: #2f6fe0;
+  --langit: #d6ecff;
+  --mint: #8fe3b4;
+  --koral: #ff8f8f;
+  --merah: #e5383b;
+  --abu: #cfd8ea;
+  --pegas: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --lembut: cubic-bezier(0.22, 1, 0.36, 1);
+  /* nama lama yang dipakai style.css */
+  --green: #3ecf7a;
+  --red: #e5383b;
+  --gray: #8d99b8;
+  --panel: #fff9ec;
+  --muted: #4a5578;
+  --accent: #2f6fe0;
+  --aksen: #2f6fe0;
+  --wajah: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='%23ffd23f' stroke='%231d2b53' stroke-width='4'/%3E%3Ccircle cx='23' cy='26' r='4' fill='%231d2b53'/%3E%3Ccircle cx='41' cy='26' r='4' fill='%231d2b53'/%3E%3Cpath d='M20 37c3 8 21 8 24 0' fill='none' stroke='%231d2b53' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+
+/* ---- dasar ---- */
+html, body { font-family: var(--font); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+button, input, select, textarea { font-family: inherit; }
+* { scrollbar-width: thin; scrollbar-color: rgba(29, 43, 83, 0.35) transparent; }
+button { font-weight: 700; transition: transform 0.25s var(--pegas), box-shadow 0.15s, background-color 0.15s; }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, a:focus-visible { outline: 3px solid var(--biru); outline-offset: 2px; }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* ---- stiker: pil putih bergaris tinta dengan bayangan keras (lencana dan tombol kecil di atas kamera) ---- */
+#chip, #slow, #reconnect, #rec, #mark, #words, #flip, #remote-chip, #devices, #kamera, #history, #zone, #lan, #ai, #model,
+#validator-line, #sensor-strip .cip, #asisten-line, #grid-back, #grid-kembali, #info, #strip, #ai-chip,
+#terlewat button, #top-row button {
+  background: var(--putih); color: var(--ink); border: 2px solid var(--ink); font-weight: 700;
+  box-shadow: 0 3px 0 var(--ink);
+}
+#devices:hover, #kamera:hover, #history:hover, #zone:hover, #lan:hover, #ai:hover, #model:hover, #words:hover:not(:disabled), #flip:hover,
+#grid-back:hover, #grid-kembali:hover, #terlewat button:hover, #top-row button:hover, #sensor-strip .cip:hover { background: var(--kuning-muda); }
+#devices:active, #kamera:active, #history:active, #zone:active, #lan:active, #ai:active, #model:active, #words:active, #flip:active,
+#top-row button:active { box-shadow: 0 1px 0 var(--ink); }
+#slow, #reconnect { background: var(--kuning); }
+#remote-chip { background: var(--langit); }
+#rec { color: #c1121f; }
+#lan[data-on="1"] { background: var(--mint); color: var(--ink); }
+#words:disabled { opacity: 0.85; }
+#history-count { background: var(--koral); color: var(--ink); border: 2px solid var(--ink); font-weight: 800; }
+#asisten-line, #validator-line { border-radius: 14px; font-weight: 600; color: var(--ink); }
+#validator-line .baru { color: #b45309; }
+#info, #strip { font-weight: 600; }
+#meter { background: var(--putih); border: 2px solid var(--ink); }
+#meter i { background: var(--green); }
+
+/* ---- pita status di bawah: warna polos yang jelas, tulisan besar tetap terbaca dari jauh ---- */
+#bar {
+  background-color: var(--abu); background-image: none; color: var(--ink);
+  border: 3px solid var(--ink); box-shadow: 0 5px 0 var(--ink); transition: background-color 0.25s;
+}
+body[data-bar="aman"] #bar { background-color: var(--green); }
+body[data-bar="jatuh"] #bar, body[data-bar="kekerasan"] #bar { background-color: var(--merah); color: #fff; }
+body[data-bar="jatuh"] #bar-text, body[data-bar="kekerasan"] #bar-text { color: #fff; }
+@keyframes kedip-alarm { 50% { background-color: #9d1b1e; } }      /* bukan "pulse": nama itu sudah dipakai Tailwind dan akan menimpa */
+#bar-text { font-weight: 800; letter-spacing: 0; text-shadow: none; font-size: min(7vh, 3.6vw); }
+body[data-bar="jatuh"] #bar-text, body[data-bar="kekerasan"] #bar-text { font-size: min(7vh, 3.3vw); }
+body.cctv #bar-text, body.cctv[data-bar="jatuh"] #bar-text, body.cctv[data-bar="kekerasan"] #bar-text { font-size: min(4.2vh, 2.3vw); }
+#bar-buttons button { border-radius: 1.8vh; border: 3px solid var(--ink); box-shadow: 0 4px 0 var(--ink); }
+#bar-buttons button:hover { transform: translateY(-2px); }
+body[data-bar="jatuh"] #bar-text::before, body[data-bar="kekerasan"] #bar-text::before { margin-right: 0.3em; }
+#ack, #ack-all, #senyap, #mute { background: var(--putih); color: var(--ink); }
+#ack, #ack-all { background: var(--kuning); }
+#words-notice {
+  background: var(--kuning); color: var(--ink); border: 3px solid var(--ink); box-shadow: 0 4px 0 var(--ink);
+  font-weight: 800; letter-spacing: 0; font-size: clamp(15px, 1.6vw + 8px, 32px);
+}
+
+/* ---- layar mulai (lokal) dan layar masuk (cloud): langit cerah dengan bulatan warna datar ---- */
+#start-layer, #masuk {
+  color: var(--ink);
+  background:
+    radial-gradient(circle 20vmax at 6% 10%, var(--kuning) 98%, #0000 100%),
+    radial-gradient(circle 15vmax at 96% 90%, var(--koral) 98%, #0000 100%),
+    radial-gradient(circle 7vmax at 90% 12%, var(--mint) 98%, #0000 100%),
+    var(--langit);
+}
+#start-layer { gap: 2.2vh; }
+#start-layer h1, #form-masuk h1 { font-weight: 800; letter-spacing: -0.02em; color: var(--ink); }
+#start-layer h1 { font-size: 5.4vh; }
+#start-layer h1::before, #form-masuk h1::before {
+  content: ""; display: block; width: 9vh; height: 9vh; max-width: 72px; max-height: 72px; min-width: 56px; min-height: 56px;
+  margin: 0 auto 2vh; background: var(--wajah) center / contain no-repeat;
+}
+#form-masuk h1::before { margin: 0 0 12px; }
+#start-layer p { color: var(--ink-2); font-size: 2.4vh; line-height: 1.55; font-weight: 500; }
+#start-layer .hint { color: var(--ink-2); font-size: 2vh; }
+button#start { font-size: 3.6vh; padding: 2vh 5vw; border-radius: 999px; margin: 1.4vh 0; }
+#start-devices { background: var(--putih); color: var(--ink); border: 2px solid var(--ink); box-shadow: 0 3px 0 var(--ink); border-radius: 999px; padding: 1.2vh 2.2vw; font-size: 2.2vh; }
+#start-devices:hover { background: var(--kuning-muda); }
+#form-masuk, #mulai-kartu {
+  background: var(--kertas); color: var(--ink); border: 3px solid var(--ink); border-radius: 24px; box-shadow: 0 6px 0 var(--ink);
+}
+.sub { color: var(--ink-2); line-height: 1.5; }
+#mulai-kartu h2 { font-weight: 800; letter-spacing: -0.01em; }
+#mulai-kartu p, .catatan, .setuju { line-height: 1.55; color: var(--ink-2); }
+#pesan-masuk { color: #b4232a; font-weight: 600; }
+
+/* ---- tombol utama (kuning) dan tombol biasa (putih), sama di mana pun ---- */
+button#start, button#mulai, button#device-apply, button#zone-save, button#kc-simpan, button#pakai-webcam, #form-masuk button[type="submit"] {
+  background: var(--kuning); color: var(--ink); border: 3px solid var(--ink); box-shadow: 0 4px 0 var(--ink); font-weight: 800;
+}
+button#kamera-save { background: var(--kuning) !important; color: var(--ink); border: 3px solid var(--ink); box-shadow: 0 4px 0 var(--ink); font-weight: 800; }
+button#start:hover:not(:disabled), button#mulai:hover:not(:disabled), button#device-apply:hover, button#zone-save:hover:not(:disabled),
+button#kc-simpan:hover, button#pakai-webcam:hover:not(:disabled), #form-masuk button[type="submit"]:hover { transform: translateY(-2px); box-shadow: 0 6px 0 var(--ink); }
+button#start:active, button#mulai:active, button#device-apply:active, button#zone-save:active, button#kc-simpan:active, button#kamera-save:active,
+button#pakai-webcam:active, #form-masuk button[type="submit"]:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
+#form-masuk button { border-radius: 14px; min-height: 48px; }
+
+/* ---- dialog dan panel: kertas krem, garis tinta tebal ---- */
+:is(dialog, #kamera-dialog, #device-dialog, #history-dialog, #sensor-dialog, #lan-dialog, #ai-dialog, #model-dialog) {
+  background: var(--kertas); color: var(--ink); border: 3px solid var(--ink); border-radius: 24px; box-shadow: 0 8px 0 var(--ink);
+}
+dialog::backdrop, #kamera-dialog::backdrop, #device-dialog::backdrop, #history-dialog::backdrop, #sensor-dialog::backdrop,
+#lan-dialog::backdrop, #ai-dialog::backdrop, #model-dialog::backdrop { background: rgba(29, 43, 83, 0.55); }
+:is(dialog, #kamera-dialog, #device-dialog, #history-dialog, #sensor-dialog, #lan-dialog, #ai-dialog, #model-dialog) :is(h2, h3, h4) { letter-spacing: -0.01em; }
+:is(dialog, #kamera-dialog, #device-dialog, #history-dialog, #sensor-dialog, #lan-dialog, #ai-dialog, #model-dialog) h2 { font-weight: 800; color: var(--ink); }
+:is(#kamera-dialog, #device-dialog, #lan-dialog, #sensor-dialog) p, .dlg-isi p { color: var(--ink-2); line-height: 1.6; }
+.dlg-isi h3, #kamera-dialog h3, .ai-body h3 { color: var(--biru); font-weight: 800; font-size: 15px; }
+#kelola-cctv h4, #kelola-sensor h4 { color: var(--ink-2); font-weight: 700; }
+#zone-panel { background: var(--kertas); color: var(--ink); border: 3px solid var(--ink); border-radius: 20px; box-shadow: 0 6px 0 var(--ink); }
+#zone-panel h2 { font-weight: 800; }
+#zone-panel p { color: var(--ink-2); }
+#zone-count { color: #b45309 !important; }
+.dlg-kepala { padding-bottom: 12px; border-bottom: 2px solid var(--tan); }
+.history-foot { border-top: 2px solid var(--tan); }
+
+/* teks pendukung yang di style.css lama berwarna terang (untuk latar gelap): jadikan gelap supaya terbaca di kertas */
+.device-status, .device-hint, #device-message, #kamera-message, #kamera-test-msg, #history-empty, #history-caption, #history-note, #history-summary,
+.history-meta, .kamera-where, .kamera-empty, #ai-detail, #ai-msg, .ai-item-reason, #insp-time, #insp-involved, #insp-v1, .lan-note, #lan-message,
+#sensor-dialog .catatan, #volume-value, #cctv-hitung-info, #cctv-message, .dlg-isi li .rinci, .kartu-cctv .rinci, #pesan-pairing, #atur-pesan,
+#kc-uji-pesan[data-ok="1"], #lan-dialog p, .ai-body p { color: var(--ink-2); }
+.kamera-warn, .insp-note, #history-pola { color: #b45309 !important; }
+.ai-warn, #kc-uji-pesan[data-ok="0"], #pasang [data-galat="1"] { color: #c1121f; }
+.ai-ok, #ai-status[data-on="1"] { color: #167a45; }
+#ai-status[data-on="0"] { color: var(--ink-2); }
+#sensor-status { display: inline-block; background: var(--ink); padding: 0.15em 0.7em; border-radius: 999px; }
+#lan-code { color: var(--ink) !important; background: var(--kuning); display: inline-block; padding: 0 0.3em; border-radius: 10px; font-weight: 800; }
+
+/* label dan kolom isian */
+:is(#kamera-dialog, #device-dialog, #lan-dialog, #sensor-dialog, #ai-dialog, #model-dialog, #history-dialog, dialog, #form-masuk, #pasang, #mulai-kartu) label { font-weight: 700; color: var(--ink); }
+:is(#kamera-dialog, #device-dialog, #lan-dialog, #sensor-dialog, #ai-dialog, #model-dialog, #history-dialog, dialog, #form-masuk, #pasang, #mulai-kartu) label.setuju { font-weight: 500; color: var(--ink-2); }
+:is(#kamera-dialog, #device-dialog, #lan-dialog, #sensor-dialog, #ai-dialog, #model-dialog, #history-dialog, dialog, #form-masuk, #pasang, #mulai-kartu, #zone-panel)
+  :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), select, textarea),
+#history-kamera, #insp-catatan {
+  background: var(--putih); color: var(--ink); border: 2px solid var(--ink); border-radius: 14px; padding: 11px 14px; font-weight: 500;
+}
+:is(#kamera-dialog, #device-dialog, #lan-dialog, #sensor-dialog, #ai-dialog, #model-dialog, #history-dialog, dialog, #form-masuk, #pasang, #mulai-kartu, #zone-panel)
+  :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), select, textarea):focus-visible,
+#history-kamera:focus-visible, #insp-catatan:focus-visible { outline: 3px solid var(--biru); outline-offset: 2px; }
+::placeholder { color: #8a93b3; }
+input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color: var(--biru); }
+
+/* tombol biasa di dalam dialog */
+:is(#kamera-dialog, #device-dialog, #history-dialog, #sensor-dialog, #lan-dialog, #ai-dialog, #model-dialog, dialog, #zone-panel) button,
+.video-tools button, #volume-test, .zone-actions button, #history-dialog .insp-row button, #history-dialog .button-link, a.tombol-tautan, #pilih-sumber {
+  background: var(--putih); color: var(--ink); border: 2px solid var(--ink); border-radius: 14px; font-weight: 700; box-shadow: 0 3px 0 var(--ink); text-decoration: none;
+}
+:is(#kamera-dialog, #device-dialog, #history-dialog, #sensor-dialog, #lan-dialog, #ai-dialog, #model-dialog, dialog, #zone-panel) button:hover:not(:disabled),
+.video-tools button:hover, #volume-test:hover, #history-dialog .insp-row button:hover, #history-dialog .button-link:hover, a.tombol-tautan:hover { background: var(--kuning-muda); }
+:is(#kamera-dialog, #device-dialog, #history-dialog, #sensor-dialog, #lan-dialog, #ai-dialog, #model-dialog, dialog, #zone-panel) button:active:not(:disabled) { box-shadow: 0 1px 0 var(--ink); }
+/* terpilih / menyala: hijau mint */
+#kamera-dialog .kamera-modes button.active, #kamera-dialog #cctv-toggle[data-on="1"], #lan-dialog #lan-toggle[data-on="1"],
+#history-dialog #clips-toggle[data-on="1"], #history-dialog [data-tanda].active { background: var(--mint); color: var(--ink); border-color: var(--ink); }
+#history-dialog [data-tanda="keliru"].active { background: var(--kuning); }
+#history-dialog [data-tanda="tindak"].active { background: var(--koral); }
+.kc-mode button[data-aktif="1"] { background: var(--mint); color: var(--ink); border-color: var(--ink); }
+:is(#kamera-dialog button#kamera-save, #device-dialog button#device-apply, #zone-panel button#zone-save) { background: var(--kuning) !important; }
+#lan-dialog #lan-firewall-allow { background: var(--kuning); color: var(--ink); font-weight: 800; }
+#lan-firewall { background: #ffe3e3; border: 2px solid var(--ink); border-radius: 14px; }
+#lan-firewall p { color: var(--ink) !important; }
+#lan-qr { background: #fff; padding: 8px; border: 2px solid var(--ink); border-radius: 14px; }
+a.tombol-ruview { background: var(--langit); color: var(--ink); border: 2px solid var(--ink); border-radius: 14px; box-shadow: 0 3px 0 var(--ink); }
+
+/* daftar di dalam dialog: baris putih bergaris tipis (garis warna di kiri tetap dari aturan lama) */
+.kamera-item, .model-item, .ai-item, .dlg-isi li, #history-dialog .history-item {
+  background: var(--putih); border-top: 2px solid var(--tan); border-right: 2px solid var(--tan); border-bottom: 2px solid var(--tan); border-radius: 14px; color: var(--ink);
+}
+.kamera-item { border-left: 2px solid var(--tan); }
+.kamera-cctv { background: none; border: 0; border-bottom: 2px dashed var(--tan); border-radius: 0; padding-left: 0; padding-right: 0; }
+#history-dialog .history-item:hover:not(:disabled) { background: var(--kuning-muda); }
+#history-dialog .history-item.active { background: var(--kuning-muda); outline: 3px solid var(--ink); outline-offset: 0; }
+.history-title { font-weight: 800; color: var(--ink); }
+.history-badge, .ai-badge-soft { background: var(--langit); color: var(--ink); font-weight: 700; border: 1.5px solid var(--ink); }
+#history-player, .insp-stage, #kamera-preview, .kc-uji img, .zona-panggung img { border-radius: 16px; }
+.ai-body code { background: var(--langit); border-radius: 6px; color: var(--ink); }
+.ai-badge { background: var(--kuning); color: var(--ink); font-weight: 800; border: 1.5px solid var(--ink); }
+.history-badge[data-tanda="benar"] { background: var(--mint); color: var(--ink); }
+.history-badge[data-tanda="keliru"] { background: var(--kuning); color: var(--ink); }
+.history-badge[data-tanda="tindak"] { background: var(--koral); color: var(--ink); }
+
+/* ---- Mode CCTV (grid kamera) ---- */
+.tile { background: #11172b; border: 3px solid var(--putih); border-radius: 18px; box-shadow: 0 4px 0 var(--ink); }
+.tile:hover { border-color: var(--kuning); }
+.tile[data-red="1"] { border-color: var(--merah); }
+.tile-name, .tile-status { background: var(--putih); color: var(--ink); border: 2px solid var(--ink); border-radius: 999px; font-weight: 700; padding: 0.4vh 1vw; }
+.tile-status[data-status="penuh"] { color: #167a45; }
+.tile-status[data-status="siaga"] { color: var(--ink-2); }
+.tile-status[data-status="lambat"] { color: #b45309; }
+.tile-status[data-status="terputus"] { color: #c1121f; }
+.tile-bar { background: var(--merah); color: #fff; font-weight: 800; letter-spacing: 0; }
+#grid { background-color: transparent; }
+.kartu-cctv { background: var(--putih); color: var(--ink); border: 3px solid var(--ink); border-left: 10px solid var(--gray); border-radius: 18px; padding: 16px 18px; box-shadow: 0 4px 0 var(--ink); }
+.kartu-cctv[data-bar="aman"] { border-left-color: var(--green); }
+.kartu-cctv[data-bar="jatuh"], .kartu-cctv[data-bar="kekerasan"] { border-left-color: var(--merah); background: #ffe3e3; }
+.kartu-cctv h3, .kartu-cctv .teks { font-weight: 800; color: var(--ink); }
+#utama #grid { background: var(--langit); }
+#strip .cip { background: var(--langit); border: 2px solid var(--ink); border-radius: 999px; padding: 0.25em 0.8em; font-weight: 700; min-height: 0; box-shadow: none; color: var(--ink); }
+#strip .cip:hover { background: var(--kuning-muda); }
+
+/* ---- halaman Pasang papan ---- */
+body.halaman-statis { background: var(--langit); color: var(--ink); }
+#pasang .kartu { background: var(--kertas); color: var(--ink); border: 3px solid var(--ink); border-radius: 20px; box-shadow: 0 6px 0 var(--ink); padding: 20px 22px; }
+#pasang h1 { font-weight: 800; letter-spacing: -0.02em; }
+#pasang h2 { font-weight: 800; }
+#pasang a { color: var(--biru); font-weight: 700; }
+#pasang .catatan { color: var(--ink-2); }
+#log { background: var(--ink); color: #eaf0ff; border-radius: 12px; }
+#pasang progress { accent-color: var(--biru); }
+
+/* =====================================================================
+   TATA LETAK: ramah di semua perangkat
+   ===================================================================== */
+@supports (height: 100dvh) {
+  body:not([data-layar]) { --bar-h: clamp(64px, 15dvh, 150px); }
+  body:not([data-layar]) #video { height: calc(100dvh - var(--bar-h)); }
+}
+#bar {
+  left: max(10px, env(safe-area-inset-left)); right: max(10px, env(safe-area-inset-right));
+  bottom: max(10px, env(safe-area-inset-bottom)); height: calc(var(--bar-h) - 18px); padding-bottom: 0;
+  border-radius: clamp(18px, 3.2vh, 32px);
+}
+#words-notice {
+  left: max(10px, env(safe-area-inset-left)); right: max(10px, env(safe-area-inset-right));
+  bottom: calc(var(--bar-h) - 6px); border-radius: clamp(14px, 2.4vh, 22px);
+}
+body.noticing #bar-buttons { bottom: calc(var(--bar-h) + 7vh + 1vh); }
+
+/* baris tombol di atas: satu baris yang bisa digeser, tidak pernah turun dan menabrak yang lain */
+#top-row {
+  flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scroll-snap-type: x proximity;
+  padding: 3px 3px 9px; max-width: 100%;
+}
+#top-row > * { flex: 0 0 auto; scroll-snap-align: start; }
+/* cloud: ukuran huruf chip sama kecilnya dengan lokal supaya baris muat di laptop sekolah */
+body[data-layar] { --f-kecil: clamp(12.5px, 0.6vw + 6px, 18px); }
+body[data-layar] #top-row > * { padding: 0.4em 0.85em; }
+/* lokal: ukuran huruf ikut lebar layar, tetapi tidak pernah terlalu kecil atau terlalu besar */
+body:not([data-layar]) #top-row > * { font-size: clamp(12px, 0.6vw + 6px, 18px); padding: 0.4em 0.8em; }
+body:not([data-layar]) #top-row { gap: 0.4em; right: 1.5vw; }
+body:not([data-layar]) #sensor-strip .cip { font-size: clamp(12px, 0.8vw + 5px, 17px); padding: 0.35em 0.9em; }
+/* lokal: susunan tumpuk dari atas ke bawah (baris tombol, strip sensor, kabar sementara) */
+body:not([data-layar]) #sensor-strip { top: calc(2vh + 58px); left: 1.5vw; right: 1.5vw; }
+body:not([data-layar]) #slow, body:not([data-layar]) #reconnect { top: calc(2vh + 102px); }
+body:not([data-layar]) #slow { left: 1.5vw; transform: none; }
+body:not([data-layar]) #rec { top: calc(2vh + 102px); }
+body:not([data-layar]) #mark { top: calc(2vh + 146px); }
+/* cloud: kalau strip status atau sensor sedang tampil di atas, kartu mulai ditempel di bawahnya */
+#utama:not([data-ada-cctv="1"]):has(#strip:not([hidden]), #sensor-strip:not([hidden]), #terlewat:not([hidden])) #mulai-kartu {
+  top: 216px; transform: translate(-50%, 0); max-height: calc(var(--tinggi) - var(--bar-h) - 228px);
+}
+
+@media (pointer: coarse) {
+  button, select { min-height: 44px; }
+  #strip .cip { min-height: 36px; }
+  input[type="checkbox"], input[type="radio"] { width: 22px; height: 22px; }
+}
+
+/* dialog: lembaran yang naik dari bawah di HP dan tablet kecil */
+@media (max-width: 700px) {
+  #bar-text { font-size: min(7vh, 5vw); }
+  body[data-bar="jatuh"] #bar-text, body[data-bar="kekerasan"] #bar-text { font-size: min(7vh, 4.4vw); }
+  #start-layer h1 { font-size: 4.4vh; }
+}
+@media (max-width: 760px) {
+  body[data-layar] #top-row button, body[data-layar] #chip { min-height: 34px; padding: 4px 10px; }
+  :is(dialog, #kamera-dialog, #device-dialog, #history-dialog, #sensor-dialog, #lan-dialog, #ai-dialog, #model-dialog) {
+    width: 100%; max-width: 100%; height: auto; margin: auto 0 0; max-height: 92dvh; border-width: 3px 0 0;
+    border-radius: 28px 28px 0 0; box-shadow: none; padding: 12px 18px max(18px, env(safe-area-inset-bottom));
+  }
+  #history-dialog { height: 94dvh; max-height: 94dvh; }
+  :is(dialog, #kamera-dialog, #device-dialog, #history-dialog, #sensor-dialog, #lan-dialog, #ai-dialog, #model-dialog)::before {
+    content: ""; display: block; flex: none; width: 44px; height: 6px; margin: 0 auto 12px; border-radius: 9px; background: var(--tan);
+  }
+  #zone-panel { top: auto; bottom: 1.5vh; left: 1.5vw; right: 1.5vw; width: auto; }
+  #bar-text { white-space: normal; text-align: center; line-height: 1.12; }
+  /* cloud: tombol alarm ada di dalam pita; pita membesar ke atas kalau tombolnya banyak, tidak ada yang terpotong */
+  body[data-layar] #bar { height: auto; min-height: calc(var(--bar-h) - 18px); padding: 8px 12px; }
+  body[data-layar] #bar-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; width: 100%; }
+  body[data-layar] #bar-buttons button { font-size: 15px; padding: 8px 14px; min-height: 40px; border-radius: 14px; }
+}
+@media (max-height: 520px) {
+  #start-layer { gap: 1vh; padding: 2vh 4vw; }
+  #start-layer h1::before { width: 44px; height: 44px; min-width: 0; min-height: 0; margin-bottom: 1vh; }
+  #start-layer h1 { font-size: clamp(22px, 7vh, 40px); }
+  #start-layer p { font-size: clamp(13px, 4vh, 18px); }
+  button#start { font-size: clamp(16px, 6vh, 26px); padding: 1.4vh 6vw; }
+  #start-devices { font-size: clamp(12px, 4vh, 16px); }
+}
+@media (min-width: 1800px) {
+  :is(#kamera-dialog, #device-dialog, #lan-dialog, #sensor-dialog) { font-size: 19px; }
+}
+
+/* =============== GERAK: pendek dan lucu, dimatikan otomatis kalau perangkat meminta gerak dikurangi =============== */
+@keyframes bob { 0%, 100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(-6px) rotate(3deg); } }
+@keyframes denyut { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.5; transform: scale(0.8); } }
+@keyframes cincin { 0% { box-shadow: 0 5px 0 var(--ink), 0 0 0 0 rgba(229, 56, 59, 0.65); } 100% { box-shadow: 0 5px 0 var(--ink), 0 0 0 20px rgba(229, 56, 59, 0); } }
+@keyframes goyang { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(-14deg); } 40% { transform: rotate(12deg); } 60% { transform: rotate(-8deg); } 80% { transform: rotate(5deg); } }
+@keyframes muncul { from { opacity: 0; transform: translateY(18px) scale(0.95); } }
+@keyframes naik-lembaran { from { transform: translateY(100%); } }
+@keyframes pudar { from { opacity: 0; } }
+@keyframes naik { from { opacity: 0; transform: translateY(10px); } }
+@keyframes masuk-kecil { from { opacity: 0; transform: translateY(-10px) scale(0.85); } }
+@keyframes naik-notice { from { opacity: 0; transform: translateY(14px); } }
+
+@media (prefers-reduced-motion: no-preference) {
+  #start-layer h1::before, #form-masuk h1::before { animation: bob 3.6s ease-in-out infinite; }
+  body:not([data-bar="kamera_terputus"]) #dot { display: inline-block; animation: denyut 1.8s ease-in-out infinite; }
+  body[data-bar="jatuh"] #bar, body[data-bar="kekerasan"] #bar { animation: kedip-alarm 0.9s ease-in-out infinite, cincin 1.3s ease-out infinite; }
+  body[data-bar="jatuh"] #bar-text::before, body[data-bar="kekerasan"] #bar-text::before { display: inline-block; transform-origin: 50% 85%; animation: goyang 1.1s ease-in-out infinite; }
+  #words-notice:not([hidden]) { animation: naik-notice 0.4s var(--pegas); }
+  #top-row > * { animation: masuk-kecil 0.5s var(--pegas) backwards; }
+  #top-row > :nth-child(2) { animation-delay: 0.05s; } #top-row > :nth-child(3) { animation-delay: 0.1s; } #top-row > :nth-child(4) { animation-delay: 0.15s; }
+  #top-row > :nth-child(5) { animation-delay: 0.2s; } #top-row > :nth-child(6) { animation-delay: 0.25s; } #top-row > :nth-child(n+7) { animation-delay: 0.3s; }
+  button:hover:not(:disabled) { transform: translateY(-2px); }
+  button:active:not(:disabled) { transform: translateY(2px); }
+  .tile { transition: border-color 0.2s, transform 0.3s var(--pegas); }
+  .tile:hover { transform: translateY(-3px); }
+  :is(dialog, #kamera-dialog, #device-dialog, #history-dialog, #sensor-dialog, #lan-dialog, #ai-dialog, #model-dialog)[open] { animation: muncul 0.35s var(--pegas); }
+  dialog[open]::backdrop, #kamera-dialog[open]::backdrop, #device-dialog[open]::backdrop, #history-dialog[open]::backdrop, #sensor-dialog[open]::backdrop,
+  #lan-dialog[open]::backdrop, #ai-dialog[open]::backdrop, #model-dialog[open]::backdrop { animation: pudar 0.25s ease-out; }
+  :is(#history-list, #kamera-list, #kc-daftar, #model-list, #ai-list, .dlg-isi ul) > * { animation: naik 0.4s var(--lembut) backwards; }
+  :is(#history-list, #kamera-list, #kc-daftar, #model-list, #ai-list, .dlg-isi ul) > :nth-child(2) { animation-delay: 0.05s; }
+  :is(#history-list, #kamera-list, #kc-daftar, #model-list, #ai-list, .dlg-isi ul) > :nth-child(3) { animation-delay: 0.1s; }
+  :is(#history-list, #kamera-list, #kc-daftar, #model-list, #ai-list, .dlg-isi ul) > :nth-child(n+4) { animation-delay: 0.15s; }
+}
+@media (prefers-reduced-motion: no-preference) and (max-width: 760px) {
+  :is(dialog, #kamera-dialog, #device-dialog, #history-dialog, #sensor-dialog, #lan-dialog, #ai-dialog, #model-dialog)[open] { animation: naik-lembaran 0.4s var(--lembut); }
+}

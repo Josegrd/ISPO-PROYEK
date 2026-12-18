@@ -1,6 +1,6 @@
 # Perintah sehari-hari layanan cloud SAHABAT. Jalankan `make` untuk melihat daftarnya.
 .DEFAULT_GOAL := bantuan
-.PHONY: bantuan uji build up up-caddy up-proxy up-ruview ruview-lokal down log undangan cadang uji-beban bersih
+.PHONY: bantuan uji css build up up-caddy up-proxy up-ruview ruview-lokal down log undangan cadang uji-beban bersih
 
 PYTHON ?= $(if $(wildcard .venv/bin/python),.venv/bin/python,python3)
 COMPOSE ?= docker compose
@@ -8,6 +8,9 @@ CADDY ?= caddy
 
 bantuan: ## daftar perintah
 	@grep -E "^[a-z-]+:.*## " $(MAKEFILE_LIST) | sed -E "s/^([a-z-]+):.*## (.*)/  make \1\t\2/"
+
+css: ## buat ulang tema.css (lokal dan cloud) dari kelas yang dipakai; tanpa Node
+	sh scripts/tailwind.sh
 
 uji: ## jalankan seluruh tes proyek
 	$(PYTHON) -m pytest -q
