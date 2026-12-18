@@ -136,13 +136,71 @@ def model_kamera(posisi: str):
     return model_untuk(posisi, FOLDER_MODEL[0]) if FOLDER_MODEL[0] is not None else model_untuk(posisi)
 
 
+class CadanganPose:
+    """Satu model pose yang sudah dimuat dan dipanaskan di latar, siap diambil sesi kamera berikutnya.
+
+    Memuat YOLO dari nol butuh belasan detik di CPU (impor pustaka, lalu OpenVINO menyiapkan model pada gambar pertama); selama
+    itu kamera di halaman belum dinilai. Tiap sesi tetap mendapat model SENDIRI (pelacak orangnya tidak tercampur); yang berubah
+    hanya waktunya: dibuat sebelum dibutuhkan. Gagal di latar tidak menjatuhkan server; sesi lalu membuat sendiri seperti dulu."""
+
+    def __init__(self, buat: Callable[[], object]) -> None:
+        self._buat = buat
+        self._cv = threading.Condition()
+        self._siap: object | None = None
+        self._jalan = False
+
+    def isi(self) -> None:
+        with self._cv:
+            if self._jalan or self._siap is not None:
+                return
+            self._jalan = True
+        threading.Thread(target=self._kerja, name="cadangan-pose", daemon=True).start()
+
+    def _kerja(self) -> None:
+        pose = None
+        try:
+            pose = self._buat()
+        except Exception as exc:                                 # noqa: BLE001 - sesi berikutnya membuat sendiri dan melaporkan galatnya
+            print(f"[kamera] model pose cadangan gagal disiapkan: {exc.__class__.__name__}: {exc}", flush=True)
+        with self._cv:
+            self._siap, self._jalan = pose, False
+            self._cv.notify_all()
+
+    def tunggu_siap(self, batas_s: float) -> bool:
+        with self._cv:
+            self._cv.wait_for(lambda: not self._jalan, batas_s)
+            return self._siap is not None
+
+    def ambil(self, tunggu_s: float = 120.0):
+        """Model yang sudah siap (menunggu yang sedang disiapkan), atau dibuat saat itu juga. Lalu cadangan berikutnya disiapkan."""
+        with self._cv:
+            self._cv.wait_for(lambda: not self._jalan, tunggu_s)
+            pose, self._siap = self._siap, None
+        if pose is None:
+            pose = self._buat()
+        self.isi()
+        return pose
+
+
+def pose_hangat():
+    """YOLO pose yang sudah menilai satu gambar kosong (OpenVINO siap), dengan pelacak dikosongkan lagi."""
+    import numpy as np
+    from sahabat.pose import YoloPose
+    pose = YoloPose(416)
+    pose.detect(np.zeros((360, 640, 3), dtype=np.uint8))
+    pose.reset()
+    return pose
+
+
+CADANGAN_POSE = CadanganPose(pose_hangat)
+
+
 def engine_nyata(riwayat, kamera: tuple[str, str] = ("", "")):
-    """Mesin sungguhan (model dan YOLO dimuat di sini, sehingga hanya terjadi saat ada sesi)."""
+    """Mesin sungguhan. Model pose diambil dari cadangan yang sudah dipanaskan (lihat CadanganPose)."""
     from sahabat.config import Config
     from sahabat.engine import Engine
-    from sahabat.pose import YoloPose
     models = model_kamera("dada")
-    return Engine(Config(), None, YoloPose(416), riwayat=riwayat, violence_model=models.violence, fall_model=models.fall,
+    return Engine(Config(), None, CADANGAN_POSE.ambil(), riwayat=riwayat, violence_model=models.violence, fall_model=models.fall,
                   kamera=kamera)
 
 

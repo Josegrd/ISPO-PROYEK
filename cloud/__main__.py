@@ -80,6 +80,8 @@ def bangun(env=None):
         app.state.wajah = wajah_dari_env(toko, db.parent, env)
         pasang_kamera(app, toko, db.parent, kapasitas=Kapasitas(int(env.get("SAHABAT_CLOUD_MAKS_KAMERA", "16")),
                                                                 int(env.get("SAHABAT_CLOUD_MAKS_PER_SEKOLAH", "6"))))
+        if env.get("SAHABAT_PANASKAN_POSE", "1") == "1":          # model pose disiapkan di latar: kamera pertama tidak menunggu ±20 dtk
+            pemroses.CADANGAN_POSE.isi()
         from .riwayat_web import pasang_riwayat              # Riwayat dan pemutar klip (skrip dan gaya lokal, per sekolah)
         pasang_riwayat(app, toko, app.state.registri)
         if env.get("SAHABAT_CLOUD_SUARA") == "1":               # peringatan kata kasar dari mikrofon browser (Whisper di server)

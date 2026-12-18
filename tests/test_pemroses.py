@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
 from cloud.app import create_app
-from cloud.pemroses import CSP, KODE_BELUM_MASUK, KODE_DITOLAK, KODE_PENUH, Kapasitas, pasang_kamera
+from cloud.pemroses import CSP, KODE_BELUM_MASUK, KODE_DITOLAK, KODE_PENUH, CadanganPose, Kapasitas, pasang_kamera
 from cloud.store import Toko
 from sahabat.config import Config
 from sahabat.engine import Engine
@@ -163,3 +163,41 @@ def test_a_normal_session_is_logged_start_and_end(lingkungan, capsys):
     time.sleep(0.3)
     keluar = capsys.readouterr().out
     assert "[kamera] sesi browser dimulai: sekolah 1" in keluar and "[kamera] sesi browser selesai: sekolah 1" in keluar
+
+
+# ---------------------------------------------------------------- cadangan model pose: kamera tidak menunggu model dimuat dari nol
+def test_cadangan_pose_dipanaskan_di_latar_dan_sesi_mengambil_yang_sudah_siap():
+    import threading
+    dibuat, lepas = [], threading.Event()
+
+    def buat():
+        lepas.wait(5)
+        dibuat.append(object())
+        return dibuat[-1]
+
+    c = CadanganPose(buat)
+    c.isi()
+    c.isi()                                                         # dipanggil dua kali: tetap satu pekerjaan di latar
+    lepas.set()
+    pertama = c.ambil()                                             # menunggu yang sedang dipanaskan, tidak membuat sendiri
+    assert pertama is dibuat[0]
+    kedua = c.ambil()                                               # ambil memicu cadangan baru; yang ini menunggunya
+    assert kedua is dibuat[1] and kedua is not pertama
+    assert c.tunggu_siap(5) and len(dibuat) == 3                    # selalu ada satu cadangan untuk sesi berikutnya
+
+
+def test_cadangan_pose_yang_gagal_di_latar_tidak_menjatuhkan_server_dan_sesi_mencoba_lagi(capsys):
+    hasil = [RuntimeError("model rusak"), "pose"]
+
+    def buat():
+        x = hasil.pop(0) if hasil else "pose lain"
+        if isinstance(x, Exception):
+            raise x
+        return x
+
+    c = CadanganPose(buat)
+    c.isi()
+    assert not c.tunggu_siap(5)                                     # gagal: tidak ada cadangan, server tetap hidup
+    assert "model rusak" in capsys.readouterr().out
+    assert c.ambil() == "pose"                                      # sesi membuat sendiri seperti sebelum ada cadangan
+

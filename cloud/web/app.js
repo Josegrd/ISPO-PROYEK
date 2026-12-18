@@ -9,7 +9,7 @@
   const WARNA = { green: "#34c759", red: "#ff3b30", gray: "#a0a0a0", out: "#7d7d7d" };     // sama dengan warna di mesin
   const TINGKAT = { kamera_terputus: 0, aman: 1, tidak_dinilai: 2, jatuh: 3, kekerasan: 4 };
   const JENIS = { jatuh: "Jatuh", kekerasan: "Indikasi kekerasan" };
-  const TEKS_BAR = { kamera_terputus: "KAMERA BELUM DINYALAKAN" };
+  const TEKS_BAR = { kamera_terputus: "KAMERA BELUM DINYALAKAN", menyiapkan: "MENYIAPKAN PENILAI…" };
 
   let token = null, ws = null, wsPantau = null, stream = null, jalan = false, siap = false, admin = false;
   let kunciSendiri = "", tulang = [], kirimMulai = 0, galatServer = "", ctxAudio = null, kunciLayar = null, kerangkaTerakhir = null;
@@ -144,7 +144,7 @@
     const p = terparah();
     const bar = p ? p.s.status.bar : "kamera_terputus";
     document.body.dataset.bar = bar;
-    let teks = p ? p.s.status.text : TEKS_BAR.kamera_terputus;
+    let teks = p ? p.s.status.text : (jalan ? TEKS_BAR.menyiapkan : TEKS_BAR.kamera_terputus);   // kamera menyala, penilaian pertama belum datang
     if (p && p.kunci !== kunciSendiri && (bar === "jatuh" || bar === "kekerasan")) teks += " — " + p.s.nama;
     $("bar-text").textContent = teks;
     $("ack").hidden = !(bar === "jatuh" || bar === "kekerasan");
@@ -158,7 +158,8 @@
     const st = sendiri && sendiri.status;
     $("fps").textContent = st ? st.fps : 0;
     $("people").textContent = st ? st.people : [...sumber.values()].reduce((n, s) => n + (s.status ? s.status.people : 0), 0);
-    $("info").textContent = galatServer || (st && st.slow_text) || (st && st.hemat ? "Hemat: ruangan sepi, sensor WiFi tenang" : "");
+    $("info").textContent = galatServer || (st && st.slow_text) || (st && st.hemat ? "Hemat: ruangan sepi, sensor WiFi tenang" : "") ||
+      (jalan && !st ? "Kamera sudah menyala. Tunggu sebentar, server sedang bersiap menilai…" : "");
     // CCTV: grid saat kamera browser mati, deretan chip kecil saat hidup
     const hidup = $("utama").dataset.kamera === "hidup";
     if (fokusCctv && !sumber.has(fokusCctv)) fokusCctv = "";           // kamera yang dipilih terputus: kembali ke tampilan biasa
@@ -527,7 +528,7 @@
     const v = $("video"); v.srcObject = stream; await v.play().catch(() => {});
     try { if (navigator.wakeLock) kunciLayar = await navigator.wakeLock.request("screen"); } catch (e) { /* tidak wajib */ }
     jalan = true; siap = false; kerangkaTerakhir = null; galatServer = "";
-    $("utama").dataset.kamera = "hidup"; $("btn-henti").hidden = false;
+    $("utama").dataset.kamera = "hidup"; $("btn-henti").hidden = false; perbaruiTampilan();
     ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws/kamera");
     ws.onopen = () => ws.send(JSON.stringify({ token }));
     ws.onmessage = terimaPesan;
