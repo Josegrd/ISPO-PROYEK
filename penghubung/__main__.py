@@ -29,7 +29,7 @@ from pathlib import Path
 from sahabat.kamera import Stream
 from sahabat.merek import MEREK, alamat_merek, pasang_login, samarkan
 
-from . import inti
+from . import inti, otomatis
 from .inti import PenghubungError
 
 
@@ -345,18 +345,20 @@ def buat_parser() -> argparse.ArgumentParser:
     a.add_argument("--mentah", help="berkas .npz amplitudo mentah berlabel diam/jalan (untuk membandingkan cara menghitung)")
     sub.add_parser("daftar"); sub.add_parser("uji"); sub.add_parser("uji-audio"); sub.add_parser("jalan")
     a = sub.add_parser("hapus"); a.add_argument("nomor", type=int)
+    a = sub.add_parser("otomatis"); a.add_argument("aksi", choices=["pasang", "hapus", "status"])
     return p
 
 
 PERINTAH = {"pasang": perintah_pasang, "cari": perintah_cari, "tambah": perintah_tambah, "daftar": perintah_daftar,
-            "hapus": perintah_hapus, "uji": perintah_uji, "uji-audio": perintah_uji_audio, "sensor": perintah_sensor, "jalan": perintah_jalan}
+            "hapus": perintah_hapus, "uji": perintah_uji, "uji-audio": perintah_uji_audio, "sensor": perintah_sensor, "jalan": perintah_jalan,
+            "otomatis": lambda args: print(getattr(otomatis, args.aksi)()) or 0}
 
 
 def main(argv=None) -> int:
     args = buat_parser().parse_args(argv)
     try:
         return PERINTAH[args.perintah](args)
-    except PenghubungError as exc:
+    except (PenghubungError, otomatis.OtomatisError) as exc:
         print("Gagal:", samarkan(str(exc)))
         return 1
     except Exception as exc:                                 # ONVIF, jaringan, dll.: pesan ringkas tanpa sandi

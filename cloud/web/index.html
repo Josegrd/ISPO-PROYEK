@@ -4,8 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>SAHABAT Sekolah</title>
+  <link rel="icon" type="image/png" href="/static/favicon.png">
+  <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
   <link rel="stylesheet" href="/static/style.css">
   <link rel="stylesheet" href="/lokal/riwayat.css">
+  <link rel="stylesheet" href="/static/tema.css">
 </head>
 <body data-bar="kamera_terputus" data-layar="masuk">
 
@@ -19,6 +22,15 @@
       <button type="submit">Masuk</button>
       <p id="pesan-masuk" role="status"></p>
     </form>
+  </main>
+
+  <!-- Layar sambutan: tampil dulu setelah masuk, sama seperti layar awal di aplikasi lokal -->
+  <main id="sambutan" hidden>
+    <h1>SAHABAT Sekolah</h1>
+    <p id="sambutan-sekolah" class="nama-sekolah"></p>
+    <p>Peringatan dini jatuh dan indikasi kekerasan fisik. Setiap peringatan harus diperiksa guru.</p>
+    <button id="sambutan-mulai" type="button">Mulai</button>
+    <button id="sambutan-keluar" type="button">Keluar</button>
   </main>
 
   <!-- Layar utama: sama seperti aplikasi lokal (kamera layar penuh, bar status besar di bawah) -->
@@ -42,6 +54,7 @@
 
     <div id="atas">
     <div id="top-row">
+      <img id="logo-kecil" src="/static/logo.png" alt="Logo SAHABAT Sekolah">
       <div id="chip"><span id="dot">●</span> <span id="fps">0</span> FPS · <span id="people">0</span> orang</div>
       <span id="ai-chip" hidden title="Status AI">AI</span>
       <button id="btn-kamera" type="button">Kamera</button>

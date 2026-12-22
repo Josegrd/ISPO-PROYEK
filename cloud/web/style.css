@@ -54,6 +54,16 @@ body:not([data-layar="masuk"]) #masuk { display: none; }
 .sub { margin: 0 0 14px; color: var(--muted); }
 #pesan-masuk { color: var(--muted); min-height: 1.5em; }
 
+/* ---- layar sambutan (setelah masuk) ---- */
+body[data-layar="sambutan"] #sambutan { display: flex; }
+body:not([data-layar="sambutan"]) #sambutan { display: none; }
+#sambutan {
+  min-height: var(--tinggi); flex-direction: column; align-items: center; justify-content: center; text-align: center; overflow-y: auto;
+  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+#sambutan h1 { margin: 0; }
+#sambutan p { margin: 0; max-width: min(70ch, 92vw); }
+
 /* ---- layar utama ---- */
 #video, #kerangka, #grid { position: fixed; inset: 0 0 var(--bar-h) 0; width: 100vw; height: calc(var(--tinggi) - var(--bar-h)); }
 #video { object-fit: contain; background: #000; display: none; }
