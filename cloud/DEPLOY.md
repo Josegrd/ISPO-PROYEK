@@ -4,6 +4,18 @@ Layanan ini memuat akun sekolah dan superadmin, kamera lewat browser/HP dan CCTV
 notifikasi WhatsApp, AI penentu, pendengar kata kasar, pengenalan wajah, sensor WiFi, dan belajar di latar. Klip dan data wajah
 siswa hanya boleh dipakai setelah sekolah memperoleh persetujuan orang tua/wali.
 
+## Pindah ke repo baru (sekali saja)
+Kode sekarang diambil dari `https://github.com/naufaldenta/ISPO-PROYEK`. Riwayatnya bukan lanjutan repo lama, jadi `git pull`
+biasa akan menolak. Di folder yang sama (agar `.env` dan `secrets/` tetap ada):
+```
+cd /root/projects/ispo-project
+make cadang                                   # cadangan basis data dulu
+git remote set-url origin https://github.com/naufaldenta/ISPO-PROYEK.git
+git fetch origin && git reset --hard origin/main
+```
+`git reset --hard` hanya mengganti berkas yang dilacak git; `.env`, `secrets/`, `cadangan/`, dan data di volume Docker
+(`sahabat_data`) tidak tersentuh. Setelah itu lanjut ke langkah di bawah.
+
 ## Memperbarui VPS (deploy ulang)
 ```
 cd /root/projects/ispo-project && git pull
