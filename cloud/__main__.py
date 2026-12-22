@@ -67,7 +67,7 @@ def bangun(env=None):
         from .belajar import PenjadwalBelajar, siapkan_folder_model     # belajar di latar: model di volume data, latih tiap malam
         from sahabat.config import MODELS_DIR
         folder_model = db.parent / "model"
-        (db.parent / "bekal").mkdir(exist_ok=True)                  # tempat bekal latih yang disalin pemilik server
+        (db.parent / "bekal").mkdir(exist_ok=True)                  # bekal pengganti (opsional); tanpa ini dipakai models/bekal di image
         try:
             pemroses.FOLDER_MODEL[0] = siapkan_folder_model(folder_model, MODELS_DIR)
         except Exception as e:                                   # noqa: BLE001 - kamera tetap jalan dengan model bawaan image

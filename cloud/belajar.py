@@ -229,6 +229,22 @@ def sha256(path: Path) -> str:
     return h.hexdigest()
 
 
+BEKAL_BAWAAN: Path | None = None       # None = models/bekal di samping model bawaan (ikut image Docker)
+
+
+def folder_bekal(data_dir: Path, bawaan: Path | None = None) -> Path:
+    """Folder bekal yang dipakai: salinan pemilik server di <data>/bekal bila ada, selain itu bekal bawaan image (models/bekal)."""
+    disalin = Path(data_dir) / "bekal"
+    if (disalin / NAMA_BEKAL).is_file():
+        return disalin
+    if bawaan is None:
+        bawaan = BEKAL_BAWAAN
+    if bawaan is None:
+        from sahabat.config import MODELS_DIR
+        bawaan = MODELS_DIR / "bekal"
+    return Path(bawaan) if (Path(bawaan) / NAMA_BEKAL).is_file() else disalin
+
+
 def muat_bekal(folder_bekal: Path, sha: str | None = None) -> dict:
     path = Path(folder_bekal) / NAMA_BEKAL
     if not path.is_file():
@@ -390,7 +406,7 @@ def jalankan(data_dir: Path, folder_model: Path, sekarang: float | None = None, 
     sekarang = time.time() if sekarang is None else sekarang
     hasil: dict = {"mulai": sekarang}
     try:
-        bekal = muat_bekal(Path(data_dir) / "bekal")
+        bekal = muat_bekal(folder_bekal(data_dir))
         model_lama = joblib.load(Path(folder_model) / NAMA_MODEL)
         model, isi = latih(bekal, Path(data_dir) / "latih_ai", model_lama, sekarang, catat)
         hasil.update(isi)

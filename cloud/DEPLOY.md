@@ -1,8 +1,23 @@
 # Memasang layanan cloud SAHABAT di VPS
 
-Yang dipasang di sini baru **akun sekolah, pairing perangkat, dan penerimaan kejadian**. Pemrosesan kamera lewat browser
-dan unggah klip belum ada. Jangan membuka layanan ini ke siswa atau orang tua sebelum bagian itu selesai dan ada
-persetujuan orang tua.
+Layanan ini memuat akun sekolah dan superadmin, kamera lewat browser/HP dan CCTV (lewat penghubung), Riwayat beserta klip,
+notifikasi WhatsApp, AI penentu, pendengar kata kasar, pengenalan wajah, sensor WiFi, dan belajar di latar. Klip dan data wajah
+siswa hanya boleh dipakai setelah sekolah memperoleh persetujuan orang tua/wali.
+
+## Memperbarui VPS (deploy ulang)
+```
+cd /root/projects/ispo-project && git pull
+make up-caddy          # membangun ulang image lalu menjalankan ulang layanan; pertama kali lebih lama (unduh Whisper dan model wajah)
+make log               # tunggu sampai tidak ada galat, lalu buka situsnya
+```
+- Model penilai, model pose, dan bekal belajar di latar (`models/bekal`, ±97 MB) sudah ikut repo dan image. Tidak ada berkas yang
+  perlu disalin manual. Whisper dan model wajah diunduh saat image dibangun.
+- Kunci dan token diisi di berkas `.env` di samping `docker-compose.yml` (tidak masuk git): `SAHABAT_FONNTE_TOKEN` (WhatsApp),
+  `SAHABAT_AI_KEY` (SumoPod) dan/atau `SAHABAT_OPENAI_KEY` / `SAHABAT_QWEN_KEY` (AI), serta
+  `SAHABAT_CLOUD_URL_PUBLIK=https://ispo.osaosi.id` (tautan di pesan WhatsApp). Kosong = fitur itu mati; layanan tetap jalan.
+- Tenaga: bawaan layanan memakai paling banyak 6 CPU dan 10 GB RAM (cocok untuk VPS 8 CPU / 16 GB; sisanya untuk Caddy dan
+  proyek lain). Ubah dengan `SAHABAT_CPUS` dan `SAHABAT_MEM` di `.env`.
+- Superadmin pertama (sekali saja): `make buat-superadmin EMAIL=... NAMA="Pusat SAHABAT"`.
 
 ## Jalur cepat dengan Docker (disarankan)
 Menghindari urusan `apt`, `venv`, dan paket sistem di VPS. Prasyarat: Docker Engine dengan plugin Compose di VPS
@@ -56,7 +71,7 @@ Pola di VPS itu: tiap proyek punya jaringan Docker sendiri dan kontainer `caddy`
 4. Record DNS A `ispo.osaosi.id` harus sudah mengarah ke IP VPS; Caddy mengurus sertifikatnya sendiri.
 - `SAHABAT_TARGET=ringan make up` hanya menjalankan akun/pairing/kejadian (gambar kecil); bawaannya `penuh` (dengan kamera).
 - Kontainer berjalan sebagai pengguna biasa, sistem berkas baca-saja, dan dibatasi 3 CPU dan 4 GB RAM (ubah lewat
-  `SAHABAT_CPUS` dan `SAHABAT_MEM`) supaya layanan lain di VPS tidak terganggu.
+  `SAHABAT_CPUS` dan `SAHABAT_MEM`, bawaan 6 CPU dan 10 GB) supaya layanan lain di VPS tidak terganggu.
 - **Belum diuji:** gambar Docker belum pernah saya bangun (mesin Docker tidak berjalan saat ini); hanya sintaks compose yang
   sudah divalidasi. Bila `make up` gagal di tengah pembangunan, kirim pesan galatnya.
 
@@ -164,7 +179,7 @@ curl -s https://ispo.osaosi.id/api/daftar -H 'Content-Type: application/json' \
 - **Banyak kamera dalam satu akun:** buka situs di beberapa HP/laptop dengan akun yang sama (tiap perangkat satu kamera), atau di laptop
   dengan kamera internal + USB buka **Kamera → Kamera tambahan di perangkat ini**. CCTV tetap lewat penghubung.
 - Batas kamera yang dinilai serentak: `SAHABAT_CLOUD_MAKS_KAMERA` (bawaan 16, seluruh server) dan `SAHABAT_CLOUD_MAKS_PER_SEKOLAH`
-  (bawaan 6, per akun) di `.env`. Di VPS 4 CPU, ukur dulu dengan `make uji-beban`: alat itu menunjukkan berapa kamera yang masih
+  (bawaan 6, per akun) di `.env`. Setelah VPS dipasang, ukur dengan `make uji-beban`: alat itu menunjukkan berapa kamera yang masih
   mencapai target (bawaan 5 penilaian per detik tiap kamera); isi batas sesuai hasilnya, atau tambah CPU. `make uji-beban MAKS=12`
   mencoba sampai 12 kamera.
 
@@ -295,11 +310,8 @@ Mati sampai dua hal terpenuhi: minimal satu kunci penyedia ada di server, dan ad
 - Tiap malam pukul 02.00 WIB server melatih ulang penilai kekerasan dari bahan latih AI (`/data/latih_ai`), di proses terpisah dengan
   2 thread. Hanya jawaban AI yang yakin (>= 0,8) dan bukan dari suara yang dipakai. Kejadian 7 hari terakhir disisihkan untuk menguji.
   Latih baru jalan bila ada minimal 30 kejadian latih berumur lebih dari 7 hari (5 di antaranya kekerasan) dan 10 kejadian uji.
-- **Bekal latih wajib disalin sekali** (dibuat di laptop: `python -m latih.bekal D:/sahabat-data --cek-ulang`, ±97 MB, tidak ada di git):
-  ```bash
-  scp models/bekal/bekal-kekerasan-1.joblib root@VPS:/tmp/
-  docker compose cp /tmp/bekal-kekerasan-1.joblib cloud:/data/bekal/bekal-kekerasan-1.joblib   # folder /data/bekal dibuat server saat mulai
-  ```
+- **Bekal latih ikut repo dan image** (`models/bekal/bekal-kekerasan-1.joblib`, ±97 MB, dibuat di laptop dengan
+  `python -m latih.bekal D:/sahabat-data --cek-ulang`). Bekal pengganti boleh disalin ke `/data/bekal/` dan dipakai lebih dulu.
   Server hanya memuat bekal yang SHA-256-nya sama dengan `SHA_BEKAL` di `cloud/belajar.py` (berkas joblib = pickle).
 - Gerbang: di tiap tolok ukur lama (RLVS uji, AIRTLab uji, bus uji, UT) kekerasan yang terdeteksi tidak boleh turun dan alarm keliru tidak boleh
   naik dibanding model terpasang, dan di data sekolah 7 hari terakhir model baru harus lebih cocok dengan AI. Replay sesi webcam lama dan regresi
@@ -322,9 +334,9 @@ Mati sampai dua hal terpenuhi: minimal satu kunci penyedia ada di server, dan ad
 Penghubung dapat membawa sensor WiFi (ringkasan gerak per detik, tanpa data CSI mentah). Server meneruskannya ke halaman guru sekolah itu saja
 dan tidak menyimpannya. Panduan, tampilan, dan uji kelayakan: `penghubung/PANDUAN-ESP-CSI.md`. Sensor tidak pernah membunyikan alarm.
 
-## Yang belum ada (jangan dijanjikan)
-Menonton klip lewat dasbor (klip tersimpan di `/var/lib/sahabat-cloud/klip/<id sekolah>/` tetapi belum ada halaman untuk
-membukanya), notifikasi, penghubung untuk CCTV, dan unggah audio.
+## Yang belum diuji di sekolah (jangan dijanjikan)
+Pengenalan wajah dengan banyak siswa (salah kenal antarorang), penanda kerumunan pada CCTV asli, pemeriksaan AI pada adegan
+kekerasan dua orang, dan belajar di latar dengan data sekolah sungguhan.
 
 ## Tanpa domain: Cloudflare Tunnel
 Pasang `cloudflared` dan arahkan tunnel ke `http://127.0.0.1:8800`. Port tetap tertutup, dan HTTPS ditangani Cloudflare.

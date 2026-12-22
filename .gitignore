@@ -2,7 +2,6 @@
 runtime/
 models/whisper-base/
 models/wajah/
-models/bekal/
 models/violence_model_dekat.joblib
 models/versi/
 models/aktif.json
@@ -19,6 +18,9 @@ dist/
 
 # Lingkungan Python lokal (macOS/Linux)
 .venv/
+
+# Program Tailwind yang diunduh skrip (hasil CSS-nya tetap ikut git)
+.alat/
 
 # Berkas sementara
 __pycache__/

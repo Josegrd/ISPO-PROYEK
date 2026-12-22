@@ -525,11 +525,11 @@ def create_app(toko: Toko, kode_daftar: str | None = None, percaya_proxy: bool =
 
     def keadaan_belajar() -> dict:
         from sahabat import paket_model as pm
-        from .belajar import NAMA_BEKAL, baca_status
+        from .belajar import NAMA_BEKAL, baca_status, folder_bekal
         folder, jadwal = app.state.folder_model, app.state.belajar
         versi = [_ringkas_versi(m) for m in pm.daftar(folder)][-20:]
         return {"ok": True, "tersedia": True, "status": baca_status(folder), "aktif": pm.aktif(folder),
-                "versi": list(reversed(versi)), "bekal": (folder.parent / "bekal" / NAMA_BEKAL).is_file(),
+                "versi": list(reversed(versi)), "bekal": (folder_bekal(folder.parent) / NAMA_BEKAL).is_file(),
                 "berjalan": jadwal.berjalan, "berikutnya": jadwal.berikutnya}
 
     def belajar_siap():

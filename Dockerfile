@@ -82,6 +82,7 @@ COPY cloud ./cloud
 COPY --from=firmware /opt/sahabat-firmware /opt/sahabat-firmware
 COPY models/fall_model.joblib models/violence_model.joblib ./models/
 COPY models/yolo11n-pose_416_openvino_model ./models/yolo11n-pose_416_openvino_model
+COPY models/bekal ./models/bekal
 ENV SAHABAT_CLOUD_PEMROSES=1 SAHABAT_CLOUD_MAKS_KAMERA=3 SAHABAT_CLOUD_MAKS_PER_SEKOLAH=2 SAHABAT_CLOUD_SUARA=1 SAHABAT_CLOUD_MAKS_SUARA=2
 USER sahabat
 CMD ["python", "-m", "cloud"]

@@ -169,7 +169,22 @@ def test_a_bundle_is_only_loaded_when_its_checksum_is_the_known_one(tmp_path):
     assert bl.muat_bekal(tmp_path, sha=bl.sha256(tmp_path / bl.NAMA_BEKAL))["versi"] == bl.VERSI_BEKAL
 
 
-@pytest.mark.skipif(not BEKAL_ASLI.is_file(), reason="bekal asli dibuat di laptop (latih.bekal), tidak ada di repo")
+def test_the_server_uses_a_copied_bundle_first_and_the_image_bundle_otherwise(tmp_path):
+    data, bawaan = tmp_path / "data", tmp_path / "image"
+    (data / "bekal").mkdir(parents=True); bawaan.mkdir()
+    assert bl.folder_bekal(data, bawaan) == data / "bekal"                   # tidak ada di mana pun: pesan galat menunjuk folder data
+    joblib.dump(bekal_kecil(), bawaan / bl.NAMA_BEKAL)
+    assert bl.folder_bekal(data, bawaan) == bawaan                          # tanpa salinan: bekal bawaan image
+    joblib.dump(bekal_kecil(), data / "bekal" / bl.NAMA_BEKAL)
+    assert bl.folder_bekal(data, bawaan) == data / "bekal"                  # salinan pemilik server menang
+
+
+def test_the_real_bundle_is_in_the_repository_and_matches_the_pinned_checksum():
+    assert BEKAL_ASLI.is_file(), "models/bekal harus ikut repo supaya image Docker membawanya"
+    assert bl.sha256(BEKAL_ASLI) == bl.SHA_BEKAL
+
+
+@pytest.mark.skipif(not BEKAL_ASLI.is_file(), reason="bekal asli dibuat di laptop (latih.bekal), belum diunduh")
 def test_the_real_bundle_reproduces_the_installed_model_numbers_on_rlvs():
     bekal = bl.muat_bekal(BEKAL_ASLI.parent)
     model = joblib.load(Path(__file__).resolve().parent.parent / "models" / "violence_model.joblib")
@@ -221,7 +236,8 @@ def test_a_candidate_keeps_the_other_model_files_and_records_the_gate(tmp_path):
     assert not (folder / ".kunci").exists()
 
 
-def test_jalankan_without_a_bundle_writes_a_clear_status(tmp_path):
+def test_jalankan_without_a_bundle_writes_a_clear_status(tmp_path, monkeypatch):
+    monkeypatch.setattr(bl, "BEKAL_BAWAAN", tmp_path / "image-tanpa-bekal")
     simpan_model(tmp_path / "model")
     hasil = bl.jalankan(tmp_path, tmp_path / "model", SEKARANG, catat=lambda *_: None)
     assert hasil["status"] == "galat" and "Bekal latih belum dipasang" in hasil["pesan"]
@@ -253,7 +269,8 @@ def test_camera_models_come_from_the_volume_folder_when_it_is_set(tmp_path):
 # ---- panel superadmin -----------------------------------------------------------------------------------------------
 
 @pytest.fixture
-def panel(tmp_path):
+def panel(tmp_path, monkeypatch):
+    monkeypatch.setattr(bl, "BEKAL_BAWAAN", tmp_path / "image-tanpa-bekal")       # panel diuji seperti server tanpa bekal
     toko = Toko(tmp_path / "cloud.db")
     app = create_app(toko, kode_daftar=UNDANGAN)
     pasang_kamera(app, toko, tmp_path, buat_engine=engine_tiruan, kapasitas=Kapasitas(6, 3))
