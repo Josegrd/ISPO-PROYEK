@@ -667,7 +667,34 @@
 "Pilih Windows, Mac, atau Linux.": "请选择 Windows、Mac 或 Linux。",
 "Selesai diunduh. Ekstrak berkasnya, lalu klik kanan Mulai Penyambung dan pilih Open.": "下载完成。请解压文件，然后右键点击 Mulai Penyambung 并选择“打开”。",
 "Selesai diunduh. Ekstrak berkasnya, lalu buka Mulai Penyambung.": "下载完成。请解压文件，然后打开 Mulai Penyambung。",
-"Di Mac: klik kanan, lalu pilih Open (hanya pertama kali).": "在 Mac 上：右键点击，然后选择“打开”（仅第一次）。"
+"Di Mac: klik kanan, lalu pilih Open (hanya pertama kali).": "在 Mac 上：右键点击，然后选择“打开”（仅第一次）。",
+"Mode kamera: penuh atau hemat": "摄像头模式：完整或节能",
+"Penuh = kamera dinilai sepenuhnya (ada orang di sekitar, ada gerak, atau alarm). Hemat = ruangan sepi dan dinilai pelan.": "完整 = 摄像头全速分析（附近有人、有移动或有警报）。节能 = 房间安静，低速分析。",
+"Belum ada rekaman. Rekaman mode kamera mulai tercatat setelah layanan diperbarui dan ada kamera yang menyala.": "暂无记录。服务更新且有摄像头开启后才开始记录摄像头模式。",
+"Penuh": "完整",
+"Hemat": "节能",
+"Biru = penuh, hijau = hemat.": "蓝色 = 完整，绿色 = 节能。",
+"Alasannya:": "原因：",
+"Ada orang di sekitar kamera": "摄像头附近有人",
+"Alarm sedang aktif": "警报正在触发",
+"Sensor WiFi merasakan gerak": "WiFi 传感器感应到移动",
+"Mode hemat tidak dinyalakan": "未开启节能模式",
+"Sensor hilang atau belum disetel": "传感器缺失或未校准",
+"Sepi, menunggu 30 detik": "安静，等待 30 秒",
+"Sepi (mode hemat)": "安静（节能模式）",
+"Kamera tanpa sensor terkait": "未关联传感器的摄像头",
+"Pemicu pemeriksa": "检查器触发",
+"Apa yang membuat pemeriksa memindai kamera, dan berapa yang ternyata benar-benar kekerasan atau jatuh. Pemicu dengan ketepatan rendah memboroskan kuota harian.": "是什么让检查器扫描摄像头，以及其中有多少确实是暴力或跌倒。准确率低的触发会浪费每日配额。",
+"Pemicu": "触发",
+"Jumlah": "数量",
+"Terbukti": "已证实",
+"Bukan": "否",
+"Ragu": "不确定",
+"Ketepatan": "准确率",
+"Model mendeteksi calon kekerasan": "模型检测到疑似暴力",
+"Ada kerumunan": "出现人群聚集",
+"Beberapa orang bergerak": "多人在移动",
+"Kamera Anda": "您的摄像头"
 },
 "pola": [
 [
@@ -941,6 +968,22 @@
 [
 "^Sensor WiFi: (.+)$",
 "WiFi 传感器：$1"
+],
+[
+"^(\\d+) jam (\\d+) menit$",
+"$1 小时 $2 分钟"
+],
+[
+"^(\\d+) menit$",
+"$1 分钟"
+],
+[
+"^(\\d+) detik$",
+"$1 秒"
+],
+[
+"^(\\d+ jam \\d+ menit|\\d+ menit|\\d+ detik) \\((\\d+)%\\)$",
+"$1（$2%）"
 ]
 ]
 };

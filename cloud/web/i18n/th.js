@@ -667,7 +667,34 @@
 "Pilih Windows, Mac, atau Linux.": "เลือก Windows, Mac หรือ Linux",
 "Selesai diunduh. Ekstrak berkasnya, lalu klik kanan Mulai Penyambung dan pilih Open.": "ดาวน์โหลดเสร็จแล้ว แตกไฟล์ แล้วคลิกขวาที่ Mulai Penyambung และเลือก Open",
 "Selesai diunduh. Ekstrak berkasnya, lalu buka Mulai Penyambung.": "ดาวน์โหลดเสร็จแล้ว แตกไฟล์ แล้วเปิด Mulai Penyambung",
-"Di Mac: klik kanan, lalu pilih Open (hanya pertama kali).": "บน Mac: คลิกขวา แล้วเลือก Open (ครั้งแรกเท่านั้น)"
+"Di Mac: klik kanan, lalu pilih Open (hanya pertama kali).": "บน Mac: คลิกขวา แล้วเลือก Open (ครั้งแรกเท่านั้น)",
+"Mode kamera: penuh atau hemat": "โหมดกล้อง: เต็มหรือประหยัด",
+"Penuh = kamera dinilai sepenuhnya (ada orang di sekitar, ada gerak, atau alarm). Hemat = ruangan sepi dan dinilai pelan.": "เต็ม = ประเมินกล้องเต็มอัตรา (มีคนอยู่ใกล้ มีการเคลื่อนไหว หรือมีสัญญาณเตือน) ประหยัด = ห้องเงียบและประเมินช้า",
+"Belum ada rekaman. Rekaman mode kamera mulai tercatat setelah layanan diperbarui dan ada kamera yang menyala.": "ยังไม่มีบันทึก ระบบจะเริ่มบันทึกโหมดกล้องหลังอัปเดตบริการและมีกล้องเปิดอยู่",
+"Penuh": "เต็ม",
+"Hemat": "ประหยัด",
+"Biru = penuh, hijau = hemat.": "น้ำเงิน = เต็ม เขียว = ประหยัด",
+"Alasannya:": "เหตุผล:",
+"Ada orang di sekitar kamera": "มีคนอยู่ใกล้กล้อง",
+"Alarm sedang aktif": "สัญญาณเตือนกำลังทำงาน",
+"Sensor WiFi merasakan gerak": "เซ็นเซอร์ WiFi รับรู้การเคลื่อนไหว",
+"Mode hemat tidak dinyalakan": "ไม่ได้เปิดโหมดประหยัด",
+"Sensor hilang atau belum disetel": "เซ็นเซอร์หายหรือยังไม่ได้ปรับเทียบ",
+"Sepi, menunggu 30 detik": "เงียบ รอ 30 วินาที",
+"Sepi (mode hemat)": "เงียบ (โหมดประหยัด)",
+"Kamera tanpa sensor terkait": "กล้องที่ไม่มีเซ็นเซอร์เชื่อมโยง",
+"Pemicu pemeriksa": "ตัวกระตุ้นตัวตรวจสอบ",
+"Apa yang membuat pemeriksa memindai kamera, dan berapa yang ternyata benar-benar kekerasan atau jatuh. Pemicu dengan ketepatan rendah memboroskan kuota harian.": "สิ่งที่ทำให้ตัวตรวจสอบสแกนกล้อง และมีกี่ครั้งที่เป็นความรุนแรงหรือการล้มจริง ตัวกระตุ้นที่แม่นยำต่ำทำให้เปลืองโควตารายวัน",
+"Pemicu": "ตัวกระตุ้น",
+"Jumlah": "จำนวน",
+"Terbukti": "ยืนยันแล้ว",
+"Bukan": "ไม่ใช่",
+"Ragu": "ไม่แน่ใจ",
+"Ketepatan": "ความแม่นยำ",
+"Model mendeteksi calon kekerasan": "โมเดลพบว่าอาจเป็นความรุนแรง",
+"Ada kerumunan": "มีกลุ่มคนรวมตัว",
+"Beberapa orang bergerak": "หลายคนกำลังเคลื่อนไหว",
+"Kamera Anda": "กล้องของคุณ"
 },
 "pola": [
 [
@@ -941,6 +968,22 @@
 [
 "^Sensor WiFi: (.+)$",
 "เซ็นเซอร์ WiFi: $1"
+],
+[
+"^(\\d+) jam (\\d+) menit$",
+"$1 ชม. $2 นาที"
+],
+[
+"^(\\d+) menit$",
+"$1 นาที"
+],
+[
+"^(\\d+) detik$",
+"$1 วินาที"
+],
+[
+"^(\\d+ jam \\d+ menit|\\d+ menit|\\d+ detik) \\((\\d+)%\\)$",
+"$1 ($2%)"
 ]
 ]
 };

@@ -667,7 +667,34 @@
 "Pilih Windows, Mac, atau Linux.": "Choose Windows, Mac, or Linux.",
 "Selesai diunduh. Ekstrak berkasnya, lalu klik kanan Mulai Penyambung dan pilih Open.": "Download finished. Extract the file, then right-click Mulai Penyambung and choose Open.",
 "Selesai diunduh. Ekstrak berkasnya, lalu buka Mulai Penyambung.": "Download finished. Extract the file, then open Mulai Penyambung.",
-"Di Mac: klik kanan, lalu pilih Open (hanya pertama kali).": "On a Mac: right-click, then choose Open (first time only)."
+"Di Mac: klik kanan, lalu pilih Open (hanya pertama kali).": "On a Mac: right-click, then choose Open (first time only).",
+"Mode kamera: penuh atau hemat": "Camera mode: full or economy",
+"Penuh = kamera dinilai sepenuhnya (ada orang di sekitar, ada gerak, atau alarm). Hemat = ruangan sepi dan dinilai pelan.": "Full = the camera is assessed at full rate (people nearby, movement, or an alarm). Economy = the room is quiet and assessed slowly.",
+"Belum ada rekaman. Rekaman mode kamera mulai tercatat setelah layanan diperbarui dan ada kamera yang menyala.": "No recordings yet. Camera modes start being recorded once the service is updated and a camera is on.",
+"Penuh": "Full",
+"Hemat": "Economy",
+"Biru = penuh, hijau = hemat.": "Blue = full, green = economy.",
+"Alasannya:": "Reasons:",
+"Ada orang di sekitar kamera": "People near the camera",
+"Alarm sedang aktif": "An alarm is active",
+"Sensor WiFi merasakan gerak": "WiFi sensor detected movement",
+"Mode hemat tidak dinyalakan": "Economy mode is not turned on",
+"Sensor hilang atau belum disetel": "Sensor missing or not calibrated",
+"Sepi, menunggu 30 detik": "Quiet, waiting 30 seconds",
+"Sepi (mode hemat)": "Quiet (economy mode)",
+"Kamera tanpa sensor terkait": "Camera without a linked sensor",
+"Pemicu pemeriksa": "Checker triggers",
+"Apa yang membuat pemeriksa memindai kamera, dan berapa yang ternyata benar-benar kekerasan atau jatuh. Pemicu dengan ketepatan rendah memboroskan kuota harian.": "What makes the checker scan a camera, and how many turned out to be real violence or falls. Triggers with low accuracy waste the daily quota.",
+"Pemicu": "Trigger",
+"Jumlah": "Count",
+"Terbukti": "Confirmed",
+"Bukan": "Not",
+"Ragu": "Unsure",
+"Ketepatan": "Accuracy",
+"Model mendeteksi calon kekerasan": "Our model flagged possible violence",
+"Ada kerumunan": "A crowd formed",
+"Beberapa orang bergerak": "Several people moving",
+"Kamera Anda": "Your camera"
 },
 "pola": [
 [
@@ -941,6 +968,22 @@
 [
 "^Sensor WiFi: (.+)$",
 "WiFi sensor: $1"
+],
+[
+"^(\\d+) jam (\\d+) menit$",
+"$1 h $2 min"
+],
+[
+"^(\\d+) menit$",
+"$1 min"
+],
+[
+"^(\\d+) detik$",
+"$1 sec"
+],
+[
+"^(\\d+ jam \\d+ menit|\\d+ menit|\\d+ detik) \\((\\d+)%\\)$",
+"$1 ($2%)"
 ]
 ]
 };

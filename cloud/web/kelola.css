@@ -149,6 +149,7 @@ dialog.dlg-sedang { width: min(900px, 96vw); }
 .an-svg { display: block; width: 100%; height: auto; }
 .an-bar { fill: var(--k-biru); }
 .an-bar:hover { fill: var(--k-kuning); stroke: var(--k-ink); }
+.an-bar-hemat { fill: #3ecf7a; }
 .an-garis { stroke: var(--k-tan); stroke-width: 1; }
 .an-garis-login { stroke: var(--k-merah); stroke-width: 2.5; stroke-linejoin: round; }
 .an-titik-login { fill: var(--k-merah); }

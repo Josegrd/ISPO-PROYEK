@@ -64,6 +64,9 @@ CREATE TABLE IF NOT EXISTS kamera_atur (sekolah_id INTEGER NOT NULL REFERENCES s
 CREATE TABLE IF NOT EXISTS log_aktivitas (id INTEGER PRIMARY KEY, waktu REAL NOT NULL, pengguna_id INTEGER, sekolah_id INTEGER,
   email TEXT NOT NULL DEFAULT '', aksi TEXT NOT NULL, rincian TEXT NOT NULL DEFAULT '', ip TEXT NOT NULL DEFAULT '', agen TEXT NOT NULL DEFAULT '');
 CREATE INDEX IF NOT EXISTS log_aktivitas_waktu ON log_aktivitas (waktu DESC);
+CREATE TABLE IF NOT EXISTS mode_kamera (id INTEGER PRIMARY KEY, sekolah_id INTEGER NOT NULL, kamera TEXT NOT NULL, nama TEXT NOT NULL DEFAULT '',
+  waktu REAL NOT NULL, mode TEXT NOT NULL, alasan TEXT NOT NULL DEFAULT '');
+CREATE INDEX IF NOT EXISTS mode_kamera_waktu ON mode_kamera (waktu);
 """
 
 
@@ -202,6 +205,17 @@ class Toko:
         from .kelola import Kelola
         self.aktivitas = Aktivitas(self)                     # log aktivitas dan analitik superadmin
         self.kelola = Kelola(self)                           # pengelolaan pengguna dan akun sekolah
+
+    def catat_mode(self, sekolah_id: int, kamera: str, nama: str, mode: str, alasan: str) -> None:
+        """Rekaman mode kamera: penuh | hemat | mati, beserta alasannya. Disimpan 30 hari."""
+        if mode not in ("penuh", "hemat", "mati"):
+            return
+        with self._lock:
+            self._db.execute("INSERT INTO mode_kamera (sekolah_id, kamera, nama, waktu, mode, alasan) VALUES (?,?,?,?,?,?)",
+                             (sekolah_id, str(kamera)[:80], str(nama)[:80], self._now(), mode, str(alasan)[:40]))
+            self._tulis_mode = getattr(self, "_tulis_mode", 0) + 1
+            if self._tulis_mode % 500 == 0:
+                self._db.execute("DELETE FROM mode_kamera WHERE waktu < ?", (self._now() - 30 * 86400,))
 
     def tutup(self) -> None:
         self._db.close()
@@ -632,6 +646,10 @@ class Toko:
         """Nomor yang diberi tahu saat kamera akun ini berbunyi: nomor akun ini, ditambah nomor anggota lain satu grup (yang aktif)."""
         nomor: list[str] = []
         for sid in self.lingkup(sekolah_id):
+            with self._lock:
+                akun = self._db.execute("SELECT aktif FROM sekolah WHERE id = ?", (sid,)).fetchone()
+            if akun is not None and not akun["aktif"]:             # akun yang dinonaktifkan superadmin tidak menerima apa pun
+                continue
             wa = self.wa(sid)
             if wa["aktif"]:
                 nomor += [n for n in wa["nomor"] if n not in nomor]

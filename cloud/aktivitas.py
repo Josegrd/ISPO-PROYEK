@@ -129,6 +129,51 @@ class Aktivitas:
                 "akurasi": round(kj["b"] / diperiksa * 100, 1) if diperiksa else None, "login": login, "login_gagal": gagal,
                 "pengguna_aktif": peng, "sekolah_aktif": sek, "perubahan": ubah, "pemeriksaan_lanjutan": nilai}
 
+    def mode_kamera(self, a: float, b: float, off: int = WIB) -> dict:
+        """Berapa lama kamera dinilai penuh dan hemat pada [a, b), menurut hari, alasan, dan kamera. Dihitung dari rekaman perubahan mode;
+        selang tanpa denyut lebih dari 6 menit dianggap sesi sudah hilang (tidak dihitung)."""
+        batas_denyut = 360.0
+        sekarang = self.t._now()
+        with self.t._lock:
+            rows = self.t._db.execute("SELECT sekolah_id, kamera, nama, waktu, mode, alasan FROM mode_kamera WHERE waktu >= ? AND waktu < ? "
+                                      "ORDER BY sekolah_id, kamera, waktu", (a - batas_denyut, b)).fetchall()
+            nama_akun = {r[0]: r[1] for r in self.t._db.execute("SELECT id, nama FROM sekolah")}
+        per_hari: dict[str, dict] = {}
+        per_alasan: dict[tuple[str, str], float] = {}
+        per_kamera: dict[tuple[int, str], dict] = {}
+        total = {"penuh": 0.0, "hemat": 0.0}
+        oleh: dict[tuple[int, str], list] = {}
+        for r in rows:
+            oleh.setdefault((r["sekolah_id"], r["kamera"]), []).append(r)
+        for (sid, kam), daftar in oleh.items():
+            for i, r in enumerate(daftar):
+                if r["mode"] == "mati":
+                    continue
+                akhir = daftar[i + 1]["waktu"] if i + 1 < len(daftar) else sekarang
+                akhir = min(akhir, r["waktu"] + batas_denyut, b)
+                mulai = max(r["waktu"], a)
+                if akhir <= mulai:
+                    continue
+                d = mulai
+                while d < akhir:                                          # dipecah per hari menurut zona pemirsa
+                    batas_hari = awal_hari_wib(d, off) + HARI
+                    potong = min(akhir, batas_hari)
+                    hari = _tanggal(d, off)
+                    h = per_hari.setdefault(hari, {"hari": hari, "penuh_s": 0.0, "hemat_s": 0.0})
+                    h[r["mode"] + "_s"] += potong - d
+                    d = potong
+                durasi = akhir - mulai
+                total[r["mode"]] += durasi
+                per_alasan[(r["mode"], r["alasan"])] = per_alasan.get((r["mode"], r["alasan"]), 0.0) + durasi
+                k = per_kamera.setdefault((sid, kam), {"akun": nama_akun.get(sid, ""), "kamera": r["nama"] or kam, "penuh_s": 0.0, "hemat_s": 0.0})
+                k[r["mode"] + "_s"] += durasi
+        bulat = lambda x: round(x)                                         # noqa: E731
+        return {"penuh_s": bulat(total["penuh"]), "hemat_s": bulat(total["hemat"]), "ada_data": bool(rows),
+                "per_alasan": sorted(({"mode": m, "alasan": al, "s": bulat(s)} for (m, al), s in per_alasan.items()), key=lambda x: -x["s"]),
+                "per_hari": [{**h, "penuh_s": bulat(h["penuh_s"]), "hemat_s": bulat(h["hemat_s"])} for h in sorted(per_hari.values(), key=lambda h: h["hari"])],
+                "per_kamera": sorted(({**k, "penuh_s": bulat(k["penuh_s"]), "hemat_s": bulat(k["hemat_s"])} for k in per_kamera.values()),
+                                     key=lambda k: -(k["penuh_s"] + k["hemat_s"]))[:10]}
+
     def analitik(self, kunci: str = "7h", kamera_aktif: int = 0, zona: str = "Asia/Jakarta") -> dict:
         t = self.t
         sekarang = t._now()
@@ -171,6 +216,10 @@ class Aktivitas:
                 "SELECT aksi, count(*) n FROM log_aktivitas WHERE waktu >= ? AND waktu < ? GROUP BY aksi ORDER BY n DESC LIMIT 12", (a, b))]
             nilai = [dict(x) for x in db.execute(
                 "SELECT ai AS label, count(*) n FROM penilaian_ai WHERE waktu >= ? AND waktu < ? GROUP BY ai ORDER BY n DESC", (a, b))]
+            pemicu = [dict(x) for x in db.execute(
+                "SELECT pemicu, count(*) n, coalesce(sum(ai IN ('kekerasan','jatuh')), 0) terbukti, coalesce(sum(ai = 'bukan'), 0) bukan, "
+                "coalesce(sum(ai IN ('tidak_yakin','galat')), 0) ragu FROM penilaian_ai WHERE waktu >= ? AND waktu < ? AND pemicu NOT LIKE 'suara%' "
+                "GROUP BY pemicu ORDER BY n DESC", (a, b))]
             nilai_penyedia = [dict(x) for x in db.execute(
                 "SELECT penyedia, count(*) n, round(avg(detik), 1) rata_detik, coalesce(sum(ai = 'galat'), 0) galat FROM penilaian_ai "
                 "WHERE waktu >= ? AND waktu < ? AND penyedia != '' GROUP BY penyedia ORDER BY n DESC", (a, b))]
@@ -216,7 +265,8 @@ class Aktivitas:
                 "nama_hari": NAMA_HARI, "top_akun": top, "sedang_aktif": [{**x, "super": bool(x["super"])} for x in aktif],
                 "perangkat": urut(perangkat), "browser": urut(browser), "sistem": urut(sistem), "ip_teratas": ip_teratas,
                 "pengguna_baru": len(baru - kembali), "pengguna_kembali": len(kembali), "per_peran": urut(per_peran), "per_aksi": per_aksi,
-                "pemeriksaan_lanjutan": {"per_label": nilai, "per_penyedia": nilai_penyedia}, "total": total, "kamera_aktif": kamera_aktif}
+                "pemeriksaan_lanjutan": {"per_label": nilai, "per_penyedia": nilai_penyedia}, "pemicu": pemicu,
+                "mode": self.mode_kamera(a, b, off), "total": total, "kamera_aktif": kamera_aktif}
 
 
 def _tanggal(ts: float, off: int = WIB) -> str:

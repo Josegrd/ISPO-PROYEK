@@ -121,5 +121,25 @@ class PemicuSensor:
             return False
         return t - self._tenang_sejak >= TENANG_HEMAT_S and t - self._kosong_sejak >= KOSONG_HEMAT_S
 
+    def mode(self, t: float, orang: int, alarm: bool) -> tuple[bool, str]:
+        """(hemat?, alasan) untuk rekaman aktivitas. Alasan laju penuh: ada_orang (ada objek di sekitar), alarm, gerak_sensor, hemat_mati
+        (admin belum menyalakan hemat), sensor_tak_pasti (sensor hilang atau belum dikalibrasi), menunggu_sepi (sepi tetapi belum cukup lama).
+        Alasan hemat: sepi."""
+        hemat = self.boleh_hemat(t, orang, alarm)
+        if hemat:
+            return True, "sepi"
+        if orang > 0:
+            return False, "ada_orang"
+        if alarm:
+            return False, "alarm"
+        keadaan = self.keadaan(t)
+        if keadaan == "gerak":
+            return False, "gerak_sensor"
+        if not self.hemat:
+            return False, "hemat_mati"
+        if keadaan == "tak_pasti":
+            return False, "sensor_tak_pasti"
+        return False, "menunggu_sepi"
+
     def ringkas(self, t_acuan: float, t0: float, t1: float) -> list[dict]:
         return self.status.ringkas(self.sekolah_id, self.kunci, t_acuan, t0, t1)

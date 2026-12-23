@@ -770,3 +770,35 @@ Pilih Windows, Mac, atau Linux. ||| Choose Windows, Mac, or Linux. ||| 请选择
 Selesai diunduh. Ekstrak berkasnya, lalu klik kanan Mulai Penyambung dan pilih Open. ||| Download finished. Extract the file, then right-click Mulai Penyambung and choose Open. ||| 下载完成。请解压文件，然后右键点击 Mulai Penyambung 并选择“打开”。 ||| ดาวน์โหลดเสร็จแล้ว แตกไฟล์ แล้วคลิกขวาที่ Mulai Penyambung และเลือก Open
 Selesai diunduh. Ekstrak berkasnya, lalu buka Mulai Penyambung. ||| Download finished. Extract the file, then open Mulai Penyambung. ||| 下载完成。请解压文件，然后打开 Mulai Penyambung。 ||| ดาวน์โหลดเสร็จแล้ว แตกไฟล์ แล้วเปิด Mulai Penyambung
 Di Mac: klik kanan, lalu pilih Open (hanya pertama kali). ||| On a Mac: right-click, then choose Open (first time only). ||| 在 Mac 上：右键点击，然后选择“打开”（仅第一次）。 ||| บน Mac: คลิกขวา แล้วเลือก Open (ครั้งแรกเท่านั้น)
+# ---- mode kamera dan pemicu pemeriksa ----
+Mode kamera: penuh atau hemat ||| Camera mode: full or economy ||| 摄像头模式：完整或节能 ||| โหมดกล้อง: เต็มหรือประหยัด
+Penuh = kamera dinilai sepenuhnya (ada orang di sekitar, ada gerak, atau alarm). Hemat = ruangan sepi dan dinilai pelan. ||| Full = the camera is assessed at full rate (people nearby, movement, or an alarm). Economy = the room is quiet and assessed slowly. ||| 完整 = 摄像头全速分析（附近有人、有移动或有警报）。节能 = 房间安静，低速分析。 ||| เต็ม = ประเมินกล้องเต็มอัตรา (มีคนอยู่ใกล้ มีการเคลื่อนไหว หรือมีสัญญาณเตือน) ประหยัด = ห้องเงียบและประเมินช้า
+Belum ada rekaman. Rekaman mode kamera mulai tercatat setelah layanan diperbarui dan ada kamera yang menyala. ||| No recordings yet. Camera modes start being recorded once the service is updated and a camera is on. ||| 暂无记录。服务更新且有摄像头开启后才开始记录摄像头模式。 ||| ยังไม่มีบันทึก ระบบจะเริ่มบันทึกโหมดกล้องหลังอัปเดตบริการและมีกล้องเปิดอยู่
+Penuh ||| Full ||| 完整 ||| เต็ม
+Hemat ||| Economy ||| 节能 ||| ประหยัด
+Biru = penuh, hijau = hemat. ||| Blue = full, green = economy. ||| 蓝色 = 完整，绿色 = 节能。 ||| น้ำเงิน = เต็ม เขียว = ประหยัด
+Alasannya: ||| Reasons: ||| 原因： ||| เหตุผล:
+Ada orang di sekitar kamera ||| People near the camera ||| 摄像头附近有人 ||| มีคนอยู่ใกล้กล้อง
+Alarm sedang aktif ||| An alarm is active ||| 警报正在触发 ||| สัญญาณเตือนกำลังทำงาน
+Sensor WiFi merasakan gerak ||| WiFi sensor detected movement ||| WiFi 传感器感应到移动 ||| เซ็นเซอร์ WiFi รับรู้การเคลื่อนไหว
+Mode hemat tidak dinyalakan ||| Economy mode is not turned on ||| 未开启节能模式 ||| ไม่ได้เปิดโหมดประหยัด
+Sensor hilang atau belum disetel ||| Sensor missing or not calibrated ||| 传感器缺失或未校准 ||| เซ็นเซอร์หายหรือยังไม่ได้ปรับเทียบ
+Sepi, menunggu 30 detik ||| Quiet, waiting 30 seconds ||| 安静，等待 30 秒 ||| เงียบ รอ 30 วินาที
+Sepi (mode hemat) ||| Quiet (economy mode) ||| 安静（节能模式） ||| เงียบ (โหมดประหยัด)
+Kamera tanpa sensor terkait ||| Camera without a linked sensor ||| 未关联传感器的摄像头 ||| กล้องที่ไม่มีเซ็นเซอร์เชื่อมโยง
+Pemicu pemeriksa ||| Checker triggers ||| 检查器触发 ||| ตัวกระตุ้นตัวตรวจสอบ
+Apa yang membuat pemeriksa memindai kamera, dan berapa yang ternyata benar-benar kekerasan atau jatuh. Pemicu dengan ketepatan rendah memboroskan kuota harian. ||| What makes the checker scan a camera, and how many turned out to be real violence or falls. Triggers with low accuracy waste the daily quota. ||| 是什么让检查器扫描摄像头，以及其中有多少确实是暴力或跌倒。准确率低的触发会浪费每日配额。 ||| สิ่งที่ทำให้ตัวตรวจสอบสแกนกล้อง และมีกี่ครั้งที่เป็นความรุนแรงหรือการล้มจริง ตัวกระตุ้นที่แม่นยำต่ำทำให้เปลืองโควตารายวัน
+Pemicu ||| Trigger ||| 触发 ||| ตัวกระตุ้น
+Jumlah ||| Count ||| 数量 ||| จำนวน
+Terbukti ||| Confirmed ||| 已证实 ||| ยืนยันแล้ว
+Bukan ||| Not ||| 否 ||| ไม่ใช่
+Ragu ||| Unsure ||| 不确定 ||| ไม่แน่ใจ
+Ketepatan ||| Accuracy ||| 准确率 ||| ความแม่นยำ
+Model mendeteksi calon kekerasan ||| Our model flagged possible violence ||| 模型检测到疑似暴力 ||| โมเดลพบว่าอาจเป็นความรุนแรง
+Ada kerumunan ||| A crowd formed ||| 出现人群聚集 ||| มีกลุ่มคนรวมตัว
+Beberapa orang bergerak ||| Several people moving ||| 多人在移动 ||| หลายคนกำลังเคลื่อนไหว
+Kamera Anda ||| Your camera ||| 您的摄像头 ||| กล้องของคุณ
+#P ^(\d+) jam (\d+) menit$ ||| $1 h $2 min ||| $1 小时 $2 分钟 ||| $1 ชม. $2 นาที
+#P ^(\d+) menit$ ||| $1 min ||| $1 分钟 ||| $1 นาที
+#P ^(\d+) detik$ ||| $1 sec ||| $1 秒 ||| $1 วินาที
+#P ^(\d+ jam \d+ menit|\d+ menit|\d+ detik) \((\d+)%\)$ ||| $1 ($2%) ||| $1（$2%） ||| $1 ($2%)

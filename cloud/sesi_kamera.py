@@ -118,7 +118,8 @@ class SesiKamera:
         if not isinstance(jpeg, (bytes, bytearray)) or not jpeg or len(jpeg) > MAKS_JPEG_BYTE:
             return {"ok": False, "error": "Ukuran gambar tidak valid."}
         t = self._clock()
-        hemat = self._hemat(t)
+        hemat, alasan = self._mode(t)
+        self._catat_mode(t, hemat, alasan)
         if t - self._last < (HEMAT_ANTAR_S if hemat else MIN_ANTAR_S):
             return {**self._status, "dilewati": True, "hemat": hemat}
         frame = cv2.imdecode(np.frombuffer(jpeg, np.uint8), cv2.IMREAD_COLOR)
@@ -154,16 +155,39 @@ class SesiKamera:
         self._alarm_otomatis(t)
         return dict(self._status)
 
-    def _hemat(self, t: float) -> bool:
-        """Mode hemat (diatur admin per kamera): dinilai pelan hanya saat sensor terkait tenang dan tidak ada orang cukup lama."""
+    def _mode(self, t: float) -> tuple[bool, str]:
+        """(hemat?, alasan). Mode hemat (diatur admin per kamera): dinilai pelan hanya saat sensor terkait tenang dan tidak ada orang cukup lama."""
+        orang = int(self._status.get("people") or 0)
         ps = self.pemicu_sensor
         if ps is None:
-            return False
+            return False, ("ada_orang" if orang > 0 else "tanpa_sensor")
         try:
             alarm = getattr(getattr(self.engine, "alarm", None), "active", None) is not None
-            return bool(ps.boleh_hemat(t, int(self._status.get("people") or 0), alarm))
+            hemat, alasan = ps.mode(t, orang, alarm)
+            return bool(hemat), alasan
         except Exception:
-            return False                                  # ragu: laju penuh
+            return False, "sensor_tak_pasti"              # ragu: laju penuh
+
+    def _hemat(self, t: float) -> bool:
+        return self._mode(t)[0]
+
+    def _catat_mode(self, t: float, hemat: bool, alasan: str, paksa_mati: bool = False) -> None:
+        """Merekam perubahan mode (penuh/hemat) beserta alasannya ke basis data untuk analitik. Perubahan dijarangkan (paling cepat tiap 5 dtk)
+        dan satu denyut tiap 5 menit menandai sesi masih hidup. Tidak pernah mengganggu penilaian bila gagal."""
+        try:
+            sekarang = (hemat, alasan)
+            if paksa_mati:
+                sekarang = (None, "sesi_selesai")
+            terakhir = getattr(self, "_mode_terakhir", None)
+            tulis_t = getattr(self, "_mode_tulis", None)
+            berubah = sekarang != terakhir
+            if tulis_t is not None and ((berubah and t - tulis_t < 5.0) or (not berubah and t - tulis_t < 300.0)) and not paksa_mati:
+                return
+            self.toko.catat_mode(self.perangkat["sekolah_id"], self.kamera[0], self.kamera[1],
+                                 "mati" if sekarang[0] is None else ("hemat" if sekarang[0] else "penuh"), sekarang[1])
+            self._mode_terakhir, self._mode_tulis = sekarang, t
+        except Exception:                                  # noqa: BLE001 - rekaman aktivitas bukan alasan berhenti menilai
+            pass
 
     def _ai_penentu(self, t: float) -> bool:
         """AI penentu (cloud/ai_penentu.py): beri tahu momen ini untuk kemungkinan dipindai, lalu bunyikan alarm yang diputuskan AI.
@@ -302,6 +326,7 @@ class SesiKamera:
 
     def tutup(self) -> None:
         """Hanya menghentikan mesin. Riwayat milik sekolah dan dikelola pemanggil (dipakai bersama oleh banyak sesi)."""
+        self._catat_mode(self._clock(), False, "", paksa_mati=True)
         ai = getattr(self.engine, "ai", None)
         if ai is not None:
             try:

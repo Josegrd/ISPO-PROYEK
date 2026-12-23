@@ -110,6 +110,60 @@
     return s;
   }
 
+  const ALASAN = { ada_orang: "Ada orang di sekitar kamera", alarm: "Alarm sedang aktif", gerak_sensor: "Sensor WiFi merasakan gerak", hemat_mati: "Mode hemat tidak dinyalakan",
+    sensor_tak_pasti: "Sensor hilang atau belum disetel", menunggu_sepi: "Sepi, menunggu 30 detik", sepi: "Sepi (mode hemat)", tanpa_sensor: "Kamera tanpa sensor terkait" };
+  const PEMICU = { calon: "Model mendeteksi calon kekerasan", kerumunan: "Ada kerumunan", pindai: "Beberapa orang bergerak", sensor: "Sensor WiFi merasakan gerak" };
+
+  function durasi(s) {
+    const j = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+    return j ? `${j} jam ${m} menit` : (m ? `${m} menit` : `${s} detik`);
+  }
+
+  function grafikMode(perHari) {
+    const W = 640, H = 170, kiri = 48, bawah = 22, atas = 10, lebar = W - kiri - 8, tinggi = H - bawah - atas;
+    const s = svg("svg", { viewBox: `0 0 ${W} ${H}`, class: "an-svg", role: "img", "aria-label": "Waktu kamera menilai penuh dan hemat per hari" });
+    const maks = Math.max(1, ...perHari.map((h) => h.penuh_s + h.hemat_s));
+    for (let i = 0; i <= 4; i++) {
+      const y = atas + (tinggi * i) / 4;
+      s.append(svg("line", { x1: kiri, x2: W - 8, y1: y, y2: y, class: "an-garis" }));
+      const t = svg("text", { x: kiri - 6, y: y + 4, "text-anchor": "end", class: "an-teks" }); t.textContent = Math.round((maks * (1 - i / 4)) / 3600 * 10) / 10 + " j"; s.append(t);
+    }
+    const lb = lebar / perHari.length, bw = Math.max(4, Math.min(36, lb * 0.62));
+    perHari.forEach((h, i) => {
+      const x = kiri + lb * i + (lb - bw) / 2, hp = (h.penuh_s / maks) * tinggi, hh = (h.hemat_s / maks) * tinggi;
+      const a = svg("rect", { x, y: atas + tinggi - hp, width: bw, height: hp, class: "an-bar" });
+      const b = svg("rect", { x, y: atas + tinggi - hp - hh, width: bw, height: hh, class: "an-bar-hemat" });
+      for (const r of [a, b]) { const ttl = svg("title"); ttl.textContent = `${h.hari}: penuh ${durasi(h.penuh_s)}, hemat ${durasi(h.hemat_s)}`; r.append(ttl); s.append(r); }
+      if (perHari.length <= 14 || i % Math.ceil(perHari.length / 10) === 0) { const l = svg("text", { x: x + bw / 2, y: H - 6, "text-anchor": "middle", class: "an-teks" }); l.textContent = h.hari.slice(5); s.append(l); }
+    });
+    return s;
+  }
+
+  function kartuMode(m) {
+    const k = kartu("Mode kamera: penuh atau hemat", "Penuh = kamera dinilai sepenuhnya (ada orang di sekitar, ada gerak, atau alarm). Hemat = ruangan sepi dan dinilai pelan.");
+    if (!m || !m.ada_data) { k.append(kosong("Belum ada rekaman. Rekaman mode kamera mulai tercatat setelah layanan diperbarui dan ada kamera yang menyala.")); return k; }
+    const total = m.penuh_s + m.hemat_s, persen = (x) => (total ? Math.round((x / total) * 100) : 0);
+    const ringkas = node("div", undefined, "an-total");
+    for (const [l, n] of [["Penuh", `${durasi(m.penuh_s)} (${persen(m.penuh_s)}%)`], ["Hemat", `${durasi(m.hemat_s)} (${persen(m.hemat_s)}%)`]]) {
+      const c = node("div", undefined, "an-total-sel"); c.append(node("b", n), node("span", l)); ringkas.append(c);
+    }
+    k.append(ringkas);
+    if (m.per_hari.length) k.append(grafikMode(m.per_hari), node("p", "Biru = penuh, hijau = hemat.", "catatan"));
+    k.append(node("p", "Alasannya:", "catatan"), batang(m.per_alasan.map((x) => ({ nama: `${ALASAN[x.alasan] || x.alasan}`, n: x.s })), { warna: "m" }).cloneNode(true));
+    const ul = k.lastChild;
+    [...ul.querySelectorAll(".an-angka")].forEach((e, i) => { e.textContent = durasi(m.per_alasan[i].s); });
+    if (m.per_kamera.length) k.append(tabel(["Akun", "Kamera", "Penuh", "Hemat"], m.per_kamera.map((x) => [x.akun, x.kamera, durasi(x.penuh_s), durasi(x.hemat_s)])));
+    return k;
+  }
+
+  function kartuPemicu(daftar) {
+    const k = kartu("Pemicu pemeriksa", "Apa yang membuat pemeriksa memindai kamera, dan berapa yang ternyata benar-benar kekerasan atau jatuh. Pemicu dengan ketepatan rendah memboroskan kuota harian.");
+    if (!daftar || !daftar.length) { k.append(kosong()); return k; }
+    k.append(tabel(["Pemicu", "Jumlah", "Terbukti", "Bukan", "Ragu", "Ketepatan"], daftar.map((x) => [PEMICU[x.pemicu] || x.pemicu, angka(x.n), angka(x.terbukti), angka(x.bukan), angka(x.ragu),
+      x.terbukti + x.bukan ? Math.round((x.terbukti / (x.terbukti + x.bukan)) * 100) + "%" : "-"])));
+    return k;
+  }
+
   function petaPanas(heat, hari) {
     const maks = Math.max(1, ...heat.flat());
     const kotak = node("div", undefined, "an-heat"); kotak.setAttribute("role", "img"); kotak.setAttribute("aria-label", "Peta panas kejadian menurut hari dan jam");
@@ -196,6 +250,7 @@
                     ? batang(d.per_jenis.map((j) => ({ nama: `${JENIS[j.jenis] || j.jenis}${j.benar + j.keliru ? ` (${j.benar} benar, ${j.keliru} keliru)` : ""}`, n: j.n })), { warna: "m" }) : kosong()));
       isi.append(dua2);
       isi.append(kartu("Peta panas hari × jam", "Makin pekat makin ramai", jamTotal ? petaPanas(d.heat, d.nama_hari) : kosong()));
+      isi.append(kartuMode(d.mode), kartuPemicu(d.pemicu));
 
       isi.append(kartu("Akun sekolah teratas", "Menurut jumlah kejadian pada periode ini", d.top_akun.some((x) => x.kejadian || x.login)
         ? tabel(["Akun", "Kejadian", "Benar", "Keliru", "Masuk"], d.top_akun.map((x) => [x.nama, angka(x.kejadian), angka(x.benar), angka(x.keliru), angka(x.login)])) : kosong()));
