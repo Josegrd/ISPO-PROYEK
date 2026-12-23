@@ -695,7 +695,8 @@
 "Ada kerumunan": "出现人群聚集",
 "Beberapa orang bergerak": "多人在移动",
 "Kamera Anda": "您的摄像头",
-"Belum ada Penyambung di akun ini (atau aksesnya sudah dicabut). Unduh program Penyambung lewat tombol Menu, pasang di komputer sekolah, lalu kembali ke sini.": "此账户下没有连接器（或其访问权限已被撤销）。请通过“菜单”按钮下载连接器，安装到学校电脑上，然后回到这里。"
+"Belum ada Penyambung di akun ini (atau aksesnya sudah dicabut). Unduh program Penyambung lewat tombol Menu, pasang di komputer sekolah, lalu kembali ke sini.": "此账户下没有连接器（或其访问权限已被撤销）。请通过“菜单”按钮下载连接器，安装到学校电脑上，然后回到这里。",
+"Dua tombol di atas aktif setelah Penyambung di komputer sekolah tersambung ke situs. Buka jendela Penyambung di komputer itu dan lihat apakah statusnya sudah hijau.": "学校电脑上的连接器连上网站后，上面两个按钮才会启用。请打开那台电脑上的连接器窗口，查看状态是否为绿色。"
 },
 "pola": [
 [

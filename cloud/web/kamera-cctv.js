@@ -235,6 +235,7 @@
     else if (daftar.length) pilih.value = String(daftar[daftar.length - 1].id);
     adaPenyambung = ada;
     for (const id of ["kc-tes", "kc-simpan"]) $(id).disabled = !ada || sibuk;
+    $("kc-mati").hidden = ada;                                // alasan tombol abu-abu tampil di dekat tombolnya, bukan hanya di atas dialog
     const belum = daftar.length ? "Belum ada Penyambung yang tersambung. Nyalakan program Penyambung di komputer sekolah, lalu tekan tombol cari lagi (halaman ini juga mencoba sendiri tiap 5 detik)."
       : "Belum ada Penyambung di akun ini (atau aksesnya sudah dicabut). Unduh program Penyambung lewat tombol Menu, pasang di komputer sekolah, lalu kembali ke sini.";
     $("kc-info").textContent = ada ? "" : belum;
