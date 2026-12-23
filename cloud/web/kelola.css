@@ -210,6 +210,9 @@ dialog.dlg-sedang { width: min(900px, 96vw); }
 .kotak-langkah .langkah { margin: 0 0 8px; padding-left: 1.4em; line-height: 1.55; }
 .kotak-langkah .langkah li { margin: 4px 0; }
 #paket-penyambung[hidden] { display: none; }
+.cara-lain { margin: 14px 0; padding: 10px 14px; border: 2px dashed var(--k-tan); border-radius: 14px; }
+.cara-lain summary { cursor: pointer; font-weight: 700; min-height: 36px; display: flex; align-items: center; }
+.cara-lain[open] summary { margin-bottom: 6px; }
 
 /* nama merek: selalu tebal */
 .merek { font-weight: 800; }

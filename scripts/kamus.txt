@@ -182,7 +182,6 @@ Kamera Kelas 7A ||| Class 7A Camera ||| 7A 班摄像头 ||| กล้องห�
 Email admin ||| Admin email ||| 管理员邮箱 ||| อีเมลผู้ดูแล
 Grup ||| Group ||| 分组 ||| กลุ่ม
 Buat akun ||| Create account ||| 创建账户 ||| สร้างบัญชี
-Tiga tingkat: superadmin, admin sekolah, dan guru. Admin sekolah mengatur semua di sekolahnya (termasuk akun admin dan guru). Guru hanya membuka: melihat kamera dan Riwayat serta memeriksa alarm. ||| Three levels: superadmin, school admin, and teacher. A school admin manages everything in their school (including admin and teacher accounts). A teacher can only view: see the cameras and History and check alarms. ||| 三个级别：超级管理员、学校管理员和教师。学校管理员管理本校的一切（包括管理员和教师账户）。教师只能查看：查看摄像头和历史记录并核实警报。 ||| สามระดับ: ผู้ดูแลระบบสูงสุด ผู้ดูแลโรงเรียน และครู ผู้ดูแลโรงเรียนจัดการทุกอย่างในโรงเรียนของตน (รวมบัญชีผู้ดูแลและครู) ครูเปิดดูได้อย่างเดียว: ดูกล้องและประวัติ และตรวจสอบสัญญาณเตือน
 Akun dalam satu grup dipantau sebagai satu sistem: kamera dan Riwayat semua anggota tampil di halaman tiap anggota, dan notifikasi WhatsApp dikirim ke nomor semua anggota. Akun tanpa grup tetap terpisah. Grup bukan tingkat hak akses; hak akses hanya superadmin, admin sekolah, dan guru. ||| Accounts in one group are monitored as a single system: the cameras and History of all members appear on each member's page, and WhatsApp notifications go to the numbers of all members. Accounts without a group stay separate. A group is not an access level; access levels are only superadmin, school admin, and teacher. ||| 同一分组内的账户作为一个系统统一监控：所有成员的摄像头和历史记录会显示在每个成员的页面上，WhatsApp 通知会发送到所有成员的号码。未分组的账户保持独立。分组不是权限级别；权限级别只有超级管理员、学校管理员和教师。 ||| บัญชีในกลุ่มเดียวกันจะถูกเฝ้าระวังเป็นระบบเดียว: กล้องและประวัติของสมาชิกทั้งหมดแสดงบนหน้าของสมาชิกแต่ละคน และการแจ้งเตือน WhatsApp ส่งไปยังหมายเลขของสมาชิกทุกคน บัญชีที่ไม่มีกลุ่มยังแยกจากกัน กลุ่มไม่ใช่ระดับสิทธิ์ ระดับสิทธิ์มีเพียงผู้ดูแลระบบสูงสุด ผู้ดูแลโรงเรียน และครู
 Nama grup baru ||| New group name ||| 新分组名称 ||| ชื่อกลุ่มใหม่
 Buat grup ||| Create group ||| 创建分组 ||| สร้างกลุ่ม
@@ -310,12 +309,10 @@ Guru ||| Teacher ||| 教师 ||| ครู
 + Tambah pengguna ||| + Add user ||| + 添加用户 ||| + เพิ่มผู้ใช้
 Tambah pengguna ||| Add user ||| 添加用户 ||| เพิ่มผู้ใช้
 Tingkat ||| Level ||| 级别 ||| ระดับ
-Guru (hanya membuka) ||| Teacher (view only) ||| 教师（仅查看） ||| ครู (ดูอย่างเดียว)
 Admin sekolah (mengatur semua di sekolahnya) ||| School admin (manages everything in their school) ||| 学校管理员（管理本校一切） ||| ผู้ดูแลโรงเรียน (จัดการทุกอย่างในโรงเรียนของตน)
 Kata sandi (minimal 10 karakter) ||| Password (at least 10 characters) ||| 密码（至少 10 个字符） ||| รหัสผ่าน (อย่างน้อย 10 ตัวอักษร)
 Kata sandi baru ||| New password ||| 新密码 ||| รหัสผ่านใหม่
 Mengatur semua di sekolahnya, termasuk akun admin dan guru. ||| Manages everything in their school, including admin and teacher accounts. ||| 管理本校的一切，包括管理员和教师账户。 ||| จัดการทุกอย่างในโรงเรียนของตน รวมถึงบัญชีผู้ดูแลและครู
-Hanya membuka: melihat kamera dan Riwayat, memeriksa alarm. ||| View only: sees cameras and History, checks alarms. ||| 仅查看：查看摄像头和历史记录，核实警报。 ||| ดูอย่างเดียว: ดูกล้องและประวัติ ตรวจสอบสัญญาณเตือน
 Semuanya, di semua akun. Hak ini hanya bisa diberikan dari baris perintah di server. ||| Everything, in all accounts. This right can only be granted from the command line on the server. ||| 全部权限，适用于所有账户。此权限只能通过服务器上的命令行授予。 ||| ทุกอย่างในทุกบัญชี สิทธิ์นี้ให้ได้จากบรรทัดคำสั่งบนเซิร์ฟเวอร์เท่านั้น
 Hak superadmin hanya bisa diubah dari baris perintah di server. ||| Superadmin rights can only be changed from the command line on the server. ||| 超级管理员权限只能通过服务器上的命令行更改。 ||| สิทธิ์ผู้ดูแลระบบสูงสุดเปลี่ยนได้จากบรรทัดคำสั่งบนเซิร์ฟเวอร์เท่านั้น
 Tidak ada pengguna yang cocok. ||| No matching users. ||| 没有匹配的用户。 ||| ไม่พบผู้ใช้ที่ตรงกัน
@@ -729,8 +726,6 @@ Gagal mengganti mode. ||| Failed to change the mode. ||| 更改模式失败。 |
 #P ^Panggilan hari ini: (\d+) · sedang diperiksa: (\d+)$ ||| Calls today: $1 · being checked: $2 ||| 今日调用：$1 · 正在检查：$2 ||| การเรียกวันนี้: $1 · กำลังตรวจสอบ: $2
 #P ^Sensor WiFi: (.+)$ ||| WiFi sensor: $1 ||| WiFi 传感器：$1 ||| เซ็นเซอร์ WiFi: $1
 # ---- unduhan Penyambung ----
-Pasang Penyambung di komputer sekolah (Windows) ||| Install the Connector on a school computer (Windows) ||| 在学校电脑上安装连接器（Windows） ||| ติดตั้งตัวเชื่อมต่อบนคอมพิวเตอร์โรงเรียน (Windows)
-Klik tombol di bawah untuk mengunduh, lalu ekstrak berkasnya di komputer sekolah yang terhubung ke CCTV. ||| Click the button below to download, then extract the file on the school computer that is connected to the CCTV. ||| 点击下方按钮下载，然后在连接到 CCTV 的学校电脑上解压文件。 ||| คลิกปุ่มด้านล่างเพื่อดาวน์โหลด แล้วแตกไฟล์บนคอมพิวเตอร์โรงเรียนที่เชื่อมต่อกับ CCTV
 Klik dua kali ||| Double-click ||| 双击 ||| ดับเบิลคลิก
 Mulai Penyambung ||| Mulai Penyambung ||| Mulai Penyambung ||| Mulai Penyambung
 . Sebuah jendela Penyambung terbuka di browser komputer itu dan tersambung sendiri ke akun sekolah ini, tidak ada kode yang perlu diketik. ||| . A Connector window opens in that computer's browser and connects to this school account by itself; no code needs to be typed. ||| 。该电脑的浏览器中会打开一个连接器窗口并自动连接到此学校账户，无需输入任何代码。 ||| หน้าต่างตัวเชื่อมต่อจะเปิดในเบราว์เซอร์ของคอมพิวเตอร์เครื่องนั้นและเชื่อมต่อกับบัญชีโรงเรียนนี้เอง ไม่ต้องพิมพ์รหัสใด ๆ
@@ -738,9 +733,7 @@ Di jendela itu klik ||| In that window, click ||| 在该窗口中点击 ||| ใ�
 Cari kamera ||| Find cameras ||| 搜索摄像头 ||| ค้นหากล้อง
 , pilih kameranya, isi kata sandi kamera, lalu simpan. Selesai: kamera langsung muncul di halaman ini. ||| , choose the camera, enter the camera password, then save. Done: the camera appears on this page right away. ||| ，选择摄像头，填写摄像头密码，然后保存。完成：摄像头会立即出现在此页面上。 ||| เลือกกล้อง กรอกรหัสผ่านกล้อง แล้วบันทึก เสร็จแล้ว: กล้องจะปรากฏในหน้านี้ทันที
 Berkas unduhan ini khusus untuk sekolah Anda: jangan dibagikan. Berlaku 24 jam dan hanya untuk satu komputer. ||| This download is for your school only: do not share it. It is valid for 24 hours and for one computer only. ||| 此下载文件仅供您的学校使用：请勿分享。有效期 24 小时，且仅限一台电脑。 ||| ไฟล์ดาวน์โหลดนี้ใช้เฉพาะโรงเรียนของคุณ ห้ามแชร์ ใช้ได้ 24 ชั่วโมงและกับคอมพิวเตอร์เพียงเครื่องเดียว
-Unduh program Penyambung ||| Download the Connector program ||| 下载连接器程序 ||| ดาวน์โหลดโปรแกรมตัวเชื่อมต่อ
 Menyiapkan berkas… ||| Preparing the file… ||| 正在准备文件… ||| กำลังเตรียมไฟล์…
-Selesai diunduh. Ekstrak berkasnya, lalu klik dua kali Mulai Penyambung. ||| Download finished. Extract the file, then double-click Mulai Penyambung. ||| 下载完成。请解压文件，然后双击 Mulai Penyambung。 ||| ดาวน์โหลดเสร็จแล้ว แตกไฟล์ แล้วดับเบิลคลิก Mulai Penyambung
 Gagal mengunduh. ||| The download failed. ||| 下载失败。 ||| ดาวน์โหลดไม่สำเร็จ
 Terlalu banyak unduhan. Coba lagi nanti. ||| Too many downloads. Please try again later. ||| 下载次数过多，请稍后再试。 ||| ดาวน์โหลดมากเกินไป โปรดลองใหม่ภายหลัง
 Paket Penyambung tidak bisa dibuat di server ini. ||| The Connector package cannot be created on this server. ||| 此服务器无法生成连接器安装包。 ||| เซิร์ฟเวอร์นี้สร้างแพ็กเกจตัวเชื่อมต่อไม่ได้
@@ -762,3 +755,18 @@ Tambah dan atur admin dan guru sekolah ini. ||| Add and manage this school's adm
 Semua akun, analitik, dan log aktivitas. ||| All accounts, analytics, and the activity log. ||| 所有账户、分析和活动日志。 ||| ทุกบัญชี การวิเคราะห์ และบันทึกกิจกรรม
 Ganti kata sandi dan lihat tingkat akses Anda. ||| Change your password and see your access level. ||| 修改密码并查看您的权限级别。 ||| เปลี่ยนรหัสผ่านและดูระดับสิทธิ์ของคุณ
 Keluar dari akun di perangkat ini. ||| Sign out of the account on this device. ||| 在本设备上退出账户。 ||| ออกจากบัญชีบนอุปกรณ์นี้
+# ---- peran guru boleh memasang Penyambung; paket Windows, Mac, Linux ----
+Tiga tingkat: superadmin, admin sekolah, dan guru. Admin sekolah mengatur semua di sekolahnya (termasuk akun admin dan guru). Guru melihat kamera dan Riwayat, memeriksa alarm, dan memasang Penyambung untuk kelasnya (tidak mengubah pengaturan atau pengguna). ||| Three levels: superadmin, school admin, and teacher. A school admin manages everything in their school (including admin and teacher accounts). A teacher sees the cameras and History, checks alarms, and installs the Connector for their class (cannot change settings or users). ||| 三个级别：超级管理员、学校管理员和教师。学校管理员管理本校的一切（包括管理员和教师账户）。教师可以查看摄像头和历史记录、核实警报，并为本班安装连接器（不能更改设置或用户）。 ||| สามระดับ: ผู้ดูแลระบบสูงสุด ผู้ดูแลโรงเรียน และครู ผู้ดูแลโรงเรียนจัดการทุกอย่างในโรงเรียนของตน (รวมบัญชีผู้ดูแลและครู) ครูดูกล้องและประวัติ ตรวจสอบสัญญาณเตือน และติดตั้งตัวเชื่อมต่อสำหรับห้องเรียนของตน (เปลี่ยนการตั้งค่าหรือผู้ใช้ไม่ได้)
+Guru (membuka dan memasang kamera kelas) ||| Teacher (views and sets up the class camera) ||| 教师（查看并设置班级摄像头） ||| ครู (ดูและตั้งค่ากล้องห้องเรียน)
+Melihat kamera dan Riwayat, memeriksa alarm, dan memasang Penyambung untuk kelasnya. Tidak mengubah pengaturan atau pengguna. ||| Sees cameras and History, checks alarms, and installs the Connector for their class. Cannot change settings or users. ||| 查看摄像头和历史记录、核实警报，并为本班安装连接器。不能更改设置或用户。 ||| ดูกล้องและประวัติ ตรวจสอบสัญญาณเตือน และติดตั้งตัวเชื่อมต่อสำหรับห้องเรียนของตน ไม่สามารถเปลี่ยนการตั้งค่าหรือผู้ใช้
+Pasang Penyambung di komputer sekolah ||| Install the Connector on a school computer ||| 在学校电脑上安装连接器 ||| ติดตั้งตัวเชื่อมต่อบนคอมพิวเตอร์โรงเรียน
+Klik tombol sesuai komputernya di bawah untuk mengunduh, lalu ekstrak berkasnya di komputer sekolah yang terhubung ke CCTV. ||| Click the button below that matches the computer to download, then extract the file on the school computer that is connected to the CCTV. ||| 点击下方与电脑相符的按钮下载，然后在连接到 CCTV 的学校电脑上解压文件。 ||| คลิกปุ่มด้านล่างที่ตรงกับคอมพิวเตอร์เพื่อดาวน์โหลด แล้วแตกไฟล์บนคอมพิวเตอร์โรงเรียนที่เชื่อมต่อกับ CCTV
+Unduh untuk Windows ||| Download for Windows ||| 下载 Windows 版 ||| ดาวน์โหลดสำหรับ Windows
+Unduh untuk Mac ||| Download for Mac ||| 下载 Mac 版 ||| ดาวน์โหลดสำหรับ Mac
+Unduh untuk Linux ||| Download for Linux ||| 下载 Linux 版 ||| ดาวน์โหลดสำหรับ Linux
+Admin sekolah dan guru kelas bisa memasangnya sendiri. ||| School admins and class teachers can install it themselves. ||| 学校管理员和班级教师都可以自行安装。 ||| ผู้ดูแลโรงเรียนและครูประจำชั้นติดตั้งได้เอง
+Cara lain: sambungkan dengan kode ||| Another way: connect with a code ||| 其他方式：使用代码连接 ||| อีกวิธี: เชื่อมต่อด้วยรหัส
+Pilih Windows, Mac, atau Linux. ||| Choose Windows, Mac, or Linux. ||| 请选择 Windows、Mac 或 Linux。 ||| เลือก Windows, Mac หรือ Linux
+Selesai diunduh. Ekstrak berkasnya, lalu klik kanan Mulai Penyambung dan pilih Open. ||| Download finished. Extract the file, then right-click Mulai Penyambung and choose Open. ||| 下载完成。请解压文件，然后右键点击 Mulai Penyambung 并选择“打开”。 ||| ดาวน์โหลดเสร็จแล้ว แตกไฟล์ แล้วคลิกขวาที่ Mulai Penyambung และเลือก Open
+Selesai diunduh. Ekstrak berkasnya, lalu buka Mulai Penyambung. ||| Download finished. Extract the file, then open Mulai Penyambung. ||| 下载完成。请解压文件，然后打开 Mulai Penyambung。 ||| ดาวน์โหลดเสร็จแล้ว แตกไฟล์ แล้วเปิด Mulai Penyambung
+Di Mac: klik kanan, lalu pilih Open (hanya pertama kali). ||| On a Mac: right-click, then choose Open (first time only). ||| 在 Mac 上：右键点击，然后选择“打开”（仅第一次）。 ||| บน Mac: คลิกขวา แล้วเลือก Open (ครั้งแรกเท่านั้น)

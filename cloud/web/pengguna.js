@@ -1,11 +1,11 @@
 // Pengelola pengguna, dipakai dua tempat: dialog "Pengguna" untuk admin sekolah (hanya sekolahnya sendiri) dan bagian Pengguna di panel
-// Superadmin (semua akun). Tiga tingkat saja: superadmin, admin sekolah, guru (hanya membuka). Server memeriksa hak di setiap permintaan;
+// Superadmin (semua akun). Tiga tingkat saja: superadmin, admin sekolah, guru (membuka dan memasang kamera kelas). Server memeriksa hak di setiap permintaan;
 // tombol yang disembunyikan di sini hanya kemudahan. Semua teks dari server lewat textContent.
 (() => {
   "use strict";
   const UI = window.SahabatUI, node = UI.node;
   const LABEL = { superadmin: "Superadmin", admin_sekolah: "Admin sekolah", guru: "Guru" };
-  const HAK = { admin_sekolah: "Mengatur semua di sekolahnya, termasuk akun admin dan guru.", guru: "Hanya membuka: melihat kamera dan Riwayat, memeriksa alarm." };
+  const HAK = { admin_sekolah: "Mengatur semua di sekolahnya, termasuk akun admin dan guru.", guru: "Melihat kamera dan Riwayat, memeriksa alarm, dan memasang Penyambung untuk kelasnya. Tidak mengubah pengaturan atau pengguna." };
 
   /** opsi: {kontainer, token(), dasar, semuaAkun, akun() -> [{id, nama}], pesan(teks, gagal)} */
   function pasang(opsi) {
@@ -76,7 +76,7 @@
       });
     }
 
-    const pilihanPeran = [["guru", "Guru (hanya membuka)"], ["admin", "Admin sekolah (mengatur semua di sekolahnya)"]];
+    const pilihanPeran = [["guru", "Guru (membuka dan memasang kamera kelas)"], ["admin", "Admin sekolah (mengatur semua di sekolahnya)"]];
 
     async function tambah() {
       const medan = [];

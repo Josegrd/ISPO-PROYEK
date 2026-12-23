@@ -133,14 +133,19 @@
       <h3>Kamera CCTV sekolah</h3>
       <div id="daftar-cctv"></div>
       <div id="paket-penyambung" class="kotak-langkah">
-        <h4>Pasang Penyambung di komputer sekolah (Windows)</h4>
+        <h4>Pasang Penyambung di komputer sekolah</h4>
         <ol class="langkah">
-          <li>Klik tombol di bawah untuk mengunduh, lalu ekstrak berkasnya di komputer sekolah yang terhubung ke CCTV.</li>
-          <li>Klik dua kali <b>Mulai Penyambung</b>. Sebuah jendela Penyambung terbuka di browser komputer itu dan tersambung sendiri ke akun sekolah ini, tidak ada kode yang perlu diketik.</li>
+          <li>Klik tombol sesuai komputernya di bawah untuk mengunduh, lalu ekstrak berkasnya di komputer sekolah yang terhubung ke CCTV.</li>
+          <li>Klik dua kali <b>Mulai Penyambung</b>. Sebuah jendela Penyambung terbuka di browser komputer itu dan tersambung sendiri ke akun sekolah ini, tidak ada kode yang perlu diketik. <span class="catatan">Di Mac: klik kanan, lalu pilih Open (hanya pertama kali).</span></li>
           <li>Di jendela itu klik <b>Cari kamera</b>, pilih kameranya, isi kata sandi kamera, lalu simpan. Selesai: kamera langsung muncul di halaman ini.</li>
         </ol>
         <p class="catatan">Berkas unduhan ini khusus untuk sekolah Anda: jangan dibagikan. Berlaku 24 jam dan hanya untuk satu komputer.</p>
-        <div class="baris"><button id="unduh-penyambung" type="button" class="utama">Unduh program Penyambung</button></div>
+        <div class="baris" id="unduh-pilihan">
+          <button type="button" data-unduh-os="windows" class="utama">Unduh untuk Windows</button>
+          <button type="button" data-unduh-os="mac">Unduh untuk Mac</button>
+          <button type="button" data-unduh-os="linux">Unduh untuk Linux</button>
+        </div>
+        <p class="catatan">Admin sekolah dan guru kelas bisa memasangnya sendiri.</p>
         <p id="unduh-penyambung-pesan" role="status"></p>
       </div>
       <p class="catatan" id="cctv-kosong">Belum ada kamera CCTV yang tersambung. Kamera CCTV disambungkan lewat satu program kecil bernama <b>Penyambung</b> yang dipasang di komputer sekolah. Sandi kamera disimpan di komputer itu.</p>
@@ -202,10 +207,12 @@
         <ul id="ks-ditemukan"></ul>
       </section>
 
+      <details class="cara-lain"><summary>Cara lain: sambungkan dengan kode</summary>
       <h3>Sambungkan Penyambung baru</h3>
       <label>Kode dari layar Penyambung <input id="kode-pairing" type="text" maxlength="12" autocomplete="off" placeholder="mis. K7M4QX2P"></label>
       <div class="baris"><button id="btn-pairing" type="button">Sambungkan</button></div>
       <p id="pesan-pairing" role="status"></p>
+      </details>
       <ul id="daftar-perangkat"></ul>
     </div>
   </dialog>
@@ -403,7 +410,7 @@
         </section>
 
         <section data-isi="pengguna" hidden>
-          <p class="catatan">Tiga tingkat: superadmin, admin sekolah, dan guru. Admin sekolah mengatur semua di sekolahnya (termasuk akun admin dan guru). Guru hanya membuka: melihat kamera dan Riwayat serta memeriksa alarm.</p>
+          <p class="catatan">Tiga tingkat: superadmin, admin sekolah, dan guru. Admin sekolah mengatur semua di sekolahnya (termasuk akun admin dan guru). Guru melihat kamera dan Riwayat, memeriksa alarm, dan memasang Penyambung untuk kelasnya (tidak mengubah pengaturan atau pengguna).</p>
           <div id="su-pengguna"></div>
         </section>
 

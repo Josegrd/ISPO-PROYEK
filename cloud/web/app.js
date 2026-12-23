@@ -71,7 +71,7 @@
                            sekolah: saya.data.sekolah };          // juga untuk skrip yang dimuat sesudah peristiwa ini
     document.dispatchEvent(new CustomEvent("sahabat-saya", { detail: window.SahabatSaya }));
     $("btn-atur").hidden = !admin;
-    $("paket-penyambung").hidden = !(admin || saya.data.super);          // unduhan Penyambung hanya untuk admin sekolah
+    $("paket-penyambung").hidden = false;                                  // admin sekolah dan guru kelas boleh memasang Penyambung
     $("btn-pengguna").hidden = !(admin || saya.data.super);           // admin sekolah dan superadmin mengelola pengguna; guru hanya membuka
     layar("sambutan");                                   // setelah masuk, sambutan dulu; kamera baru tampil setelah Mulai
     hubungkanPantau();
@@ -987,18 +987,22 @@
   $("atur-simpan").addEventListener("click", simpanAtur);
   $("ai-simpan").addEventListener("click", simpanAi);
   $("atur-regional-simpan").addEventListener("click", simpanRegional);
-  $("unduh-penyambung").addEventListener("click", async () => {                        // paket Penyambung: ekstrak lalu klik dua kali
-    const pesan = $("unduh-penyambung-pesan"), tombol = $("unduh-penyambung");
+  // Paket Penyambung (Windows, Mac, Linux): ekstrak lalu buka "Mulai Penyambung". Tombol komputer yang sedang dipakai ditonjolkan.
+  const sistemIni = /Mac/i.test(navigator.platform) ? "mac" : (/Linux|X11/i.test(navigator.platform) && !/Android/i.test(navigator.userAgent) ? "linux" : "windows");
+  document.querySelectorAll("[data-unduh-os]").forEach((b) => { b.classList.toggle("utama", b.dataset.unduhOs === sistemIni); b.addEventListener("click", () => unduhPenyambung(b)); });
+  async function unduhPenyambung(tombol) {
+    const pesan = $("unduh-penyambung-pesan"), sistem = tombol.dataset.unduhOs;
     tombol.disabled = true; pesan.textContent = "Menyiapkan berkas…";
     try {
-      const r = await fetch("/api/penyambung.zip", { headers: { Authorization: "Bearer " + token } });
+      const r = await fetch("/api/penyambung.zip?sistem=" + sistem, { headers: { Authorization: "Bearer " + token } });
       if (!r.ok) { let d = {}; try { d = await r.json(); } catch (e) { /* kosong */ } pesan.textContent = d.error || "Gagal mengunduh."; return; }
       const u = URL.createObjectURL(await r.blob());
-      const a = document.createElement("a"); a.href = u; a.download = "Penyambung-Sahabat-Sekolah.zip"; document.body.append(a); a.click(); a.remove();
+      const a = document.createElement("a"); a.href = u; a.download = "Penyambung-Sahabat-Sekolah" + (sistem === "windows" ? "" : "-" + sistem[0].toUpperCase() + sistem.slice(1)) + ".zip"; document.body.append(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(u), 3000);
-      pesan.textContent = "Selesai diunduh. Ekstrak berkasnya, lalu klik dua kali Mulai Penyambung.";
+      pesan.textContent = sistem === "mac" ? "Selesai diunduh. Ekstrak berkasnya, lalu klik kanan Mulai Penyambung dan pilih Open." :
+        "Selesai diunduh. Ekstrak berkasnya, lalu buka Mulai Penyambung.";
     } finally { tombol.disabled = false; }
-  });
+  }
   $("wa-simpan").addEventListener("click", simpanWa);
   $("wa-tes").addEventListener("click", tesWa);
   $("btn-pairing").addEventListener("click", hubungkanPenghubung);
