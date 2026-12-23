@@ -5,13 +5,15 @@
   "use strict";
   const $ = (id) => document.getElementById(id);
   const TOKEN_KEY = "sahabat-token", KAMERA_KEY = "sahabat-kamera-id";
-  const FRAME_MS = 100;                                   // sasaran 10 frame per detik; frame berikutnya setelah jawaban datang
+  const FRAME_MS = 100;                                   // sasaran 10 frame per detik
+  const TERTUNDA_MAKS = 3;                                // frame yang boleh terkirim tanpa jawaban: jarak jauh ke server tidak lagi membatasi laju (sama dengan Penyambung CCTV)
   const WARNA = { green: "#34c759", red: "#ff3b30", gray: "#a0a0a0", out: "#7d7d7d" };     // sama dengan warna di mesin
   const TINGKAT = { kamera_terputus: 0, aman: 1, tidak_dinilai: 2, jatuh: 3, kekerasan: 4 };
   const JENIS = { jatuh: "Jatuh", kekerasan: "Indikasi kekerasan" };
   const TEKS_BAR = { kamera_terputus: "KAMERA BELUM DINYALAKAN", menyiapkan: "MENYIAPKAN PENILAI…" };
 
   let token = null, ws = null, wsPantau = null, stream = null, jalan = false, siap = false, admin = false;
+  let tertunda = 0, jadwalKirim = 0;
   let kunciSendiri = "", tulang = [], kirimMulai = 0, galatServer = "", ctxAudio = null, kunciLayar = null, kerangkaTerakhir = null;
   const sumber = new Map();                               // kunci -> {nama, jenis, status}
   const sensorWifi = new Map();                           // kunci -> {nama, tingkat, skor, paket, rssi, terima}
@@ -474,28 +476,40 @@
     $("mulai").disabled = !nilai; $("pakai-webcam").disabled = !nilai;
   }
 
+  function jadwalkanKirim(ms) {
+    if (jadwalKirim) return;                                                    // satu jadwal saja; jawaban yang datang tidak menumpuk jadwal
+    jadwalKirim = setTimeout(() => { jadwalKirim = 0; kirimFrame(); }, ms);
+  }
+
   function kirimFrame() {
     if (!jalan || !ws || ws.readyState !== WebSocket.OPEN) return;
+    if (tertunda >= TERTUNDA_MAKS) return;                                      // penuh: jawaban berikutnya yang menjadwalkan lagi
     const v = $("video"), k = $("kanvas");
-    if (!v.videoWidth) { setTimeout(kirimFrame, 100); return; }
+    if (!v.videoWidth) { jadwalkanKirim(100); return; }
     const lebar = Math.min(640, v.videoWidth);
     k.width = lebar; k.height = Math.round(v.videoHeight * lebar / v.videoWidth);
     const cx = k.getContext("2d");
     cx.setTransform(balik ? -1 : 1, 0, 0, 1, balik ? k.width : 0, 0);                  // gambar yang dikirim, dilihat, dan dinilai sama
     cx.drawImage(v, 0, 0, k.width, k.height);
     kirimMulai = performance.now();
-    k.toBlob((blob) => { if (blob && jalan && ws && ws.readyState === WebSocket.OPEN) ws.send(blob); }, "image/jpeg", 0.7);
+    k.toBlob((blob) => { if (blob && jalan && ws && ws.readyState === WebSocket.OPEN) { ws.send(blob); tertunda++; } }, "image/jpeg", 0.7);
+    jadwalkanKirim(FRAME_MS);
   }
 
   function terimaPesan(ev) {
     let d;
     try { d = JSON.parse(ev.data); } catch (e) { return; }
     if (d.ack !== undefined) return;
-    if (d.ok === false && d.error) { galatServer = d.error; perbaruiTampilan(); if (!siap) hentikan(); return; }
+    if (d.ok === false && d.error) {
+      galatServer = d.error; perbaruiTampilan();
+      if (!siap) { hentikan(); return; }
+      tertunda = Math.max(0, tertunda - 1); jadwalkanKirim(FRAME_MS);               // frame ditolak (mis. rusak): jangan macet menunggu jawaban
+      return;
+    }
     if (!siap) {
       siap = true; kunciSendiri = d.kunci || ""; tulang = d.tulang || [];
       galatServer = d.klip ? "Terhubung. Klip kejadian disimpan" + " (apa adanya, sebagai barang bukti)." : "Terhubung. Klip tidak disimpan.";
-      perbaruiTampilan(); kirimFrame();
+      perbaruiTampilan(); tertunda = 0; kirimFrame();
       setTimeout(() => { if (jalan) { galatServer = ""; perbaruiTampilan(); } }, 4000);
       return;
     }
@@ -503,7 +517,8 @@
       sumber.set(kunciSendiri, { nama: "Kamera browser", jenis: "browser", status: d });
       periksaAlarm(kunciSendiri, d); kerangkaTerakhir = d; gambarKerangka(); perbaruiTampilan();
     }
-    setTimeout(kirimFrame, Math.max(0, FRAME_MS - (performance.now() - kirimMulai)));
+    tertunda = Math.max(0, tertunda - 1);
+    jadwalkanKirim(Math.max(0, FRAME_MS - (performance.now() - kirimMulai)));
   }
 
   async function mulai(deviceId) {
@@ -533,7 +548,7 @@
     if (deviceId) simpan(KAMERA_KEY, deviceId);
     const v = $("video"); v.srcObject = stream; await v.play().catch(() => {});
     try { if (navigator.wakeLock) kunciLayar = await navigator.wakeLock.request("screen"); } catch (e) { /* tidak wajib */ }
-    jalan = true; siap = false; kerangkaTerakhir = null; galatServer = "";
+    jalan = true; siap = false; kerangkaTerakhir = null; galatServer = ""; tertunda = 0; clearTimeout(jadwalKirim); jadwalKirim = 0;
     $("utama").dataset.kamera = "hidup"; $("btn-henti").hidden = false; perbaruiTampilan();
     ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws/kamera");
     ws.onopen = () => ws.send(JSON.stringify({ token }));
@@ -583,15 +598,22 @@
     c.hidden = false;
   }
 
+  function jadwalkanTambahan(t, ms) {
+    if (t.jadwal) return;
+    t.jadwal = setTimeout(() => { t.jadwal = 0; kirimTambahan(t); }, ms);
+  }
+
   function kirimTambahan(t) {
     if (!t.jalan || !t.ws || t.ws.readyState !== WebSocket.OPEN) return;
+    if (t.tertunda >= TERTUNDA_MAKS) return;
     const v = t.video;
-    if (!v.videoWidth) { setTimeout(() => kirimTambahan(t), 100); return; }
+    if (!v.videoWidth) { jadwalkanTambahan(t, 100); return; }
     const lebar = Math.min(640, v.videoWidth), k = t.kanvas;
     k.width = lebar; k.height = Math.round(v.videoHeight * lebar / v.videoWidth);
     k.getContext("2d").drawImage(v, 0, 0, k.width, k.height);
     t.kirimMulai = performance.now();
-    k.toBlob((blob) => { if (blob && t.jalan && t.ws && t.ws.readyState === WebSocket.OPEN) t.ws.send(blob); }, "image/jpeg", 0.7);
+    k.toBlob((blob) => { if (blob && t.jalan && t.ws && t.ws.readyState === WebSocket.OPEN) { t.ws.send(blob); t.tertunda++; } }, "image/jpeg", 0.7);
+    jadwalkanTambahan(t, FRAME_MS);
   }
 
   async function tambahKamera(deviceId, nama) {
@@ -607,7 +629,7 @@
     const video = document.createElement("video");
     video.muted = true; video.playsInline = true; video.srcObject = aliran;
     await video.play().catch(() => {});
-    const t = { id: idAlat(deviceId), nama, stream: aliran, video, kanvas: document.createElement("canvas"), ws: null, kunci: "", d: null, jalan: true, kirimMulai: 0 };
+    const t = { id: idAlat(deviceId), nama, stream: aliran, video, kanvas: document.createElement("canvas"), ws: null, kunci: "", d: null, jalan: true, kirimMulai: 0, tertunda: 0, jadwal: 0 };
     tambahan.set(deviceId, t);
     const w = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws/kamera");
     t.ws = w;
@@ -626,7 +648,8 @@
         const s2 = sumber.get(t.kunci) || { nama, jenis: "browser", status: null };
         s2.status = d; sumber.set(t.kunci, s2); periksaAlarm(t.kunci, d); perbaruiTampilan();
       }
-      setTimeout(() => kirimTambahan(t), Math.max(0, FRAME_MS - (performance.now() - t.kirimMulai)));
+      t.tertunda = Math.max(0, t.tertunda - 1);
+      jadwalkanTambahan(t, Math.max(0, FRAME_MS - (performance.now() - t.kirimMulai)));
     };
     w.onclose = () => { if (t.jalan) { kabari(`${nama}: sambungan ke server terputus.`); lepasKamera(deviceId); } };
     renderTambahan();
