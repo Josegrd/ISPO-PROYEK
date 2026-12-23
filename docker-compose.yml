@@ -37,6 +37,7 @@ services:
       SAHABAT_AI_BATAS_SEKOLAH: ${SAHABAT_AI_BATAS_SEKOLAH:-}  # panggilan gambar per sekolah per hari; kosong/0 = tanpa batas
       SAHABAT_AI_BATAS_TOTAL: ${SAHABAT_AI_BATAS_TOTAL:-}      # panggilan gambar seluruh server per hari; kosong/0 = tanpa batas
       SAHABAT_AI_BATAS_KATA_SEKOLAH: ${SAHABAT_AI_BATAS_KATA_SEKOLAH:-}  # penilaian teks kata kasar per sekolah per hari; kosong/0 = tanpa batas
+      SAHABAT_CLOUD_IMGSZ: ${SAHABAT_CLOUD_IMGSZ:-416}                 # ukuran masukan model pose: 320 lebih cepat (kurang teliti pada orang jauh), 416 bawaan, 480 lebih teliti
       SAHABAT_CLOUD_MAKS_KAMERA: ${SAHABAT_CLOUD_MAKS_KAMERA:-16}          # kamera yang dinilai serentak, seluruh server (ukur dengan make uji-beban)
       SAHABAT_CLOUD_MAKS_PER_SEKOLAH: ${SAHABAT_CLOUD_MAKS_PER_SEKOLAH:-6}  # per akun (browser, HP, kamera USB tambahan, dan CCTV penghubung)
       SAHABAT_CLOUD_MAKS_SUARA: ${SAHABAT_CLOUD_MAKS_SUARA:-4}              # pendengar kata kasar dari mikrofon browser, seluruh server

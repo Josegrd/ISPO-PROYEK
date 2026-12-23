@@ -127,3 +127,9 @@ def test_nomor_whatsapp_per_akun_dan_akun_nonaktif_tidak_menerima(dunia):
     assert t.penerima_wa(2) == ["6281111111111", "6282222222222"]                                   # satu grup: semua nomor anggota
     t.kelola.ubah_akun(3, aktif=False)
     assert t.penerima_wa(2) == ["6281111111111"]                                                    # akun nonaktif tidak ikut
+
+
+def test_ukuran_pose_dari_env():
+    from cloud.pemroses import ukuran_pose
+    assert ukuran_pose({}) == 416 and ukuran_pose({"SAHABAT_CLOUD_IMGSZ": "320"}) == 320
+    assert ukuran_pose({"SAHABAT_CLOUD_IMGSZ": "999"}) == 416 and ukuran_pose({"SAHABAT_CLOUD_IMGSZ": "x"}) == 416

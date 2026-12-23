@@ -182,11 +182,20 @@ class CadanganPose:
         return pose
 
 
+def ukuran_pose(env=None) -> int:
+    """Ukuran masukan model pose (SAHABAT_CLOUD_IMGSZ): 416 bawaan; 320 ±1,5x lebih cepat tetapi kurang teliti pada orang yang jauh; 480 sebaliknya."""
+    try:
+        n = int((env if env is not None else os.environ).get("SAHABAT_CLOUD_IMGSZ", "416"))
+    except ValueError:
+        return 416
+    return n if n in (320, 416, 480) else 416
+
+
 def pose_hangat():
     """YOLO pose yang sudah menilai satu gambar kosong (OpenVINO siap), dengan pelacak dikosongkan lagi."""
     import numpy as np
     from sahabat.pose import YoloPose
-    pose = YoloPose(416)
+    pose = YoloPose(ukuran_pose())
     pose.detect(np.zeros((360, 640, 3), dtype=np.uint8))
     pose.reset()
     return pose
