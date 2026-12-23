@@ -8,11 +8,11 @@
   let token = null, data = { akun: [], grup: [], ai: null };
   const MODE = [["penuh", "Pemeriksa memutuskan dan memindai saat ramai"], ["ragu", "Pemeriksa hanya memeriksa alarm model kita"],
                 ["catat", "Model kita memutuskan, pemeriksa mencatat"]];
-  const BAGIAN = [["aktivitas", "Aktivitas"], ["akun", "Akun sekolah"], ["pengguna", "Pengguna"], ["grup", "Grup"],
+  const BAGIAN = [["ringkasan", "Ringkasan"], ["aktivitas", "Aktivitas"], ["akun", "Akun sekolah"], ["pengguna", "Pengguna"], ["grup", "Grup"],
                   ["pemeriksa", "Pemeriksa"], ["belajar", "Belajar otomatis"], ["wajah", "Data wajah"]];
   const KUNCI_NAV = "sahabat_super_nav";
   const layarKecil = window.matchMedia("(max-width: 900px)");
-  let bagian = "aktivitas", aktivitas = null, pengelola = null;
+  let bagian = "ringkasan", ringkasan = null, aktivitas = null, pengelola = null;
 
   async function api(url, body) {
     const r = await fetch(url, { method: body ? "POST" : "GET", headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
@@ -83,6 +83,7 @@
     for (const s of document.querySelectorAll("#dlg-super [data-isi]")) s.hidden = s.dataset.isi !== id;
     $("su-judul-bagian").textContent = (BAGIAN.find((x) => x[0] === id) || [])[1] || "";
     pesan("");
+    if (ringkasan) { if (id === "ringkasan") ringkasan.tampil(); else ringkasan.sembunyi(); }
     if (id === "aktivitas" && aktivitas) aktivitas.tampil();
     if (id === "pengguna" && pengelola) pengelola.muat();
     if (id === "belajar") muatBelajar();
@@ -378,6 +379,7 @@
   if (window.SahabatSaya) terimaSaya(window.SahabatSaya);           // halaman sudah masuk sebelum skrip ini dimuat
 
   bangunNav();
+  ringkasan = window.SahabatAnalitik.ringkasan($("su-ringkasan"), api, pesan);
   aktivitas = window.SahabatAnalitik.aktivitas($("su-aktivitas"), api, pesan, () => token, () => data.akun);
   pengelola = window.SahabatPengguna.pasang({ kontainer: $("su-pengguna"), token: () => token, dasar: "/api/super/pengguna", semuaAkun: true,
                                               akun: () => data.akun, pesan, bukaAktivitas: (email) => { pilihBagian("aktivitas"); aktivitas.cari(email); } });
@@ -385,6 +387,7 @@
   layarKecil.addEventListener("change", () => { if ($("dlg-super").open) atasNav(navAwal()); });      // layar diputar atau jendela diubah ukurannya
   $("su-menu").addEventListener("click", () => atasNav(!navBuka()));
   $("su-scrim").addEventListener("click", () => atasNav(false));
+  $("dlg-super").addEventListener("close", () => { ringkasan.sembunyi(); });
   $("dlg-super").addEventListener("keydown", (e) => { if (e.key === "Escape" && layarKecil.matches && navBuka()) { e.preventDefault(); e.stopPropagation(); atasNav(false); } });
   $("su-belajar-latih").addEventListener("click", latihSekarang);
   $("su-belajar-kembali").addEventListener("click", kembaliModel);
