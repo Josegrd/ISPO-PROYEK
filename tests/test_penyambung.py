@@ -289,7 +289,12 @@ def test_jendela_status_latar_dan_nyalakan_ulang(jendela):
     jendela.oto.pasang = lambda: dipasang.append(1)
     assert json.loads(jendela.minta("/api/mulai-ulang", {})[1])["ok"] and dipasang == [1]
     jendela.oto.pasang = lambda: (_ for _ in ()).throw(RuntimeError("gagal"))
+    jendela.panel._proses = lambda *a, **k: (_ for _ in ()).throw(OSError("tidak bisa"))
     assert not json.loads(jendela.minta("/api/mulai-ulang", {})[1])["ok"]
+    langsung = []
+    jendela.panel._proses = lambda perintah, **k: langsung.append(perintah)
+    r = json.loads(jendela.minta("/api/mulai-ulang", {})[1])                          # penjadwal gagal: dinyalakan langsung
+    assert r["ok"] and langsung and langsung[0][1:] == ["-m", "penghubung", "jalan"]
 
 
 # ---- video langsung di jendela Penyambung ----
@@ -367,3 +372,39 @@ def test_penyambung_latar_mencatat_sebab_berhenti(tmp_path, monkeypatch):
     with pytest.raises(inti.Berhenti):
         asyncio.run(inti.jalankan(konfig, muat_ulang=lambda: konfig, log=lambda t: None))
     assert "dicabut" in jembatan.baca_masalah()
+
+
+def test_jendela_menyalakan_latar_sendiri_bila_token_ada_tetapi_latar_mati(tmp_path, monkeypatch):
+    from penghubung import jembatan
+    j = Jendela(tmp_path, monkeypatch)
+    try:
+        jam = [1000.0]
+        dijalankan = []
+        j.panel._jam = lambda: jam[0]
+        j.panel._awal = jam[0]
+        j.panel._proses = lambda perintah, **k: dijalankan.append(perintah)
+        j.minta("/api/aktifkan", {})
+        jam[0] += 5
+        j.minta("/api/status")
+        assert dijalankan == []                                                          # baru sebentar: beri waktu penjadwal sistem
+        jam[0] += 30
+        s = json.loads(j.minta("/api/status")[1])
+        assert len(dijalankan) == 1 and s["tersambung"] and s["latar"] is False         # dinyalakan langsung, sekali saja
+        j.minta("/api/status")
+        assert len(dijalankan) == 1
+    finally:
+        j.tutup()
+    (tmp_path / "b").mkdir()
+    j2 = Jendela(tmp_path / "b", monkeypatch)
+    try:
+        jam = [2000.0]
+        dijalankan = []
+        j2.panel._jam = lambda: jam[0]
+        j2.panel._awal = jam[0]
+        j2.panel._proses = lambda perintah, **k: dijalankan.append(perintah)
+        j2.minta("/api/aktifkan", {})
+        jembatan.tulis_status([])
+        jam[0] += 60
+        assert json.loads(j2.minta("/api/status")[1])["latar"] is True and dijalankan == []   # latar sudah hidup: tidak menjalankan dobel
+    finally:
+        j2.tutup()

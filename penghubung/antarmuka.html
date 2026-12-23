@@ -141,10 +141,12 @@
 
   function gambar() {
     const s = status, chip = $("chip");
-    chip.textContent = s.tersambung ? "Tersambung ke situs" : "Belum tersambung";
-    chip.dataset.ok = s.tersambung ? "1" : "0";
+    const hidup = s.tersambung && s.latar;                  // "tersambung" hanya bila Penyambung latar benar-benar menyala dan terhubung ke server
+    chip.textContent = hidup ? "Tersambung ke situs" : (s.tersambung ? "Menyambung ke situs…" : "Belum tersambung");
+    chip.dataset.ok = hidup ? "1" : "0";
     $("k1").classList.toggle("selesai", s.tersambung);
-    $("t1").textContent = s.tersambung ? "Komputer ini sudah tersambung ke akun sekolah Anda di " + s.server.replace(/^https?:\/\//, "") + "." :
+    $("t1").textContent = s.tersambung ? (s.latar ? "Komputer ini sudah tersambung ke akun sekolah Anda di " + s.server.replace(/^https?:\/\//, "") + "." :
+      "Komputer ini sudah dipasangkan ke akun sekolah, tetapi Penyambung belum menyala di latar belakang. Tunggu sebentar, atau klik tombol Nyalakan ulang Penyambung di bawah.") :
       (s.ada_aktivasi ? "Sedang menyambungkan ke akun sekolah Anda…" : "Belum tersambung. Unduh ulang paket Penyambung dari situs Sahabat Sekolah (tombol Kamera, lalu Unduh program Penyambung).");
     if (s.masalah) $("t1").textContent = s.masalah;
     $("b-aktifkan").hidden = s.tersambung || !s.ada_aktivasi;

@@ -13,6 +13,8 @@ import ipaddress
 import json
 import re
 import secrets
+import subprocess
+import sys
 import threading
 import time
 import webbrowser
@@ -29,6 +31,7 @@ AKAR = Path(__file__).resolve().parent.parent
 PORT_AWAL = 8765
 MAKS_ISI = 16 * 1024
 DIAM_BERHENTI_S = 180.0                      # tanpa denyut dari halaman selama ini: berhenti sendiri (halaman sudah ditutup)
+LATAR_TUNGGU_S = 25.0                        # token sudah ada tetapi latar belum menulis status selama ini: jendela menyalakannya sendiri
 LANGSUNG_MAKS_S = 300.0                      # satu siaran langsung berhenti sendiri setelah ini (halaman yang terlupa tidak menahan kamera)
 LANGSUNG_MAKS_SERENTAK = 2                   # kamera CCTV membatasi jumlah sambungan; Penyambung latar sudah memakai satu
 LANGSUNG_JEDA_S = 0.15                       # sekitar 6 gambar per detik
@@ -50,8 +53,11 @@ class Panel:
     """Logika panel tanpa HTTP (mudah diuji). Semua fungsi luar bisa diganti lewat argumen."""
 
     def __init__(self, uji=None, cari_onvif=None, pindai=None, aktivasi: Path | None = None, otomatis_mod=otomatis, jam=time.monotonic,
-                 buka_sumber=None) -> None:
+                 buka_sumber=None, buka_proses=None) -> None:
         self._uji, self._cari_onvif, self._pindai = uji, cari_onvif, pindai
+        self._proses = buka_proses or subprocess.Popen     # menyalakan Penyambung latar langsung bila penjadwal sistem gagal
+        self._awal = jam()
+        self._latar_dicoba = False
         self._buka_sumber = buka_sumber                      # (url) -> objek dengan baca() dan tutup(); bawaan: SumberKamera
         self._langsung = threading.BoundedSemaphore(LANGSUNG_MAKS_SERENTAK)
         self.aktivasi = Path(aktivasi) if aktivasi else AKAR / "aktivasi.json"
@@ -88,10 +94,24 @@ class Panel:
                     "(tombol Kamera, lalu Unduh program Penyambung), lalu buka Mulai Penyambung lagi.")
         return "Penyambung dihentikan: " + pesan
 
+    def _nyalakan_langsung(self) -> bool:
+        """Menjalankan `python -m penghubung jalan` terlepas dari jendela ini (jaring pengaman bila tugas terjadwal sistem tidak menyala)."""
+        try:
+            log = open(otomatis.folder_data() / "penghubung.log", "ab")
+            opsi = {"creationflags": 0x08000008} if sys.platform == "win32" else {"start_new_session": True}   # tanpa jendela, terlepas dari induk
+            self._proses([sys.executable, "-m", "penghubung", "jalan"], cwd=str(AKAR), stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, **opsi)
+            return True
+        except Exception:                                   # noqa: BLE001
+            return False
+
     def status(self) -> dict:
         self.denyut = self._jam()
         d = inti.muat()
         masalah = self._masalah()
+        if d.get("token") and not masalah and not self._latar_dicoba and self._jam() - self._awal > LATAR_TUNGGU_S \
+                and not jembatan.baca_status()["hidup"]:
+            self._latar_dicoba = True                       # sekali saja; selanjutnya lewat tombol Nyalakan ulang
+            self._nyalakan_langsung()
         return {"ok": True, "tersambung": bool(d.get("token")) and not masalah, "masalah": masalah, "server": d.get("server") or "", "ada_aktivasi": self.aktivasi.exists(),
                 "kamera": [{"nomor": k["id"], "nama": k["nama"], "audio": bool(k.get("audio"))} for k in d.get("kamera", [])],
                 "otomatis": self._status_otomatis().startswith("Terpasang dan sedang menyala"),
@@ -251,6 +271,10 @@ class Panel:
         try:
             self._oto.pasang()
         except Exception as exc:                            # noqa: BLE001
+            if self._nyalakan_langsung():                   # penjadwal sistem gagal: nyalakan langsung (tidak menyala lagi sendiri saat komputer dinyalakan)
+                self._latar_dicoba = True
+                return {"ok": True, "pesan": "Penyambung dinyalakan, tetapi belum bisa dipasang agar menyala sendiri "
+                                             f"({exc.__class__.__name__}). Tunggu sekitar 15 detik sampai status berubah menjadi tersambung."}
             return {"ok": False, "pesan": f"Belum berhasil menyalakan Penyambung ({exc.__class__.__name__}). Tutup lalu buka lagi \"Mulai Penyambung\"."}
         return {"ok": True, "pesan": "Penyambung dinyalakan ulang. Tunggu sekitar 15 detik sampai status berubah menjadi tersambung."}
 
