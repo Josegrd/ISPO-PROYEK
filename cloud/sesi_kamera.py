@@ -122,6 +122,7 @@ class SesiKamera:
         self._catat_mode(t, hemat, alasan)
         if t - self._last < (HEMAT_ANTAR_S if hemat else MIN_ANTAR_S):
             return {**self._status, "dilewati": True, "hemat": hemat}
+        mulai_proses = time.perf_counter()
         frame = cv2.imdecode(np.frombuffer(jpeg, np.uint8), cv2.IMREAD_COLOR)
         if frame is None or max(frame.shape[:2]) > MAKS_SISI_MASUK:
             return {"ok": False, "error": "Gambar tidak valid."}
@@ -134,7 +135,7 @@ class SesiKamera:
         self._ai_penentu(t)                                       # alarm dari AI tampil di layar mulai frame berikutnya
         self._status = {"ok": True, "bar": snap.bar, "text": snap.text, "fps": round(float(snap.fps), 1),
                         "people": int(snap.people), "slow": bool(snap.slow), "alarm_seq": int(snap.alarm_seq),
-                        "slow_text": snap.slow_text, "hemat": hemat}
+                        "slow_text": snap.slow_text, "hemat": hemat, "ms": round((time.perf_counter() - mulai_proses) * 1000)}
         if self._alarm_kerumunan is not None:
             if self.engine.alarm.active is not self._alarm_kerumunan:
                 self._alarm_kerumunan = None                      # sudah diperiksa guru atau kembali normal

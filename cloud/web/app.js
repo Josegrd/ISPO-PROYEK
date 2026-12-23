@@ -13,7 +13,7 @@
   const TEKS_BAR = { kamera_terputus: "KAMERA BELUM DINYALAKAN", menyiapkan: "MENYIAPKAN PENILAI…" };
 
   let token = null, ws = null, wsPantau = null, stream = null, jalan = false, siap = false, admin = false;
-  let tertunda = 0, jadwalKirim = 0;
+  let tertunda = 0, jadwalKirim = 0, waktuKirim = [], emaProses = 0, emaJeda = 0;
   let kunciSendiri = "", tulang = [], kirimMulai = 0, galatServer = "", ctxAudio = null, kunciLayar = null, kerangkaTerakhir = null;
   const sumber = new Map();                               // kunci -> {nama, jenis, status}
   const sensorWifi = new Map();                           // kunci -> {nama, tingkat, skor, paket, rssi, terima}
@@ -492,7 +492,7 @@
     cx.setTransform(balik ? -1 : 1, 0, 0, 1, balik ? k.width : 0, 0);                  // gambar yang dikirim, dilihat, dan dinilai sama
     cx.drawImage(v, 0, 0, k.width, k.height);
     kirimMulai = performance.now();
-    k.toBlob((blob) => { if (blob && jalan && ws && ws.readyState === WebSocket.OPEN) { ws.send(blob); tertunda++; } }, "image/jpeg", 0.7);
+    k.toBlob((blob) => { if (blob && jalan && ws && ws.readyState === WebSocket.OPEN) { ws.send(blob); tertunda++; waktuKirim.push(performance.now()); } }, "image/jpeg", 0.7);
     jadwalkanKirim(FRAME_MS);
   }
 
@@ -518,6 +518,12 @@
       periksaAlarm(kunciSendiri, d); kerangkaTerakhir = d; gambarKerangka(); perbaruiTampilan();
     }
     tertunda = Math.max(0, tertunda - 1);
+    const t0 = waktuKirim.shift();
+    if (t0 !== undefined && d.ms !== undefined) {                                   // pengukuran untuk mencari penyebab FPS rendah (proses server / jeda jaringan)
+      const jeda = performance.now() - t0;
+      emaProses = emaProses ? emaProses * 0.8 + d.ms * 0.2 : d.ms; emaJeda = emaJeda ? emaJeda * 0.8 + jeda * 0.2 : jeda;
+      $("lat").textContent = `· ${Math.round(emaProses)}/${Math.round(emaJeda)} ms`;
+    }
     jadwalkanKirim(Math.max(0, FRAME_MS - (performance.now() - kirimMulai)));
   }
 
@@ -548,7 +554,7 @@
     if (deviceId) simpan(KAMERA_KEY, deviceId);
     const v = $("video"); v.srcObject = stream; await v.play().catch(() => {});
     try { if (navigator.wakeLock) kunciLayar = await navigator.wakeLock.request("screen"); } catch (e) { /* tidak wajib */ }
-    jalan = true; siap = false; kerangkaTerakhir = null; galatServer = ""; tertunda = 0; clearTimeout(jadwalKirim); jadwalKirim = 0;
+    jalan = true; siap = false; kerangkaTerakhir = null; galatServer = ""; tertunda = 0; waktuKirim = []; emaProses = emaJeda = 0; clearTimeout(jadwalKirim); jadwalKirim = 0;
     $("utama").dataset.kamera = "hidup"; $("btn-henti").hidden = false; perbaruiTampilan();
     ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws/kamera");
     ws.onopen = () => ws.send(JSON.stringify({ token }));
