@@ -797,25 +797,28 @@ def create_app(toko: Toko, kode_daftar: str | None = None, percaya_proxy: bool =
         return ringkas_super()
 
     @app.get("/api/penyambung.zip")
-    async def penyambung_zip(request: Request):
-        """Paket Penyambung (Windows) siap pasang: ekstrak, klik dua kali. Alamat situs ini sudah tertanam. Hanya admin sekolah."""
-        p, galat = admin_dari(request)
-        if galat:
-            return galat
+    async def penyambung_zip(request: Request, sistem: str = "windows"):
+        """Paket Penyambung (windows, mac, atau linux) siap pasang. Alamat situs ini dan aktivasi sekali pakai sudah tertanam.
+        Admin sekolah dan guru (akun tiap kelas) boleh memasangnya untuk akun sekolahnya; setiap unduhan tercatat di log aktivitas."""
+        p = pengguna_dari(request)
+        if p is None:
+            return _err("Belum masuk.", 401)
         if not batas.boleh(f"penyambung:{p['id']}", 10, 600):
             return _err("Terlalu banyak unduhan. Coba lagi nanti.", 429)
         from . import penyambung
+        if sistem not in penyambung.OS_DIDUKUNG:
+            return _err("Pilih Windows, Mac, atau Linux.")
         server = os.environ.get("SAHABAT_CLOUD_URL_PUBLIK", "").strip().rstrip("/")
         if not server:
             skema = request.headers.get("x-forwarded-proto", "") if percaya_proxy else ""
             server = f"{skema or request.url.scheme}://{request.headers.get('host', '')}"
         try:
-            kode, rahasia = toko.pairing_langsung(p["sekolah_id"], "Penyambung " + time.strftime("%d-%m-%Y"))
-            isi = await run_in_threadpool(penyambung.bangun_zip, server, {"kode": kode, "rahasia": rahasia})
+            kode, rahasia = toko.pairing_langsung(p["sekolah_id"], f"Penyambung {(p['nama'] or p['email'])[:30]} {time.strftime('%d-%m-%Y')}")
+            isi = await run_in_threadpool(penyambung.bangun_zip, server, {"kode": kode, "rahasia": rahasia}, penyambung.AKAR, sistem)
         except (ValueError, OSError):
             return _err("Paket Penyambung tidak bisa dibuat di server ini.", 503)
-        catat(request, p, "penyambung_unduh")
-        return Response(isi, media_type="application/zip", headers={"Content-Disposition": f'attachment; filename="{penyambung.nama_berkas()}"',
+        catat(request, p, "penyambung_unduh", sistem)
+        return Response(isi, media_type="application/zip", headers={"Content-Disposition": f'attachment; filename="{penyambung.nama_berkas(sistem)}"',
                                                                      "Cache-Control": "no-store"})
 
     # ---------------------------------------------------------------- superadmin: pengguna, akun, log, analitik

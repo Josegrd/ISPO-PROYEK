@@ -183,7 +183,8 @@ Hanya tiga tingkat hak (grup akun BUKAN tingkat hak):
 - **Superadmin**: semuanya, di semua akun. Hanya bisa diberikan dari baris perintah di server (`make superadmin` / `make buat-superadmin`).
 - **Admin sekolah** (peran `admin`): mengatur semua di sekolahnya, termasuk menambah, mengubah, menonaktifkan, dan menghapus akun admin dan guru
   (tombol **Pengguna**), pengaturan, perangkat, dan notifikasi. Sekolah wajib punya minimal satu admin aktif.
-- **Guru** (peran `guru`): hanya membuka: melihat kamera dan Riwayat serta memeriksa alarm. Tidak bisa mengubah pengaturan, perangkat, atau pengguna.
+- **Guru** (peran `guru`, mis. satu akun per kelas): melihat kamera dan Riwayat, memeriksa alarm, dan **memasang Penyambung** untuk akunnya (unduh paket
+  Windows/Mac/Linux dari dialog Kamera; setiap unduhan tercatat di log). Tidak bisa mengubah pengaturan, perangkat yang sudah ada, atau pengguna.
 Semua pengguna bisa mengganti kata sandinya sendiri lewat tombol **Akun saya**.
 
 Panel **Superadmin** (menu samping, dibuka-tutup dengan tombol hamburger): Ringkasan (analitik dengan rentang waktu, perbandingan periode lalu,

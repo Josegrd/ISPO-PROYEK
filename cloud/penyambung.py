@@ -1,6 +1,7 @@
-"""Paket unduhan Penyambung untuk Windows: admin sekolah mengunduh ZIP dari situs, mengekstraknya, lalu mengeklik dua kali "Mulai Penyambung".
-Tidak ada perintah yang perlu diketik. ZIP berisi kode Penyambung (penghubung/ dan modul sahabat/ yang dibutuhkan), alamat situs ini
-(server.txt, supaya tidak perlu mengetik alamat), dan pemicu Windows yang menyiapkan Python sendiri saat pertama kali dijalankan.
+"""Paket unduhan Penyambung untuk Windows, Mac, dan Linux: admin sekolah atau guru mengunduh ZIP dari situs, mengekstraknya, lalu membuka
+"Mulai Penyambung" (klik dua kali di Windows; klik kanan > Open pertama kali di Mac). Tidak ada perintah yang perlu diketik. ZIP berisi kode
+Penyambung (penghubung/ dan modul sahabat/ yang dibutuhkan), alamat situs ini (server.txt, supaya tidak perlu mengetik alamat), dan pemicu
+yang menyiapkan Python sendiri saat pertama kali dijalankan.
 Tidak ada rahasia di dalamnya: hanya kode program (AGPL) dan alamat situs.
 """
 from __future__ import annotations
@@ -35,7 +36,7 @@ CARA PASANG (cukup sekali, tanpa mengetik apa pun)
      "Coba sambungkan dan simpan". Foto dari kamera akan muncul bila berhasil.
 Selesai. Sesudahnya Penyambung menyala sendiri setiap komputer dinyalakan; tidak perlu dibuka lagi.
 
-PENTING: berkas ZIP ini khusus untuk sekolah Anda. Jangan dibagikan ke orang lain. Berlaku 24 jam dan hanya untuk satu komputer;
+PENTING: berkas ZIP ini khusus untuk akun Anda di Sahabat Sekolah. Jangan dibagikan ke orang lain. Berlaku 24 jam dan hanya untuk satu komputer;
 kalau kedaluwarsa atau ingin memasang di komputer lain, unduh ulang dari situs.
 
 JIKA ADA MASALAH
@@ -145,32 +146,151 @@ pause
 '''
 
 
+SIAPKAN_SH = r'''#!/bin/bash
+# Menyiapkan Python mandiri dan pustaka Penyambung di folder "runtime" (hanya sekali; butuh internet).
+set -e
+cd "$(dirname "$0")"
+TAG="__TAG__"
+VERSI="__VERSI__"
+case "$(uname -s)-$(uname -m)" in
+  Darwin-arm64) PLAT="aarch64-apple-darwin" ;;
+  Darwin-x86_64) PLAT="x86_64-apple-darwin" ;;
+  Linux-x86_64) PLAT="x86_64-unknown-linux-gnu" ;;
+  Linux-aarch64|Linux-arm64) PLAT="aarch64-unknown-linux-gnu" ;;
+  *) echo "Komputer ini belum didukung: $(uname -s) $(uname -m)"; exit 1 ;;
+esac
+BERKAS="cpython-$VERSI+$TAG-$PLAT-install_only.tar.gz"
+URL="https://github.com/astral-sh/python-build-standalone/releases/download/$TAG/$BERKAS"
+PY="runtime/python/bin/python3"
+if [ ! -x "$PY" ]; then
+  rm -rf runtime
+  mkdir -p runtime
+  echo "[1/3] Mengunduh Python ..."
+  curl -L --fail --silent --show-error --retry 3 -o "runtime/$BERKAS" "$URL"
+  tar -xzf "runtime/$BERKAS" -C runtime
+  rm -f "runtime/$BERKAS"
+else
+  echo "[1/3] Python sudah ada."
+fi
+echo "[2/3] Memasang pustaka Penyambung ..."
+"$PY" -m pip install --disable-pip-version-check --no-warn-script-location --quiet --upgrade pip
+"$PY" -m pip install --disable-pip-version-check --no-warn-script-location --no-cache-dir --quiet -r app/requirements-penghubung.txt
+echo "[3/3] Memeriksa ..."
+"$PY" -c "import cv2, numpy, websockets, av"
+echo "Siap."
+'''
+
+MULAI_SH = r'''#!/bin/bash
+cd "$(dirname "$0")"
+AWAL="$(pwd)"
+PY="$AWAL/runtime/python/bin/python3"
+clear
+echo "=============================================================="
+echo "  PENYAMBUNG SAHABAT SEKOLAH"
+echo "=============================================================="
+echo
+gagal() {
+  echo
+  echo "Belum berhasil. Pastikan komputer tersambung internet, lalu buka \"Mulai Penyambung\" lagi."
+  echo "Kalau tetap gagal, foto layar ini dan kirim ke admin Sahabat Sekolah."
+  read -r -p "Tekan Enter untuk menutup." _
+  exit 1
+}
+if [ ! -x "$PY" ] || ! "$PY" -c "import cv2, numpy, websockets" >/dev/null 2>&1; then
+  echo "Persiapan pertama: mengunduh yang dibutuhkan. Butuh internet."
+  echo "Lama: sekitar 5 sampai 15 menit. JANGAN tutup jendela ini."
+  echo
+  bash "$AWAL/siapkan.sh" || gagal
+  echo
+fi
+cd "$AWAL/app"
+if [ ! -f aktivasi.json ] && ! "$PY" -c "import sys; from penghubung import inti; sys.exit(0 if inti.muat().get('token') else 1)" >/dev/null 2>&1; then
+  echo "Berkas aktivasi tidak ada. Unduh ulang paketnya dari situs Sahabat Sekolah:"
+  echo "    $(cat server.txt)   (tombol Kamera > Unduh program Penyambung)"
+  gagal
+fi
+echo "Membuka jendela Penyambung di browser Anda ..."
+echo "Biarkan jendela ini tetap terbuka (boleh dikecilkan) selama Anda memakai jendela Penyambung."
+echo
+"$PY" -m penghubung antarmuka
+echo
+echo "Jendela Penyambung ditutup. Penyambung tetap berjalan di latar belakang. Jendela ini boleh ditutup."
+'''
+
+HENTIKAN_SH = r'''#!/bin/bash
+AWAL="$(cd "$(dirname "$0")" && pwd)"
+cd "$AWAL/app"
+"$AWAL/runtime/python/bin/python3" -m penghubung otomatis hapus
+echo
+echo "Penyambung dihentikan di komputer ini dan tidak akan menyala lagi sendiri."
+read -r -p "Tekan Enter untuk menutup." _
+'''
+
+OS_DIDUKUNG = ("windows", "mac", "linux")
+BERKAS_OS = {"windows": ("Mulai Penyambung.bat", "Hentikan Penyambung.bat"),
+             "mac": ("Mulai Penyambung.command", "Hentikan Penyambung.command"),
+             "linux": ("Mulai-Penyambung.sh", "Hentikan-Penyambung.sh")}
+LANGKAH_WINDOWS = """  1. Klik kanan berkas ZIP ini, pilih "Extract All" (Ekstrak semua), lalu buka folder hasilnya.
+  2. Klik dua kali  "Mulai Penyambung".
+     - Pertama kali, program menyiapkan dirinya sendiri (butuh internet, 5-15 menit). Biarkan jendelanya terbuka.
+     - Kalau Windows bertanya "Windows protected your PC", klik "More info" lalu "Run anyway"."""
+LANGKAH_MAC = """  1. Klik dua kali berkas ZIP ini sampai terbentuk folder "Penyambung Sahabat Sekolah", lalu buka folder itu.
+  2. Klik KANAN "Mulai Penyambung.command", pilih "Open" (Buka), lalu klik "Open" sekali lagi.
+     (Hanya pertama kali: macOS memang meminta konfirmasi untuk program unduhan. Kalau tetap ditolak: Pengaturan Sistem >
+     Privasi & Keamanan > "Open Anyway".)
+     - Pertama kali, program menyiapkan dirinya sendiri (butuh internet, 5-15 menit). Jendela Terminal menampilkan kemajuannya.
+     - Jendela Terminal itu biarkan terbuka (boleh dikecilkan) selama memakai jendela Penyambung."""
+LANGKAH_LINUX = """  1. Ekstrak berkas ZIP ini (klik kanan > Extract Here), lalu buka folder "Penyambung Sahabat Sekolah".
+  2. Klik kanan "Mulai-Penyambung.sh" > "Run as a Program" atau "Run in Terminal". Kalau tidak ada pilihan itu: klik kanan >
+     Properties > Permissions > centang "Allow executing file as program", lalu coba lagi.
+     - Pertama kali, program menyiapkan dirinya sendiri (butuh internet, 5-15 menit). Biarkan jendelanya terbuka."""
+
+
+def baca_dulu(os_: str) -> str:
+    teks = BACA_DULU
+    if os_ != "windows":
+        teks = teks.replace(LANGKAH_WINDOWS, LANGKAH_MAC if os_ == "mac" else LANGKAH_LINUX)
+        mulai, henti = BERKAS_OS[os_]
+        teks = teks.replace('klik dua kali "Hentikan Penyambung"', f'buka "{henti}"').replace('"Mulai Penyambung" lagi', f'"{mulai}" lagi')
+    return teks
+
+
 def _crlf(teks: str) -> str:
     return teks.replace("\r\n", "\n").replace("\n", "\r\n")
 
 
-def nama_berkas() -> str:
-    return "Penyambung-Sahabat-Sekolah.zip"
+def nama_berkas(os_: str = "windows") -> str:
+    return "Penyambung-Sahabat-Sekolah.zip" if os_ == "windows" else f"Penyambung-Sahabat-Sekolah-{os_.capitalize()}.zip"
 
 
-def bangun_zip(server: str, aktivasi: dict | None = None, akar: Path = AKAR) -> bytes:
+def bangun_zip(server: str, aktivasi: dict | None = None, akar: Path = AKAR, os_: str = "windows") -> bytes:
     """Isi ZIP (bytes). `server`: alamat situs ini, mis. https://sahabatsekolah.id. `aktivasi`: {kode, rahasia} sekali pakai khusus sekolah
     pengunduh, supaya Penyambung tersambung sendiri tanpa ada yang mengetik kode (app/aktivasi.json, dihapus Penyambung sesudah dipakai)."""
+    if os_ not in OS_DIDUKUNG:
+        raise ValueError("Sistem operasi tidak dikenal.")
     server = server.strip().rstrip("/")
     if not server.startswith(("https://", "http://")) or any(c in server for c in ' "\'\r\n%^&|<>'):
         raise ValueError("Alamat situs tidak sah.")
     keluar = io.BytesIO()
     with zipfile.ZipFile(keluar, "w", zipfile.ZIP_DEFLATED) as z:
-        def tambah(nama: str, isi: str | bytes) -> None:
+        def tambah(nama: str, isi: str | bytes, izin: int = 0o644) -> None:
             info = zipfile.ZipInfo(f"{FOLDER}/{nama}", date_time=(2026, 12, 23, 0, 0, 0))
             info.compress_type = zipfile.ZIP_DEFLATED
-            info.external_attr = 0o644 << 16
+            info.create_system = 3                                                  # Unix: izin "dapat dijalankan" ikut terekstrak di Mac/Linux
+            info.external_attr = izin << 16
             z.writestr(info, isi if isinstance(isi, bytes) else isi.encode("utf-8"))
 
-        tambah("BACA DULU.txt", _crlf(BACA_DULU))
-        tambah("Mulai Penyambung.bat", _crlf(MULAI_BAT))
-        tambah("Hentikan Penyambung.bat", _crlf(HENTIKAN_BAT))
-        tambah("siapkan.ps1", _crlf(SIAPKAN_PS1.replace("__TAG__", PYTHON_TAG).replace("__VERSI__", PYTHON_VERSI)))
+        mulai, henti = BERKAS_OS[os_]
+        if os_ == "windows":
+            tambah("BACA DULU.txt", _crlf(baca_dulu(os_)))
+            tambah(mulai, _crlf(MULAI_BAT))
+            tambah(henti, _crlf(HENTIKAN_BAT))
+            tambah("siapkan.ps1", _crlf(SIAPKAN_PS1.replace("__TAG__", PYTHON_TAG).replace("__VERSI__", PYTHON_VERSI)))
+        else:
+            tambah("BACA DULU.txt", baca_dulu(os_))
+            tambah(mulai, MULAI_SH, 0o755)
+            tambah(henti, HENTIKAN_SH, 0o755)
+            tambah("siapkan.sh", SIAPKAN_SH.replace("__TAG__", PYTHON_TAG).replace("__VERSI__", PYTHON_VERSI), 0o755)
         tambah("app/server.txt", server + "\n")
         if aktivasi:
             tambah("app/aktivasi.json", json.dumps({"server": server, "kode": aktivasi["kode"], "rahasia": aktivasi["rahasia"]}))

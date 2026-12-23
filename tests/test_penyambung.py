@@ -73,10 +73,16 @@ def test_modul_di_paket_cukup_untuk_menjalankan_penyambung(tmp_path):
     assert r.stdout.strip() == "ok", r.stderr[-400:]
 
 
-def test_unduhan_hanya_admin_dan_aktivasi_langsung_tersambung(dunia):
+def test_unduhan_admin_dan_guru_boleh_tamu_tidak_dan_aktivasi_langsung_tersambung(dunia):
     t, c, masuk, jam = dunia
     assert c.get("/api/penyambung.zip").status_code == 401
-    assert c.get("/api/penyambung.zip", headers=masuk("guru@x.id")).status_code == 403
+    assert c.get("/api/penyambung.zip?sistem=beos", headers=masuk("admin1@x.id")).status_code == 400
+    guru = c.get("/api/penyambung.zip?sistem=mac", headers=masuk("guru@x.id"))                  # akun guru tiap kelas boleh memasang
+    assert guru.status_code == 200 and "Mac.zip" in guru.headers["content-disposition"]
+    hasil_guru = c.post("/api/pairing/cek", json={k: v for k, v in json.loads(isi_zip(guru.content).read(FOLDER + "app/aktivasi.json")).items() if k != "server"}).json()
+    assert hasil_guru["sekolah"] == "SMP 1" and t.perangkat_dari_token(hasil_guru["token"])["nama"].startswith("Penyambung Guru ")      # nama pemasang tercatat
+    log = t.aktivitas.daftar(aksi="penyambung_unduh")["baris"]
+    assert log and log[0]["email"] == "guru@x.id" and log[0]["rincian"] == "mac"
     r = c.get("/api/penyambung.zip", headers=masuk("admin1@x.id"))
     assert r.status_code == 200 and r.headers["content-type"] == "application/zip" and "Penyambung-Sahabat-Sekolah.zip" in r.headers["content-disposition"]
     akt = json.loads(isi_zip(r.content).read(FOLDER + "app/aktivasi.json"))
@@ -198,3 +204,33 @@ def test_jendela_validasi_dan_kamera_yang_gagal(tmp_path, monkeypatch):
         assert j.minta("/api/keluar", {})[0] == 200 and j.panel.selesai.is_set()
     finally:
         j.tutup()
+
+
+@pytest.mark.parametrize("sistem,mulai,henti", [("mac", "Mulai Penyambung.command", "Hentikan Penyambung.command"),
+                                                ("linux", "Mulai-Penyambung.sh", "Hentikan-Penyambung.sh")])
+def test_paket_mac_dan_linux(sistem, mulai, henti, tmp_path):
+    z = isi_zip(penyambung.bangun_zip("https://sahabatsekolah.id", {"kode": "ABCD2345", "rahasia": "r"}, os_=sistem))
+    nama = set(z.namelist())
+    for wajib in (mulai, henti, "siapkan.sh", "BACA DULU.txt", "app/aktivasi.json", "app/penghubung/antarmuka.html", "app/sahabat/kamera.py"):
+        assert FOLDER + wajib in nama, wajib
+    assert FOLDER + "Mulai Penyambung.bat" not in nama and FOLDER + "siapkan.ps1" not in nama          # tidak membawa pemicu Windows
+    for berkas in (mulai, henti, "siapkan.sh"):
+        info = z.getinfo(FOLDER + berkas)
+        isi = z.read(info)
+        assert info.external_attr >> 16 == 0o755 and isi.startswith(b"#!/bin/bash\n") and b"\r" not in isi          # dapat dijalankan, akhir baris Unix
+        keluar = tmp_path / berkas.replace(" ", "_")
+        keluar.write_bytes(isi)
+        r = subprocess.run(["bash", "-n", str(keluar)], capture_output=True, text=True)
+        assert r.returncode == 0, (berkas, r.stderr)                                                      # sintaks skrip benar
+    mulai_isi = z.read(FOLDER + mulai)
+    assert b"penghubung antarmuka" in mulai_isi and b"pasang --server" not in mulai_isi
+    siap = z.read(FOLDER + "siapkan.sh").decode()
+    assert "apple-darwin" in siap and "unknown-linux-gnu" in siap and penyambung.PYTHON_TAG in siap and "__TAG__" not in siap
+    baca = z.read(FOLDER + "BACA DULU.txt").decode()
+    assert mulai in baca and "Mulai Penyambung.bat" not in baca and ("Open" in baca if sistem == "mac" else "Run" in baca)
+    assert penyambung.nama_berkas(sistem).endswith(f"-{sistem.capitalize()}.zip")
+
+
+def test_sistem_tidak_dikenal_ditolak():
+    with pytest.raises(ValueError):
+        penyambung.bangun_zip("https://x.id", os_="beos")
