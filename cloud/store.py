@@ -28,9 +28,9 @@ KODE_PANJANG = 8
 JENIS = ("jatuh", "kekerasan", "kerumunan", "kata_kasar", "suara_darurat", "terlewat")
 TANDA = ("", "benar", "keliru", "tindak")
 PERAN = ("admin", "guru")
-AI_MODE = ("penuh", "ragu", "catat")         # penuh: AI penentu + pindai; ragu: AI hanya memeriksa alarm model kita; catat: AI hanya mencatat
+AI_MODE = ("penuh", "ragu", "catat")         # penuh: pemeriksa penentu + pindai; ragu: pemeriksa hanya memeriksa alarm model kita; catat: pemeriksa hanya mencatat
 AI_LABEL = ("kekerasan", "jatuh", "bukan", "tidak_yakin", "galat", "kerumunan",
-            "kata_kasar", "ejekan", "ancaman", "pengucilan", "minta_tolong", "teriak", "tangis")      # baris kedua: AI pendengar
+            "kata_kasar", "ejekan", "ancaman", "pengucilan", "minta_tolong", "teriak", "tangis")      # baris kedua: pemeriksa pendengar
 _ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 _EMAIL = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,190}\.[^@\s]{2,}$")
 
@@ -60,6 +60,9 @@ CREATE INDEX IF NOT EXISTS penilaian_ai_waktu ON penilaian_ai (waktu, sekolah_id
 CREATE TABLE IF NOT EXISTS kamera_atur (sekolah_id INTEGER NOT NULL REFERENCES sekolah(id), kunci TEXT NOT NULL,
   zona TEXT, posisi TEXT NOT NULL DEFAULT 'dada', sensor TEXT NOT NULL DEFAULT '[]', hemat INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (sekolah_id, kunci));
+CREATE TABLE IF NOT EXISTS log_aktivitas (id INTEGER PRIMARY KEY, waktu REAL NOT NULL, pengguna_id INTEGER, sekolah_id INTEGER,
+  email TEXT NOT NULL DEFAULT '', aksi TEXT NOT NULL, rincian TEXT NOT NULL DEFAULT '', ip TEXT NOT NULL DEFAULT '', agen TEXT NOT NULL DEFAULT '');
+CREATE INDEX IF NOT EXISTS log_aktivitas_waktu ON log_aktivitas (waktu DESC);
 """
 
 
@@ -118,6 +121,37 @@ def normalkan_nomor(teks) -> str | None:
     return angka if angka.startswith("628") and 11 <= len(angka) <= 15 else None
 
 
+def normalkan_nomor_dunia(teks) -> str | None:
+    """Nomor Indonesia (seperti normalkan_nomor) ATAU nomor negara lain yang diawali "+" dan kode negara (E.164, 8-15 angka), mis.
+    "+66 81 234 5678" -> "66812345678", "+86 138 0013 8000" -> "8613800138000". Tanpa "+", hanya nomor Indonesia yang diterima."""
+    if not isinstance(teks, str):
+        return None
+    pakai_plus = teks.strip().startswith("+")
+    if not pakai_plus or "".join(c for c in teks if c.isdigit()).startswith("62"):
+        return normalkan_nomor(teks)              # tanpa "+" atau kode negara +62: aturan nomor Indonesia (awalan 0 dan 8 dilengkapi 62)
+    if len(teks.strip()) > 22:
+        return None
+    if any(not (c.isdigit() or c in " -+().") for c in teks):
+        return None
+    angka = "".join(c for c in teks if c.isdigit())
+    return angka if 8 <= len(angka) <= 15 and not angka.startswith("0") else None
+
+
+BAHASA_SEKOLAH = ("id", "en", "zh", "th")
+ZONA_BAWAAN = "Asia/Jakarta"
+
+
+def zona_sah(nama) -> bool:
+    if not isinstance(nama, str) or not 1 <= len(nama) <= 64 or not all(c.isalnum() or c in "/_+-" for c in nama):
+        return False
+    try:
+        from zoneinfo import ZoneInfo
+        ZoneInfo(nama)
+        return True
+    except Exception:                                   # noqa: BLE001 - zona tak dikenal atau basis data zona tidak ada
+        return False
+
+
 class Toko:
     def __init__(self, path: Path | str, clock: Callable[[], float] = time.time) -> None:
         self._db = sqlite3.connect(str(path), check_same_thread=False, isolation_level=None)
@@ -133,20 +167,40 @@ class Toko:
                 self._db.execute("ALTER TABLE sekolah ADD COLUMN alarm_otomatis INTEGER NOT NULL DEFAULT 0")
             if "rekam_suara" not in kolom:                   # suara di sekitar kata kasar: mati sampai admin menyalakannya
                 self._db.execute("ALTER TABLE sekolah ADD COLUMN rekam_suara INTEGER NOT NULL DEFAULT 0")
-            if "ai_aktif" not in kolom:                      # pendapat kedua AI: mati sampai admin menyalakannya
+            if "ai_aktif" not in kolom:                      # pemeriksa kedua: mati sampai admin menyalakannya
                 self._db.execute("ALTER TABLE sekolah ADD COLUMN ai_aktif INTEGER NOT NULL DEFAULT 0")
-            if "ai_mode" not in kolom:                       # cara AI dipakai (diatur superadmin); bawaan: AI penentu
+            if "ai_mode" not in kolom:                       # cara pemeriksa dipakai (diatur superadmin); bawaan: pemeriksa penentu
                 self._db.execute("ALTER TABLE sekolah ADD COLUMN ai_mode TEXT NOT NULL DEFAULT 'penuh'")
             if "grup_id" not in kolom:                       # gabungan beberapa akun (diatur superadmin); NULL = berdiri sendiri
                 self._db.execute("ALTER TABLE sekolah ADD COLUMN grup_id INTEGER REFERENCES grup(id)")
             if "super" not in {r["name"] for r in self._db.execute("PRAGMA table_info(pengguna)")}:
                 self._db.execute("ALTER TABLE pengguna ADD COLUMN super INTEGER NOT NULL DEFAULT 0")
+            kolom_p = {r["name"] for r in self._db.execute("PRAGMA table_info(pengguna)")}
+            for nama_k, ddl in (("nama", "TEXT NOT NULL DEFAULT ''"), ("aktif", "INTEGER NOT NULL DEFAULT 1"),
+                                ("login_terakhir", "REAL"), ("jumlah_masuk", "INTEGER NOT NULL DEFAULT 0")):
+                if nama_k not in kolom_p:                    # nama tampilan, nonaktifkan, dan jejak masuk (log aktivitas superadmin)
+                    self._db.execute(f"ALTER TABLE pengguna ADD COLUMN {nama_k} {ddl}")
+            if "aktif" not in kolom:                         # akun sekolah dinonaktifkan superadmin: tidak bisa masuk
+                self._db.execute("ALTER TABLE sekolah ADD COLUMN aktif INTEGER NOT NULL DEFAULT 1")
+            kolom_s = {r["name"] for r in self._db.execute("PRAGMA table_info(sesi)")}
+            for nama_k, ddl in (("terakhir", "REAL"), ("ip", "TEXT NOT NULL DEFAULT ''"), ("agen", "TEXT NOT NULL DEFAULT ''")):
+                if nama_k not in kolom_s:                    # untuk "sedang aktif" di analitik
+                    self._db.execute(f"ALTER TABLE sesi ADD COLUMN {nama_k} {ddl}")
+            if "bahasa" not in kolom:                        # bahasa sekolah: pesan WhatsApp, pengenal ucapan, dan daftar kata kasar
+                self._db.execute("ALTER TABLE sekolah ADD COLUMN bahasa TEXT NOT NULL DEFAULT 'id'")
+            if "zona_waktu" not in kolom:                    # zona waktu sekolah: jam di pesan WhatsApp
+                self._db.execute("ALTER TABLE sekolah ADD COLUMN zona_waktu TEXT NOT NULL DEFAULT 'Asia/Jakarta'")
             if "wa_nomor" not in kolom:                      # basis data dari versi sebelum notifikasi WhatsApp
                 self._db.execute("ALTER TABLE sekolah ADD COLUMN wa_nomor TEXT NOT NULL DEFAULT ''")
                 self._db.execute("ALTER TABLE sekolah ADD COLUMN wa_aktif INTEGER NOT NULL DEFAULT 1")
             if "sensor" not in {r["name"] for r in self._db.execute("PRAGMA table_info(kamera_atur)")}:   # kaitan sensor WiFi (ESP32)
                 self._db.execute("ALTER TABLE kamera_atur ADD COLUMN sensor TEXT NOT NULL DEFAULT '[]'")
                 self._db.execute("ALTER TABLE kamera_atur ADD COLUMN hemat INTEGER NOT NULL DEFAULT 0")
+
+        from .aktivitas import Aktivitas
+        from .kelola import Kelola
+        self.aktivitas = Aktivitas(self)                     # log aktivitas dan analitik superadmin
+        self.kelola = Kelola(self)                           # pengelolaan pengguna dan akun sekolah
 
     def tutup(self) -> None:
         self._db.close()
@@ -174,33 +228,52 @@ class Toko:
                 raise
         return {"sekolah_id": sid, "pengguna_id": uid}
 
-    def masuk(self, email, sandi) -> str | None:
-        """Token sesi, atau None. Pemeriksaan sandi tetap dijalankan untuk email yang tidak ada (tidak membocorkan akun)."""
+    def masuk(self, email, sandi, ip: str = "", agen: str = "") -> str | None:
+        """Token sesi, atau None. Pemeriksaan sandi tetap dijalankan untuk email yang tidak ada (tidak membocorkan akun).
+        Akun yang dinonaktifkan ditolak seperti sandi salah; alasannya hanya tercatat di log aktivitas."""
         email = email.strip().lower() if isinstance(email, str) else ""
         with self._lock:
-            row = self._db.execute("SELECT id, sandi FROM pengguna WHERE email = ?", (email,)).fetchone()
+            row = self._db.execute("SELECT p.id, p.sandi, p.sekolah_id, p.aktif, s.aktif AS sekolah_aktif FROM pengguna p "
+                                   "JOIN sekolah s ON s.id = p.sekolah_id WHERE p.email = ?", (email,)).fetchone()
         tersimpan = row["sandi"] if row else hash_sandi("tidak-ada")
         benar = cek_sandi(sandi if isinstance(sandi, str) else "", tersimpan)
         if not row or not benar:
+            self.aktivitas.catat("masuk_gagal", None, row["sekolah_id"] if row else None, email, "email tidak ada" if not row else "sandi salah", ip, agen)
+            return None
+        if not row["aktif"] or not row["sekolah_aktif"]:
+            self.aktivitas.catat("masuk_ditolak", {"id": row["id"], "sekolah_id": row["sekolah_id"], "email": email}, None, "",
+                                 "pengguna dinonaktifkan" if not row["aktif"] else "akun sekolah dinonaktifkan", ip, agen)
             return None
         token = secrets.token_urlsafe(32)
+        sekarang = self._now()
         with self._lock:
-            self._db.execute("INSERT INTO sesi VALUES (?,?,?)", (_sha(token), row["id"], self._now() + SESI_S))
+            self._db.execute("INSERT INTO sesi (token_hash, pengguna_id, kedaluwarsa, terakhir, ip, agen) VALUES (?,?,?,?,?,?)",
+                             (_sha(token), row["id"], sekarang + SESI_S, sekarang, str(ip)[:64], str(agen)[:200]))
+            self._db.execute("UPDATE pengguna SET login_terakhir = ?, jumlah_masuk = jumlah_masuk + 1 WHERE id = ?", (sekarang, row["id"]))
+        self.aktivitas.catat("masuk", {"id": row["id"], "sekolah_id": row["sekolah_id"], "email": email}, None, "", "", ip, agen)
         return token
 
     def pengguna_dari_token(self, token) -> dict | None:
         if not isinstance(token, str) or not token:
             return None
+        sekarang = self._now()
         with self._lock:
             row = self._db.execute(
-                "SELECT p.id, p.sekolah_id, p.email, p.peran, p.super, s.nama AS sekolah FROM sesi x JOIN pengguna p ON p.id = x.pengguna_id "
-                "JOIN sekolah s ON s.id = p.sekolah_id WHERE x.token_hash = ? AND x.kedaluwarsa > ?",
-                (_sha(token), self._now())).fetchone()
+                "SELECT p.id, p.sekolah_id, p.email, p.nama, p.peran, p.super, s.nama AS sekolah, x.terakhir AS terlihat FROM sesi x "
+                "JOIN pengguna p ON p.id = x.pengguna_id JOIN sekolah s ON s.id = p.sekolah_id "
+                "WHERE x.token_hash = ? AND x.kedaluwarsa > ? AND p.aktif = 1 AND s.aktif = 1",
+                (_sha(token), sekarang)).fetchone()
+            if row and (row["terlihat"] is None or sekarang - row["terlihat"] > 60):      # tandai aktif paling sering sekali semenit
+                self._db.execute("UPDATE sesi SET terakhir = ? WHERE token_hash = ?", (sekarang, _sha(token)))
         if not row:
             return None
         d = dict(row)
+        d.pop("terlihat", None)
         d["super"] = bool(d["super"])
         return d
+
+    def hash_token(self, token) -> str:
+        return _sha(str(token))
 
     def keluar(self, token) -> None:
         with self._lock:
@@ -220,10 +293,12 @@ class Toko:
             rows = self._db.execute(
                 "SELECT s.id, s.nama, s.dibuat, s.grup_id, g.nama AS grup, s.ai_mode, s.ai_aktif, s.unggah_klip, "
                 "(SELECT group_concat(email, ', ') FROM pengguna p WHERE p.sekolah_id = s.id) AS email, "
-                "(SELECT max(super) FROM pengguna p WHERE p.sekolah_id = s.id) AS super "
+                "(SELECT max(super) FROM pengguna p WHERE p.sekolah_id = s.id) AS super, s.aktif, "
+                "(SELECT count(*) FROM pengguna p WHERE p.sekolah_id = s.id) AS jumlah_pengguna, "
+                "(SELECT max(login_terakhir) FROM pengguna p WHERE p.sekolah_id = s.id) AS login_terakhir "
                 "FROM sekolah s LEFT JOIN grup g ON g.id = s.grup_id ORDER BY s.id").fetchall()
         return [{**dict(r), "super": bool(r["super"]), "email": r["email"] or "", "ai_aktif": bool(r["ai_aktif"]),
-                 "unggah_klip": bool(r["unggah_klip"])} for r in rows]
+                 "unggah_klip": bool(r["unggah_klip"]), "aktif": bool(r["aktif"])} for r in rows]
 
     def atur_sandi(self, sekolah_id: int, sandi) -> int:
         """Superadmin mengganti kata sandi semua pengguna satu akun; semua sesi akun itu ikut berakhir. Mengembalikan jumlah pengguna."""
@@ -399,7 +474,7 @@ class Toko:
     # ---- pengaturan sekolah dan perangkat browser ----
     def sekolah(self, sekolah_id: int) -> dict:
         with self._lock:
-            row = self._db.execute("SELECT id, nama, unggah_klip, samarkan_klip, retensi_hari, ai_aktif, rekam_suara, alarm_otomatis FROM sekolah WHERE id = ?",
+            row = self._db.execute("SELECT id, nama, unggah_klip, samarkan_klip, retensi_hari, ai_aktif, rekam_suara, alarm_otomatis, bahasa, zona_waktu FROM sekolah WHERE id = ?",
                                    (sekolah_id,)).fetchone()
         if not row:
             raise CloudError("Sekolah tidak ditemukan.")
@@ -407,6 +482,24 @@ class Toko:
         d["unggah_klip"], d["samarkan_klip"], d["ai_aktif"], d["rekam_suara"], d["alarm_otomatis"] = (
             bool(d["unggah_klip"]), bool(d["samarkan_klip"]), bool(d["ai_aktif"]), bool(d["rekam_suara"]), bool(d["alarm_otomatis"]))
         return d
+
+    def atur_regional(self, sekolah_id: int, bahasa=None, zona_waktu=None) -> dict:
+        """Bahasa (id|en|zh|th) dan zona waktu (nama IANA, mis. Asia/Bangkok) sekolah; hanya yang diberikan yang berubah."""
+        if bahasa is not None and bahasa not in BAHASA_SEKOLAH:
+            raise CloudError("Bahasa tidak didukung.")
+        if zona_waktu is not None and not zona_sah(zona_waktu):
+            raise CloudError("Zona waktu tidak dikenal.")
+        with self._lock:
+            if bahasa is not None:
+                self._db.execute("UPDATE sekolah SET bahasa = ? WHERE id = ?", (bahasa, sekolah_id))
+            if zona_waktu is not None:
+                self._db.execute("UPDATE sekolah SET zona_waktu = ? WHERE id = ?", (zona_waktu, sekolah_id))
+        return self.sekolah(sekolah_id)
+
+    def bahasa(self, sekolah_id: int) -> str:
+        with self._lock:
+            r = self._db.execute("SELECT bahasa FROM sekolah WHERE id = ?", (sekolah_id,)).fetchone()
+        return r["bahasa"] if r and r["bahasa"] in BAHASA_SEKOLAH else "id"
 
     def atur_alarm(self, sekolah_id: int, otomatis: bool) -> dict:
         if not isinstance(otomatis, bool):
@@ -428,16 +521,16 @@ class Toko:
         return row["ai_mode"] if row is not None and row["ai_mode"] in AI_MODE else "catat"
 
     def atur_ai_mode(self, sekolah_id: int, mode) -> str:
-        """Superadmin: penuh (AI yang memutuskan, termasuk memindai saat ramai), ragu (AI hanya memeriksa alarm model kita), atau
-        catat (model kita memutuskan, AI hanya mencatat pendapat). Berlaku langsung tanpa menyambung ulang kamera."""
+        """Superadmin: penuh (Pemeriksa yang memutuskan, termasuk memindai saat ramai), ragu (Pemeriksa hanya memeriksa alarm model kita), atau
+        catat (model kita memutuskan, pemeriksa hanya mencatat pendapat). Berlaku langsung tanpa menyambung ulang kamera."""
         if mode not in AI_MODE:
-            raise CloudError("Mode AI harus penuh, ragu, atau catat.")
+            raise CloudError("Mode pemeriksa harus penuh, ragu, atau catat.")
         with self._lock:
             if self._db.execute("UPDATE sekolah SET ai_mode = ? WHERE id = ?", (mode, sekolah_id)).rowcount == 0:
                 raise CloudError("Akun tidak ditemukan.")
         return mode
 
-    # ---- penilaian AI (bahan latih model kita) ----
+    # ---- penilaian pemeriksa (bahan latih model kita) ----
 
     def catat_penilaian_ai(self, sekolah_id: int, kamera: str, waktu: float, pemicu: str, kita: str, prob_kita, ai: str, keyakinan,
                            penyedia: str = "", model: str = "", tingkat: int = 1, detik=None, token_masuk: int = 0, token_keluar: int = 0,
@@ -454,7 +547,7 @@ class Toko:
             return int(cur.lastrowid)
 
     def ringkasan_ai(self, sejak: float, sekolah_ids: list[int] | None = None) -> dict:
-        """Kecocokan model kita dengan AI sejak waktu tertentu. Hanya jawaban AI yang tegas (kekerasan/jatuh/bukan) yang dihitung
+        """Kecocokan model kita dengan pemeriksa sejak waktu tertentu. Hanya jawaban pemeriksa yang tegas (kekerasan/jatuh/bukan) yang dihitung
         cocok/tidak; "tidak_yakin" dan galat dihitung terpisah."""
         syarat, arg = "waktu >= ?", [float(sejak)]
         if sekolah_ids is not None:
@@ -508,9 +601,9 @@ class Toko:
             for kolom, nilai in (("unggah_klip", unggah_klip), ("samarkan_klip", samarkan_klip), ("retensi_hari", retensi_hari)):
                 if nilai is not None:
                     self._db.execute(f"UPDATE sekolah SET {kolom} = ? WHERE id = ?", (int(nilai), sekolah_id))
-            if klip_baru:                                    # persetujuan orang tua (menyebut AI, wajah, dan suara) baru diberikan
+            if klip_baru:                                    # persetujuan orang tua (menyebut pemeriksa, wajah, dan suara) baru diberikan
                 self._db.execute("UPDATE sekolah SET ai_aktif = 1, rekam_suara = 1 WHERE id = ?", (sekolah_id,))
-            if unggah_klip is False:                         # tanpa klip, AI dan perekaman suara ikut mati
+            if unggah_klip is False:                         # tanpa klip, pemeriksa dan perekaman suara ikut mati
                 self._db.execute("UPDATE sekolah SET ai_aktif = 0, rekam_suara = 0 WHERE id = ?", (sekolah_id,))
         return self.sekolah(sekolah_id)
 
@@ -540,9 +633,9 @@ class Toko:
                 raise CloudError(f"Nomor WhatsApp maksimal {MAKS_NOMOR_WA}.")
             bersih = []
             for n in nomor:
-                n2 = normalkan_nomor(n)
+                n2 = normalkan_nomor_dunia(n)
                 if n2 is None:
-                    raise CloudError("Nomor WhatsApp tidak valid. Contoh: 081234567890.")
+                    raise CloudError("Nomor WhatsApp tidak valid. Contoh: 081234567890, atau +66812345678 untuk nomor luar negeri.")
                 if n2 not in bersih:
                     bersih.append(n2)
             with self._lock:
@@ -586,10 +679,10 @@ class Toko:
         ai_json = None
         if ai is not None:
             if not isinstance(ai, dict):
-                raise CloudError("Pendapat AI tidak valid.")
+                raise CloudError("Pendapat pemeriksa tidak valid.")
             ai_json = json.dumps(ai, ensure_ascii=False, separators=(",", ":"))
             if len(ai_json) > 2000:
-                raise CloudError("Pendapat AI tidak valid.")
+                raise CloudError("Pendapat pemeriksa tidak valid.")
         kolom = (perangkat["sekolah_id"], perangkat["id"], id_lokal, float(waktu), data["jenis"],
                  _bersih_teks(data.get("kamera_nama"), "Nama kamera", 80), _bersih_teks(data.get("sumber"), "Sumber", 80),
                  None if skor is None else float(skor), tanda, _bersih_teks(data.get("catatan"), "Catatan", 300), ai_json,

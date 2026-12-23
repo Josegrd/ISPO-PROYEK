@@ -9,8 +9,11 @@ Keamanan yang sengaja dipasang sejak awal (layanan ini menghadap internet dan ke
 """
 from __future__ import annotations
 
+import csv
 import hmac
+import io
 import re
+import shutil
 import time
 from collections import defaultdict, deque
 from typing import Callable
@@ -19,7 +22,8 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, Response
 from starlette.concurrency import run_in_threadpool
 
-from .store import PAIRING_S, SESI_S, CloudError, Toko
+from .aktivitas import selisih_zona
+from .store import PAIRING_S, SESI_S, CloudError, Toko, zona_sah
 
 MAKS_ISI_BYTE = 64 * 1024
 MAKS_FOTO_BYTE = 4 * 1024 * 1024                              # unggah foto wajah (superadmin), satu foto per permintaan
@@ -57,7 +61,7 @@ def create_app(toko: Toko, kode_daftar: str | None = None, percaya_proxy: bool =
     """percaya_proxy: baca alamat klien dari X-Forwarded-For (HANYA bila di belakang proxy Anda sendiri)."""
     app = FastAPI(title="SAHABAT Cloud", docs_url=None, redoc_url=None, openapi_url=None)
     batas = pembatas or Pembatas()
-    app.state.ai_cloud = ai_cloud                             # cloud.ai_cloud.AiCloud atau None (kunci AI belum dipasang)
+    app.state.ai_cloud = ai_cloud                             # cloud.ai_cloud.AiCloud atau None (kunci layanan pemeriksa belum dipasang)
     app.state.ruview = None                                   # cloud.ruview.RelayRuView atau None (diisi __main__)
     app.state.pemberi = pemberi                               # cloud.notifikasi.Pemberi atau None (WhatsApp belum dipasang)
     app.state.wajah = wajah                                   # cloud.wajah.LayananWajah atau None
@@ -100,6 +104,10 @@ def create_app(toko: Toko, kode_daftar: str | None = None, percaya_proxy: bool =
     def perangkat_dari(request: Request) -> dict | None:
         return toko.perangkat_dari_token(token_dari(request))
 
+    def catat(request: Request, p: dict | None, aksi: str, rincian: str = "") -> None:
+        """Satu baris di log aktivitas superadmin: siapa, apa, dan dari mana (alamat IP dan User-Agent)."""
+        toko.aktivitas.catat(aksi, p, None, "", rincian, alamat(request), request.headers.get("user-agent", ""))
+
     @app.post("/api/daftar")
     async def daftar(request: Request):
         if not kode_daftar:
@@ -111,9 +119,11 @@ def create_app(toko: Toko, kode_daftar: str | None = None, percaya_proxy: bool =
         if not isinstance(undangan, str) or not hmac.compare_digest(undangan.encode(), kode_daftar.encode()):
             return _err("Kode undangan salah.", 403)
         try:
-            toko.daftar_sekolah(body.get("sekolah"), body.get("email"), body.get("sandi"))
+            baru = toko.daftar_sekolah(body.get("sekolah"), body.get("email"), body.get("sandi"))
         except CloudError as exc:
             return _err(str(exc))
+        toko.aktivitas.catat("daftar_sekolah", None, baru["sekolah_id"], str(body.get("email", "")).strip().lower()[:254],
+                             str(body.get("sekolah", ""))[:80], alamat(request), request.headers.get("user-agent", ""))
         return JSONResponse({"ok": True}, status_code=201)
 
     @app.post("/api/masuk")
@@ -122,7 +132,7 @@ def create_app(toko: Toko, kode_daftar: str | None = None, percaya_proxy: bool =
         email = str(body.get("email", "")).strip().lower()[:254]
         if not (batas.boleh("masuk-ip:" + alamat(request), 20, 600) and batas.boleh("masuk-akun:" + email, 8, 600)):
             return _err("Terlalu banyak percobaan. Coba lagi nanti.", 429)
-        token = toko.masuk(email, body.get("sandi"))
+        token = toko.masuk(email, body.get("sandi"), alamat(request), request.headers.get("user-agent", ""))
         if token is None:
             return _err("Email atau kata sandi salah.", 401)
         respons = JSONResponse({"ok": True, "token": token})
@@ -134,7 +144,11 @@ def create_app(toko: Toko, kode_daftar: str | None = None, percaya_proxy: bool =
 
     @app.post("/api/keluar")
     async def keluar(request: Request):
-        toko.keluar(token_dari(request) or request.cookies.get(COOKIE_SESI, ""))
+        token = token_dari(request) or request.cookies.get(COOKIE_SESI, "")
+        p = toko.pengguna_dari_token(token)
+        if p is not None:
+            catat(request, p, "keluar")
+        toko.keluar(token)
         respons = JSONResponse({"ok": True})
         respons.delete_cookie(COOKIE_SESI, path="/")
         return respons
@@ -145,8 +159,25 @@ def create_app(toko: Toko, kode_daftar: str | None = None, percaya_proxy: bool =
         if p is None:
             return _err("Belum masuk.", 401)
         grup = [{"id": sid, "nama": toko.nama_akun(sid)} for sid in toko.lingkup(p["sekolah_id"])[1:]]
-        return {"ok": True, "email": p["email"], "peran": p["peran"], "sekolah": p["sekolah"], "super": p["super"],
-                "grup_anggota": grup}
+        return {"ok": True, "email": p["email"], "nama": p["nama"], "peran": p["peran"], "sekolah": p["sekolah"], "super": p["super"],
+                "tingkat": "superadmin" if p["super"] else ("admin_sekolah" if p["peran"] == "admin" else "guru"), "grup_anggota": grup}
+
+    @app.post("/api/saya/sandi")
+    async def saya_sandi(request: Request):
+        """Siapa pun mengganti kata sandinya sendiri (perlu sandi lama). Perangkat lain yang memakai akun ini harus masuk ulang."""
+        p = pengguna_dari(request)
+        if p is None:
+            return _err("Belum masuk.", 401)
+        if not batas.boleh(f"sandi-sendiri:{p['id']}", 5, 600):
+            return _err("Terlalu banyak percobaan. Coba lagi nanti.", 429)
+        body = await isi(request)
+        token = token_dari(request) or request.cookies.get(COOKIE_SESI, "")
+        try:
+            toko.kelola.ganti_sandi_sendiri(p["id"], body.get("lama"), body.get("baru"), toko.hash_token(token))
+        except CloudError as exc:
+            return _err(str(exc))
+        catat(request, p, "sandi_sendiri")
+        return {"ok": True}
 
     @app.post("/api/pairing/mulai")
     async def pairing_mulai(request: Request):
@@ -171,6 +202,7 @@ def create_app(toko: Toko, kode_daftar: str | None = None, percaya_proxy: bool =
             nama = toko.pairing_klaim(p, body.get("kode"))
         except CloudError as exc:
             return _err(str(exc), 404)
+        catat(request, p, "perangkat_pasang", nama)
         return {"ok": True, "perangkat": nama}
 
     @app.post("/api/pairing/cek")
@@ -221,6 +253,7 @@ def create_app(toko: Toko, kode_daftar: str | None = None, percaya_proxy: bool =
             return _err("Hanya admin sekolah yang boleh mencabut perangkat.", 403)
         if not toko.cabut_perangkat(p["sekolah_id"], perangkat_id):
             return _err("Perangkat tidak ditemukan.", 404)
+        catat(request, p, "perangkat_cabut", f"perangkat {perangkat_id}")
         return {"ok": True}
 
     @app.get("/api/sekolah")
@@ -247,9 +280,27 @@ def create_app(toko: Toko, kode_daftar: str | None = None, percaya_proxy: bool =
             return _err("Hanya admin sekolah yang boleh mengubah pengaturan.", 403)
         body = await isi(request)
         try:
-            return {"ok": True, **toko.atur_alarm(p["sekolah_id"], body.get("otomatis"))}
+            hasil = toko.atur_alarm(p["sekolah_id"], body.get("otomatis"))
+            catat(request, p, "sekolah_alarm", "otomatis" if body.get("otomatis") else "ditahan")
+            return {"ok": True, **hasil}
         except CloudError as exc:
             return _err(str(exc))
+
+    @app.post("/api/sekolah/regional")
+    async def sekolah_regional(request: Request):
+        """Hanya admin. Bahasa sekolah (pesan WhatsApp, pengenal ucapan, daftar kata kasar) dan zona waktu (jam di pesan WhatsApp)."""
+        p = pengguna_dari(request)
+        if p is None:
+            return _err("Belum masuk.", 401)
+        if p["peran"] != "admin" and not p["super"]:
+            return _err("Hanya admin sekolah yang boleh mengubah pengaturan.", 403)
+        body = await isi(request)
+        try:
+            hasil = toko.atur_regional(p["sekolah_id"], body.get("bahasa"), body.get("zona_waktu"))
+        except CloudError as exc:
+            return _err(str(exc))
+        catat(request, p, "sekolah_regional", f"{hasil['bahasa']}, {hasil['zona_waktu']}")
+        return {"ok": True, **hasil}
 
     @app.post("/api/sekolah/suara")
     async def sekolah_suara(request: Request):
@@ -269,12 +320,13 @@ def create_app(toko: Toko, kode_daftar: str | None = None, percaya_proxy: bool =
                 return _err("Merekam suara butuh pernyataan bahwa orang tua siswa sudah menyetujui.", 400)
             if not toko.sekolah(p["sekolah_id"])["unggah_klip"]:
                 return _err("Nyalakan Simpan klip dulu: suara disimpan bersama klip kejadian.", 400)
+        catat(request, p, "sekolah_suara", "nyala" if aktif else "mati")
         return {"ok": True, **toko.atur_suara(p["sekolah_id"], aktif)}
 
     @app.post("/api/sekolah/ai")
     async def sekolah_ai(request: Request):
-        """Hanya admin. Menyalakan pendapat kedua AI: gambar (kepala sudah dipikselkan) dikirim ke penyedia AI pihak ketiga, jadi
-        butuh pernyataan persetujuan orang tua, dan butuh Simpan klip aktif (AI memakai frame klip). AI hanya mencatat pendapat."""
+        """Hanya admin. Menyalakan pemeriksa kedua: gambar (kepala sudah dipikselkan) dikirim ke mitra pemrosesan sistem kami, jadi
+        butuh pernyataan persetujuan orang tua, dan butuh Simpan klip aktif (Pemeriksa memakai frame klip). Pemeriksa hanya mencatat pendapat."""
         p = pengguna_dari(request)
         if p is None:
             return _err("Belum masuk.", 401)
@@ -286,11 +338,12 @@ def create_app(toko: Toko, kode_daftar: str | None = None, percaya_proxy: bool =
             return _err("aktif harus true atau false.")
         if aktif:
             if app.state.ai_cloud is None:
-                return _err("AI belum dipasang di server (kunci API belum diatur).", 503)
+                return _err("Pemeriksa belum dipasang di server (kunci API belum diatur).", 503)
             if body.get("setuju_orang_tua") is not True:
-                return _err("Mengirim gambar ke penyedia AI butuh pernyataan bahwa orang tua siswa sudah menyetujui.", 400)
+                return _err("Mengirim gambar ke mitra pemrosesan butuh pernyataan bahwa orang tua siswa sudah menyetujui.", 400)
             if not toko.sekolah(p["sekolah_id"])["unggah_klip"]:
-                return _err("Nyalakan Simpan klip dulu: AI memakai frame klip kejadian.", 400)
+                return _err("Nyalakan Simpan klip dulu: pemeriksa memakai frame klip kejadian.", 400)
+        catat(request, p, "sekolah_pemeriksa", "nyala" if aktif else "mati")
         return {"ok": True, **toko.atur_ai(p["sekolah_id"], aktif), "ai_tersedia": app.state.ai_cloud is not None}
 
     @app.post("/api/sekolah/pengaturan")
@@ -312,6 +365,7 @@ def create_app(toko: Toko, kode_daftar: str | None = None, percaya_proxy: bool =
                                       body.get("retensi_hari"))
         except CloudError as exc:
             return _err(str(exc))
+        catat(request, p, "sekolah_pengaturan", f"simpan klip {'ya' if hasil['unggah_klip'] else 'tidak'}, {hasil['retensi_hari']} hari")
         return {"ok": True, **hasil}
 
     @app.get("/api/sekolah/wa")
@@ -334,6 +388,7 @@ def create_app(toko: Toko, kode_daftar: str | None = None, percaya_proxy: bool =
             hasil = toko.atur_wa(p["sekolah_id"], body.get("nomor"), body.get("aktif"))
         except CloudError as exc:
             return _err(str(exc))
+        catat(request, p, "sekolah_wa")
         return {"ok": True, **hasil, "tersedia": bool(app.state.pemberi and app.state.pemberi.tersedia)}
 
     @app.post("/api/sekolah/wa/tes")
@@ -348,7 +403,93 @@ def create_app(toko: Toko, kode_daftar: str | None = None, percaya_proxy: bool =
         if app.state.pemberi is None:
             return _err("Notifikasi WhatsApp belum dipasang di server (SAHABAT_FONNTE_TOKEN).", 503)
         ok, ket = await run_in_threadpool(app.state.pemberi.tes, p["sekolah_id"])
+        catat(request, p, "sekolah_wa_tes", "terkirim" if ok else "gagal")
         return {"ok": True, "terkirim": ok, "keterangan": ket} if ok or ket else {"ok": True, "terkirim": False, "keterangan": "Gagal."}
+
+    # ---------------------------------------------------------------- pengguna satu sekolah
+    # Tiga tingkat saja: superadmin (semua), admin sekolah (semua di sekolahnya, termasuk akun admin dan guru), guru (hanya membuka:
+    # melihat kamera dan Riwayat, memeriksa alarm; tidak mengubah pengaturan, perangkat, atau pengguna).
+    def admin_dari(request: Request):
+        p = pengguna_dari(request)
+        if p is None:
+            return None, _err("Belum masuk.", 401)
+        if p["peran"] != "admin" and not p["super"]:
+            return None, _err("Hanya admin sekolah yang boleh mengelola pengguna.", 403)
+        return p, None
+
+    def tanpa_super(daftar: list[dict]) -> list[dict]:
+        return [u for u in daftar if not u["super"]]
+
+    async def tambah_pengguna(request: Request, p: dict, sekolah_id: int | None):
+        body = await isi(request)
+        sid = body.get("sekolah_id") if sekolah_id is None else sekolah_id
+        if isinstance(sid, bool) or not isinstance(sid, int):
+            return _err("Pilih akun sekolah.")
+        if not batas.boleh(f"tambah-pengguna:{p['id']}", 30, 600):
+            return _err("Terlalu banyak percobaan. Coba lagi nanti.", 429)
+        try:
+            baru = toko.kelola.tambah_pengguna(sid, body.get("email"), body.get("nama"), body.get("sandi"), body.get("peran") or "guru")
+        except CloudError as exc:
+            return _err(str(exc))
+        catat(request, p, "pengguna_tambah", f"{baru['email']} ({baru['peran']})")
+        return JSONResponse({"ok": True, "baru": baru["id"]}, status_code=201)
+
+    async def ubah_pengguna(request: Request, p: dict, pid: int, sekolah_id: int | None):
+        body = await isi(request)
+        if pid == p["id"] and (body.get("aktif") is not None or body.get("peran") is not None or body.get("pindah_ke") is not None):
+            return _err("Anda tidak bisa mengubah peran atau status akun Anda sendiri.")
+        try:
+            o = toko.kelola.ubah_pengguna(pid, sekolah_id, body.get("nama"), body.get("email"), body.get("peran"), body.get("aktif"),
+                                          body.get("pindah_ke") if sekolah_id is None else None)
+        except CloudError as exc:
+            return _err(str(exc))
+        ket = ", ".join(k for k in ("nama", "email", "peran", "aktif", "pindah_ke") if body.get(k) is not None)
+        catat(request, p, "pengguna_ubah", f"{o['email']}: {ket}")
+        return {"ok": True}
+
+    async def sandi_pengguna(request: Request, p: dict, pid: int, sekolah_id: int | None):
+        body = await isi(request)
+        try:
+            toko.kelola.atur_sandi_pengguna(pid, body.get("sandi"), sekolah_id)
+        except CloudError as exc:
+            return _err(str(exc))
+        catat(request, p, "pengguna_sandi", f"pengguna {pid}")
+        return {"ok": True}
+
+    async def hapus_pengguna(request: Request, p: dict, pid: int, sekolah_id: int | None):
+        if pid == p["id"]:
+            return _err("Anda tidak bisa menghapus akun Anda sendiri.")
+        try:
+            o = toko.kelola.hapus_pengguna(pid, sekolah_id)
+        except CloudError as exc:
+            return _err(str(exc))
+        catat(request, p, "pengguna_hapus", o["email"])
+        return {"ok": True}
+
+    @app.get("/api/pengguna")
+    async def pengguna_daftar(request: Request):
+        p, galat = admin_dari(request)
+        return galat or {"ok": True, "pengguna": tanpa_super(toko.kelola.daftar_pengguna(p["sekolah_id"])), "saya": p["id"]}
+
+    @app.post("/api/pengguna")
+    async def pengguna_tambah(request: Request):
+        p, galat = admin_dari(request)
+        return galat or await tambah_pengguna(request, p, p["sekolah_id"])
+
+    @app.post("/api/pengguna/{pid}/ubah")
+    async def pengguna_ubah(pid: int, request: Request):
+        p, galat = admin_dari(request)
+        return galat or await ubah_pengguna(request, p, pid, p["sekolah_id"])
+
+    @app.post("/api/pengguna/{pid}/sandi")
+    async def pengguna_sandi(pid: int, request: Request):
+        p, galat = admin_dari(request)
+        return galat or await sandi_pengguna(request, p, pid, p["sekolah_id"])
+
+    @app.post("/api/pengguna/{pid}/hapus")
+    async def pengguna_hapus(pid: int, request: Request):
+        p, galat = admin_dari(request)
+        return galat or await hapus_pengguna(request, p, pid, p["sekolah_id"])
 
     # ---------------------------------------------------------------- superadmin
     # Superadmin ditetapkan dari baris perintah di server (python -m cloud.admin superadmin EMAIL), tidak pernah lewat web.
@@ -368,7 +509,7 @@ def create_app(toko: Toko, kode_daftar: str | None = None, percaya_proxy: bool =
         return {"ok": True, "akun": akun, "grup": toko.daftar_grup(), "ai": ringkas_ai()}
 
     def ringkas_ai() -> dict:
-        """Penyedia AI (tanpa kunci), kecocokan model kita dengan AI 1 dan 7 hari terakhir, dan ukuran bahan latih."""
+        """Penyedia pemeriksa (tanpa kunci), kecocokan model kita dengan pemeriksa 1 dan 7 hari terakhir, dan ukuran bahan latih."""
         ai = app.state.ai_cloud
         if ai is None:
             return {"tersedia": False}
@@ -395,6 +536,7 @@ def create_app(toko: Toko, kode_daftar: str | None = None, percaya_proxy: bool =
                 toko.atur_grup_akun(baru["sekolah_id"], body.get("grup_id"))
         except CloudError as exc:
             return _err(str(exc))
+        catat(request, p, "akun_buat", f"{str(body.get('nama'))[:80]} ({str(body.get('email')).lower()[:120]})")
         return {**ringkas_super(), "baru": baru["sekolah_id"]}
 
     @app.post("/api/super/akun/{sekolah_id}/sandi")
@@ -407,6 +549,7 @@ def create_app(toko: Toko, kode_daftar: str | None = None, percaya_proxy: bool =
             toko.atur_sandi(sekolah_id, body.get("sandi"))
         except CloudError as exc:
             return _err(str(exc))
+        catat(request, p, "akun_sandi", f"akun {sekolah_id}")
         return {"ok": True}
 
     @app.post("/api/super/akun/{sekolah_id}/grup")
@@ -420,11 +563,26 @@ def create_app(toko: Toko, kode_daftar: str | None = None, percaya_proxy: bool =
             toko.atur_grup_akun(sekolah_id, body.get("grup_id"))
         except CloudError as exc:
             return _err(str(exc))
+        catat(request, p, "akun_grup", f"akun {sekolah_id} -> grup {body.get('grup_id')}")
+        return ringkas_super()
+
+    @app.post("/api/super/akun/{sekolah_id}/regional")
+    async def super_akun_regional(sekolah_id: int, request: Request):
+        """{bahasa?, zona_waktu?}: bahasa dan zona waktu akun ini."""
+        p, galat = superadmin_dari(request)
+        if galat:
+            return galat
+        body = await isi(request)
+        try:
+            toko.atur_regional(sekolah_id, body.get("bahasa"), body.get("zona_waktu"))
+        except CloudError as exc:
+            return _err(str(exc))
+        catat(request, p, "akun_regional", f"akun {sekolah_id}: {body.get('bahasa') or ''} {body.get('zona_waktu') or ''}".strip())
         return ringkas_super()
 
     @app.post("/api/super/akun/{sekolah_id}/ai")
     async def super_akun_ai(sekolah_id: int, request: Request):
-        """{mode: penuh | ragu | catat}: cara AI dipakai akun ini. Berlaku langsung di kamera yang sedang menyala."""
+        """{mode: penuh | ragu | catat}: cara pemeriksa dipakai akun ini. Berlaku langsung di kamera yang sedang menyala."""
         p, galat = superadmin_dari(request)
         if galat:
             return galat
@@ -433,6 +591,7 @@ def create_app(toko: Toko, kode_daftar: str | None = None, percaya_proxy: bool =
             toko.atur_ai_mode(sekolah_id, body.get("mode"))
         except CloudError as exc:
             return _err(str(exc))
+        catat(request, p, "akun_pemeriksa", f"akun {sekolah_id}: {body.get('mode')}")
         return ringkas_super()
 
     # ---- data wajah (pengenalan wajah): hanya superadmin yang mengisi; persetujuan diurus sekolah ----
@@ -469,6 +628,7 @@ def create_app(toko: Toko, kode_daftar: str | None = None, percaya_proxy: bool =
             orang = await run_in_threadpool(wj.tambah_orang, akun, body.get("nama"), body.get("kelas"))
         except CloudError as exc:
             return _err(str(exc))
+        catat(request, p, "wajah_tambah", f"akun {akun}")
         return {"ok": True, "orang": orang}
 
     @app.post("/api/super/wajah/{orang_id}/foto")
@@ -514,6 +674,7 @@ def create_app(toko: Toko, kode_daftar: str | None = None, percaya_proxy: bool =
             return galat
         if not await run_in_threadpool(wj.hapus_orang, orang_id):
             return _err("Orang tidak ditemukan.", 404)
+        catat(request, p, "wajah_hapus", f"orang {orang_id}")
         return {"ok": True}
 
     # ---------------------------------------------------------------- belajar di latar (model kekerasan)
@@ -555,6 +716,7 @@ def create_app(toko: Toko, kode_daftar: str | None = None, percaya_proxy: bool =
             return galat
         if not app.state.belajar.minta_sekarang():
             return _err("Latih sedang berjalan.", 409)
+        catat(request, p, "model_latih")
         return {"ok": True}
 
     def _pasang_versi(nomor: int | None) -> dict:
@@ -588,9 +750,11 @@ def create_app(toko: Toko, kode_daftar: str | None = None, percaya_proxy: bool =
         from sahabat.paket_model import PaketError
         from .belajar import BelajarError
         try:
-            return await run_in_threadpool(_pasang_versi, nomor)
+            hasil = await run_in_threadpool(_pasang_versi, nomor)
         except (PaketError, BelajarError) as e:
             return _err(str(e))
+        catat(request, p, "model_pasang", f"versi {nomor}")
+        return hasil
 
     @app.post("/api/super/belajar/kembali")
     async def super_belajar_kembali(request: Request):
@@ -602,9 +766,11 @@ def create_app(toko: Toko, kode_daftar: str | None = None, percaya_proxy: bool =
         from sahabat.paket_model import PaketError
         from .belajar import BelajarError
         try:
-            return await run_in_threadpool(_pasang_versi, None)
+            hasil = await run_in_threadpool(_pasang_versi, None)
         except (PaketError, BelajarError) as e:
             return _err(str(e))
+        catat(request, p, "model_kembali")
+        return hasil
 
     @app.post("/api/super/grup")
     async def super_buat_grup(request: Request):
@@ -616,6 +782,7 @@ def create_app(toko: Toko, kode_daftar: str | None = None, percaya_proxy: bool =
             toko.buat_grup(body.get("nama"))
         except CloudError as exc:
             return _err(str(exc))
+        catat(request, p, "grup_buat", str(body.get("nama"))[:60])
         return ringkas_super()
 
     @app.post("/api/super/grup/{grup_id}/hapus")
@@ -625,6 +792,115 @@ def create_app(toko: Toko, kode_daftar: str | None = None, percaya_proxy: bool =
             return galat
         if not toko.hapus_grup(grup_id):
             return _err("Grup tidak ditemukan.", 404)
+        catat(request, p, "grup_hapus", f"grup {grup_id}")
         return ringkas_super()
+
+    # ---------------------------------------------------------------- superadmin: pengguna, akun, log, analitik
+    @app.get("/api/super/pengguna")
+    async def super_pengguna(request: Request):
+        p, galat = superadmin_dari(request)
+        return galat or {"ok": True, "pengguna": toko.kelola.daftar_pengguna(), "saya": p["id"]}
+
+    @app.post("/api/super/pengguna")
+    async def super_pengguna_tambah(request: Request):
+        p, galat = superadmin_dari(request)
+        return galat or await tambah_pengguna(request, p, None)
+
+    @app.post("/api/super/pengguna/{pid}/ubah")
+    async def super_pengguna_ubah(pid: int, request: Request):
+        p, galat = superadmin_dari(request)
+        return galat or await ubah_pengguna(request, p, pid, None)
+
+    @app.post("/api/super/pengguna/{pid}/sandi")
+    async def super_pengguna_sandi(pid: int, request: Request):
+        p, galat = superadmin_dari(request)
+        return galat or await sandi_pengguna(request, p, pid, None)
+
+    @app.post("/api/super/pengguna/{pid}/hapus")
+    async def super_pengguna_hapus(pid: int, request: Request):
+        p, galat = superadmin_dari(request)
+        return galat or await hapus_pengguna(request, p, pid, None)
+
+    @app.post("/api/super/akun/{sekolah_id}/ubah")
+    async def super_akun_ubah(sekolah_id: int, request: Request):
+        """{nama?, aktif?}: ganti nama akun, atau nonaktifkan/aktifkan (nonaktif = semua pengguna akun itu keluar dan tidak bisa masuk)."""
+        p, galat = superadmin_dari(request)
+        if galat:
+            return galat
+        body = await isi(request)
+        if sekolah_id == p["sekolah_id"] and body.get("aktif") is False:
+            return _err("Anda tidak bisa menonaktifkan akun Anda sendiri.")
+        try:
+            toko.kelola.ubah_akun(sekolah_id, body.get("nama"), body.get("aktif"))
+        except CloudError as exc:
+            return _err(str(exc))
+        catat(request, p, "akun_ubah", f"akun {sekolah_id}: " + ", ".join(k for k in ("nama", "aktif") if body.get(k) is not None))
+        return ringkas_super()
+
+    @app.post("/api/super/akun/{sekolah_id}/hapus")
+    async def super_akun_hapus(sekolah_id: int, request: Request):
+        """{konfirmasi: nama akun}: hapus akun beserta pengguna, perangkat, kejadian, klip, dan data wajahnya. Tidak bisa dibatalkan."""
+        p, galat = superadmin_dari(request)
+        if galat:
+            return galat
+        body = await isi(request)
+        if sekolah_id == p["sekolah_id"]:
+            return _err("Anda tidak bisa menghapus akun Anda sendiri.")
+        nama = toko.nama_akun(sekolah_id)
+        if not nama:
+            return _err("Akun tidak ditemukan.", 404)
+        if body.get("konfirmasi") != nama:
+            return _err("Ketik nama akun persis untuk mengonfirmasi penghapusan.")
+        try:
+            toko.kelola.ubah_akun(sekolah_id, aktif=False)                 # putuskan sesi dan perangkat lebih dulu
+            wj = app.state.wajah
+            if wj is not None:
+                for o in await run_in_threadpool(wj.daftar, sekolah_id):
+                    await run_in_threadpool(wj.hapus_orang, o["id"])
+            hasil = toko.kelola.hapus_akun(sekolah_id)
+        except CloudError as exc:
+            return _err(str(exc))
+        reg = getattr(app.state, "registri", None)
+        if reg is not None:
+            shutil.rmtree(reg.data_dir / "klip" / str(sekolah_id), ignore_errors=True)
+        catat(request, p, "akun_hapus", f"{hasil['nama']} (akun {sekolah_id})")
+        return ringkas_super()
+
+    def _waktu(teks):
+        try:
+            return float(teks) if teks not in (None, "") else None
+        except ValueError:
+            return None
+
+    @app.get("/api/super/log")
+    async def super_log(request: Request, limit: int = 50, offset: int = 0, akun: int | None = None, aksi: str = "", q: str = "",
+                        sejak: str = "", sampai: str = ""):
+        p, galat = superadmin_dari(request)
+        if galat:
+            return galat
+        return {"ok": True, **toko.aktivitas.daftar(limit, offset, akun, aksi or None, q, _waktu(sejak), _waktu(sampai))}
+
+    @app.get("/api/super/log.csv")
+    async def super_log_csv(request: Request, akun: int | None = None, aksi: str = "", q: str = "", sejak: str = "", sampai: str = "",
+                            zona: str = "Asia/Jakarta"):
+        p, galat = superadmin_dari(request)
+        if galat:
+            return galat
+        baris = toko.aktivitas.untuk_ekspor(sekolah_id=akun, aksi=aksi or None, q=q or None, sejak=_waktu(sejak), sampai=_waktu(sampai))
+        out = io.StringIO()
+        w = csv.writer(out)
+        zona = zona if zona_sah(zona) else "Asia/Jakarta"
+        w.writerow(["waktu", "email", "akun", "aksi", "rincian", "ip", "perangkat", "browser", "sistem"])
+        def aman(v):                                   # sel yang dimulai = + - @ bisa dibaca spreadsheet sebagai rumus
+            v = "" if v is None else str(v)
+            return "'" + v if v[:1] in ("=", "+", "-", "@") else v
+        for b in baris:
+            off = selisih_zona(zona, b["waktu"])
+            tanda = f"{'+' if off >= 0 else '-'}{abs(off) // 3600:02d}:{abs(off) % 3600 // 60:02d}"
+            w.writerow([time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(b["waktu"] + off)) + " " + tanda, aman(b["email"]), aman(b["sekolah"]),
+                        b["aksi"], aman(b["rincian"]), b["ip"], b["perangkat"], b["browser"], b["sistem"]])
+        catat(request, p, "log_ekspor", f"{len(baris)} baris")
+        return Response(out.getvalue(), media_type="text/csv; charset=utf-8",
+                        headers={"Content-Disposition": 'attachment; filename="log-aktivitas.csv"', "Cache-Control": "no-store"})
 
     return app
