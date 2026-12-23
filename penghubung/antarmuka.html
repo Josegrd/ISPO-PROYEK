@@ -101,6 +101,21 @@
     <div class="pesan" id="p3" role="status"></div>
   </section>
 
+  <section class="kartu mati" id="k4">
+    <h2><span class="no">4</span> Sensor WiFi (papan ESP32, opsional)</h2>
+    <p class="rinci">Papan kecil yang dicolok ke komputer ini lewat kabel USB. Ia merasakan ada tidaknya gerakan di ruangan, sehingga kamera bisa lebih hemat dan lebih teliti.</p>
+    <p class="rinci" id="t4"></p>
+    <ul id="daftar-sensor"></ul>
+    <div class="baris" id="baris-papan" hidden>
+      <input type="text" id="s-nama" maxlength="40" placeholder="Nama papan, misalnya Kelas 7A" aria-label="Nama papan">
+      <select id="s-port" aria-label="Kabel USB papan"></select>
+      <button type="button" id="b-sensor-tambah">Tambahkan papan</button>
+    </div>
+    <div class="baris"><button type="button" id="b-sensor-cari">Cari ulang papan</button></div>
+    <p class="rinci">Colok papan lewat port bertanda UART atau COM (bukan port USB bawaan chip). Kalau tidak muncul di daftar, coba kabel USB lain: sebagian kabel hanya untuk mengisi daya.</p>
+    <div class="pesan" id="p4" role="status"></div>
+  </section>
+
   <footer>
     <p id="otomatis">&nbsp;</p>
     <div class="baris" style="justify-content:center"><button type="button" id="b-keluar">Tutup jendela ini</button></div>
@@ -159,7 +174,47 @@
     }
   }
 
-  async function muat() { status = await api("/api/status"); gambar(); await otomatisJalan(); }
+  const TINGKAT = { tenang: "Tenang", ada_gerak: "Ada gerakan", belum_kalibrasi: "Belum dikalibrasi", tanpa_data: "Belum ada data dari papan" };
+  let sensorTanda = "";
+
+  async function muatSensor() {
+    const r = await api("/api/sensor");
+    $("k4").classList.toggle("mati", !status.tersambung);
+    if (!r.ok) return;
+    const ul = $("daftar-sensor");
+    const tanda = JSON.stringify([r.sensor.map((s) => [s.nomor, s.tingkat, s.paket, s.dikalibrasi, s.galat, s.kalibrasi && s.kalibrasi.sedang, s.kalibrasi && s.kalibrasi.pesan]), r.porta, r.latar_hidup]);
+    $("t4").textContent = !r.sensor.length ? "Belum ada papan." : (r.latar_hidup ? "" : "Penyambung belum berjalan di latar belakang, jadi papan belum dibaca. Tambahkan kamera dulu atau mulai ulang Penyambung.");
+    $("baris-papan").hidden = !r.porta.length;
+    if (tanda === sensorTanda) return;                       // jangan bangun ulang daftar bila tidak ada yang berubah
+    sensorTanda = tanda;
+    ul.textContent = "";
+    for (const s of r.sensor) {
+      const li = el("li"), kiri = el("div"), kanan = el("div", undefined, "baris");
+      const kal = s.kalibrasi || {};
+      let ket = s.galat ? "Masalah: " + s.galat : (TINGKAT[s.tingkat] || "Menunggu data…");
+      if (s.paket) ket += ` · ${s.paket} paket per detik`;
+      if (kal.sedang) ket = "Mengkalibrasi… jangan bergerak di ruangan.";
+      else if (kal.ok === true) ket = "Kalibrasi selesai. " + ket;
+      else if (kal.ok === false && kal.pesan) ket = kal.pesan;
+      kiri.append(el("b", s.nama), el("div", ket, "rinci"));
+      const kb = el("button", s.dikalibrasi ? "Kalibrasi ulang" : "Kalibrasi"); kb.type = "button"; kb.disabled = !!kal.sedang;
+      kb.addEventListener("click", async () => { const q = await api("/api/sensor/kalibrasi", { nomor: s.nomor }); pesan("p4", q.pesan, q.ok); sensorTanda = ""; muatSensor(); });
+      const hb = el("button", "Hapus"); hb.type = "button";
+      hb.addEventListener("click", async () => { const q = await api("/api/sensor/hapus", { nomor: s.nomor }); pesan("p4", q.pesan, q.ok); sensorTanda = ""; muatSensor(); });
+      kanan.append(kb, hb); li.append(kiri, kanan); ul.append(li);
+    }
+    const pilih = $("s-port"), dipilih = pilih.value;
+    pilih.textContent = "";
+    for (const p of r.porta) { const o = el("option", p); o.value = p; if (p === dipilih) o.selected = true; pilih.append(o); }
+  }
+
+  $("b-sensor-tambah").addEventListener("click", async () => {
+    const q = await api("/api/sensor/tambah", { nama: $("s-nama").value, port: $("s-port").value });
+    pesan("p4", q.pesan, q.ok); if (q.ok) $("s-nama").value = ""; sensorTanda = ""; muatSensor();
+  });
+  $("b-sensor-cari").addEventListener("click", () => { sensorTanda = ""; pesan("p4", "", undefined); muatSensor(); });
+
+  async function muat() { status = await api("/api/status"); gambar(); await otomatisJalan(); await muatSensor(); }
 
   async function otomatisJalan() {
     if (!status.tersambung && status.ada_aktivasi && !dicoba.aktifkan) { dicoba.aktifkan = true; await aktifkan(); }

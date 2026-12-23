@@ -370,7 +370,8 @@ def alamat_ws(server: str) -> str:
     return ("wss://" if server.startswith("https://") else "ws://") + server.split("://", 1)[1] + "/ws/penghubung"
 
 
-async def _sesi(konfig: dict, sumber: dict, henti: asyncio.Event, log, buka_audio=buka_audio_nyata, sensors: dict | None = None) -> None:
+async def _sesi(konfig: dict, sumber: dict, henti: asyncio.Event, log, buka_audio=buka_audio_nyata, sensors: dict | None = None,
+                pantau=None) -> None:
     async with websockets.connect(alamat_ws(konfig["server"]), max_size=2 ** 20, open_timeout=15,
                                   ping_interval=20, ping_timeout=20) as ws:
         sensors = sensors or {}
@@ -517,6 +518,42 @@ async def _sesi(konfig: dict, sumber: dict, henti: asyncio.Event, log, buka_audi
                 await ws.send(json.dumps({"sensor": ringkas}))
                 await asyncio.sleep(1.0)
 
+        kalibrasi: dict[int, dict] = {}                                            # id sensor -> keadaan kalibrasi dari jendela Penyambung
+        pekerjaan: set[asyncio.Task] = set()
+
+        async def kalibrasi_lokal(sid: int, detik: int) -> None:
+            from .perintah import jalankan_perintah
+            kalibrasi[sid] = {"sedang": True, "detik": detik, "mulai": time.time()}
+            hasil = await asyncio.get_running_loop().run_in_executor(
+                None, functools.partial(jalankan_perintah, sensors=sensors), {"aksi": "kalibrasi_sensor", "id": sid, "detik": detik})
+            kalibrasi[sid] = {"sedang": False, "ok": bool(hasil.get("ok")), "pesan": str(hasil.get("error") or "")}
+
+        async def pengawas_lokal() -> None:
+            """Jembatan ke jendela Penyambung (jembatan.py): tulis keadaan sensor, jalankan permintaan kalibrasi, dan sambung ulang bila
+            daftar sensor di konfigurasi berubah (misalnya papan baru dipasang dari jendela)."""
+            from . import jembatan
+            while True:
+                try:
+                    status = []
+                    for sid, sn in sensors.items():
+                        r = sn.status()
+                        status.append({"id": sid, "nama": sn.nama, "port": getattr(sn, "port", ""), "tingkat": r["tingkat"], "skor": r["skor"],
+                                       "paket": r["paket"], "rssi": r["rssi"], "dikalibrasi": r["tingkat"] != "belum_kalibrasi",
+                                       "galat": str(getattr(sn, "galat", "") or ""), "kalibrasi": kalibrasi.get(sid)})
+                    jembatan.tulis_status(status)
+                    minta = jembatan.ambil_permintaan()
+                    if minta and minta["id"] in sensors and not any(k.get("sedang") for k in kalibrasi.values()):
+                        tugas_k = asyncio.create_task(kalibrasi_lokal(minta["id"], minta["detik"]))
+                        pekerjaan.add(tugas_k)
+                        tugas_k.add_done_callback(pekerjaan.discard)
+                    terbaru = {(x["id"], x["port"]) for x in pantau().get("sensor", [])}
+                    sekarang = {(sid, getattr(sn, "port", "")) for sid, sn in sensors.items()}
+                    if terbaru != sekarang and not any(k.get("sedang") for k in kalibrasi.values()):
+                        minta_muat_ulang.set()
+                except Exception:                                                  # noqa: BLE001 - jembatan ke jendela tidak boleh mengganggu pengiriman
+                    pass
+                await asyncio.sleep(1.0)
+
         async def pengirim_detak() -> None:
             """Tanpa kamera dan sensor tidak ada lalu lintas lain; detak mencegah server menutup sambungan yang menunggu perintah dari web."""
             while True:
@@ -560,7 +597,8 @@ async def _sesi(konfig: dict, sumber: dict, henti: asyncio.Event, log, buka_audi
         tugas = [asyncio.create_task(penerima()), asyncio.create_task(pemuat_ulang())] + ([asyncio.create_task(pengirim_detak())] if not diterima and not sensors else []) \
             + ([asyncio.create_task(pelapor())] if diterima else []) + ([asyncio.create_task(pengirim_ruview())] if antre_ruview is not None else [])
         tugas = tugas + [asyncio.create_task(pengirim(c)) for c in diterima] \
-            + [asyncio.create_task(pengirim_audio(c)) for c in audio_ok] + ([asyncio.create_task(pengirim_sensor())] if sensors else [])
+            + [asyncio.create_task(pengirim_audio(c)) for c in audio_ok] + ([asyncio.create_task(pengirim_sensor())] if sensors else []) \
+            + ([asyncio.create_task(pengawas_lokal())] if pantau is not None else [])
         penunggu = asyncio.create_task(henti.wait())
         try:
             selesai, _ = await asyncio.wait([*tugas, penunggu], return_when=asyncio.FIRST_COMPLETED)
@@ -604,7 +642,7 @@ async def jalankan(konfig: dict, buka_sumber=SumberKamera, henti: asyncio.Event 
     try:
         while not henti.is_set():
             try:
-                await _sesi(konfig, sumber, henti, log, buka_audio, sensors)
+                await _sesi(konfig, sumber, henti, log, buka_audio, sensors, pantau=muat_ulang)
                 gagal = 0
             except Berhenti:
                 raise

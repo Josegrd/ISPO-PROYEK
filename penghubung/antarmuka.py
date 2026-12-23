@@ -19,7 +19,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import inti, otomatis
+from . import inti, jembatan, otomatis
 from .inti import PenghubungError
 
 HALAMAN = Path(__file__).with_name("antarmuka.html")
@@ -163,6 +163,63 @@ class Panel:
                 inti.simpan(data)
         return {"ok": ada, "pesan": "Kamera dihapus." if ada else "Kamera tidak ditemukan."}
 
+    # ---- sensor WiFi (papan ESP32 lewat kabel USB). Port USB dipegang Penyambung di latar; jendela hanya bertukar berkas (jembatan.py)
+    def _porta_usb(self) -> list[str]:
+        from . import csi
+        try:
+            return csi.daftar_port()
+        except Exception:                                   # noqa: BLE001
+            return []
+
+    def sensor(self) -> dict:
+        self.denyut = self._jam()
+        data, st = inti.muat(), jembatan.baca_status()
+        dipakai = {x["port"] for x in data.get("sensor", [])}
+        daftar = []
+        for x in data.get("sensor", []):
+            s = st["sensor"].get(x["id"], {}) if st["hidup"] else {}
+            daftar.append({"nomor": x["id"], "nama": x["nama"], "port": x["port"], "dikalibrasi": bool(x.get("dasar")) or bool(s.get("dikalibrasi")),
+                           "tingkat": s.get("tingkat", ""), "paket": s.get("paket", 0), "galat": s.get("galat", ""), "kalibrasi": s.get("kalibrasi")})
+        return {"ok": True, "latar_hidup": st["hidup"], "porta": [p for p in self._porta_usb() if p not in dipakai], "sensor": daftar}
+
+    def sensor_tambah(self, d: dict) -> dict:
+        from . import csi
+        nama = str(d.get("nama") or "").strip()[:40]
+        port = str(d.get("port") or "").strip()
+        if not nama:
+            return {"ok": False, "pesan": "Isi nama papan (misalnya Kelas 7A)."}
+        if port not in self._porta_usb():                   # hanya port yang benar-benar terlihat di komputer ini
+            return {"ok": False, "pesan": "Kabel USB papan tidak terlihat. Colok papan, tunggu sebentar, lalu klik Cari ulang."}
+        with self._kunci:
+            data = inti.muat()
+            try:
+                nomor = inti.tambah_sensor(data, nama, port, csi.BAUD_BAWAAN)
+            except PenghubungError as exc:
+                return {"ok": False, "pesan": str(exc)}
+            inti.simpan(data)
+        return {"ok": True, "nomor": nomor, "pesan": "Papan ditambahkan. Tunggu beberapa detik sampai angkanya muncul, lalu klik Kalibrasi."}
+
+    def sensor_hapus(self, nomor) -> dict:
+        with self._kunci:
+            data = inti.muat()
+            ada = inti.hapus_sensor(data, nomor)
+            if ada:
+                inti.simpan(data)
+        return {"ok": ada, "pesan": "Papan dihapus." if ada else "Papan tidak ditemukan."}
+
+    def sensor_kalibrasi(self, nomor) -> dict:
+        st = jembatan.baca_status()
+        if not any(x["id"] == nomor for x in inti.muat().get("sensor", [])):
+            return {"ok": False, "pesan": "Papan tidak ditemukan."}
+        if not st["hidup"] or nomor not in st["sensor"]:
+            return {"ok": False, "pesan": "Penyambung belum membaca papan ini. Tunggu beberapa detik setelah menambahkannya, lalu coba lagi."}
+        if any((x.get("kalibrasi") or {}).get("sedang") for x in st["sensor"].values()):
+            return {"ok": False, "pesan": "Masih ada kalibrasi yang berjalan."}
+        if st["sensor"][nomor].get("tingkat") == "tanpa_data":
+            return {"ok": False, "pesan": "Papan belum mengirim data. Cek kabel USB dan pastikan papan menyala."}
+        jembatan.minta_kalibrasi(nomor)
+        return {"ok": True, "pesan": f"Kalibrasi dimulai ({jembatan.KALIBRASI_BAWAAN_S} detik). Keluar dari ruangan atau duduk tanpa bergerak."}
+
     def keluar(self) -> dict:
         self.selesai.set()
         return {"ok": True}
@@ -171,6 +228,8 @@ class Panel:
 def buat_penangan(panel: Panel, token: str):
     jalur_post = {"/api/aktifkan": lambda p, d: p.aktifkan(), "/api/cari": lambda p, d: p.cari(), "/api/tambah": lambda p, d: p.tambah(d),
                   "/api/tes": lambda p, d: p.tes(d.get("nomor")), "/api/hapus": lambda p, d: p.hapus(d.get("nomor")),
+                  "/api/sensor": lambda p, d: p.sensor(), "/api/sensor/tambah": lambda p, d: p.sensor_tambah(d),
+                  "/api/sensor/hapus": lambda p, d: p.sensor_hapus(d.get("nomor")), "/api/sensor/kalibrasi": lambda p, d: p.sensor_kalibrasi(d.get("nomor")),
                   "/api/keluar": lambda p, d: p.keluar()}
 
     class Penangan(BaseHTTPRequestHandler):

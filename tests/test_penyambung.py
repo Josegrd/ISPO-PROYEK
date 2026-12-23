@@ -234,3 +234,45 @@ def test_paket_mac_dan_linux(sistem, mulai, henti, tmp_path):
 def test_sistem_tidak_dikenal_ditolak():
     with pytest.raises(ValueError):
         penyambung.bangun_zip("https://x.id", os_="beos")
+
+
+# ---- sensor WiFi lewat USB di jendela Penyambung ----
+def test_jembatan_status_basi_dan_permintaan_sekali_ambil(tmp_path, monkeypatch):
+    from penghubung import jembatan
+    monkeypatch.setenv("SAHABAT_PENGHUBUNG_DIR", str(tmp_path / "d"))
+    assert jembatan.baca_status() == {"hidup": False, "sensor": {}}
+    jembatan.tulis_status([{"id": 0, "nama": "A", "tingkat": "tenang"}], waktu=1000.0)
+    assert jembatan.baca_status(1002.0)["hidup"] and jembatan.baca_status(1002.0)["sensor"][0]["nama"] == "A"
+    assert not jembatan.baca_status(1010.0)["hidup"]                       # sudah basi: Penyambung latar tidak berjalan
+    jembatan.minta_kalibrasi(0, 9999)
+    assert jembatan.ambil_permintaan() == {"id": 0, "detik": jembatan.KALIBRASI_MAKS_S}
+    assert jembatan.ambil_permintaan() is None                             # sekali ambil
+    jembatan.jalur_minta().write_text('{"aksi": "hapus", "id": 0, "detik": 30}')
+    assert jembatan.ambil_permintaan() is None                             # aksi asing diabaikan
+
+
+def test_jendela_sensor_usb_tambah_kalibrasi_hapus(jendela, monkeypatch):
+    from penghubung import csi, jembatan
+    monkeypatch.setattr(csi, "daftar_port", lambda: ["/dev/cu.usbserial-0001"])
+    jendela.minta("/api/aktifkan", {})
+    d = json.loads(jendela.minta("/api/sensor", {})[1])
+    assert d["ok"] and d["porta"] == ["/dev/cu.usbserial-0001"] and d["sensor"] == [] and not d["latar_hidup"]
+    assert not json.loads(jendela.minta("/api/sensor/tambah", {"nama": "", "port": "/dev/cu.usbserial-0001"})[1])["ok"]
+    asing = json.loads(jendela.minta("/api/sensor/tambah", {"nama": "Kelas 7A", "port": "/etc/passwd"})[1])
+    assert not asing["ok"] and "tidak terlihat" in asing["pesan"]           # hanya port yang terlihat di komputer ini
+    ok = json.loads(jendela.minta("/api/sensor/tambah", {"nama": "Kelas 7A", "port": "/dev/cu.usbserial-0001"})[1])
+    assert ok["ok"] and ok["nomor"] == 0
+    d = json.loads(jendela.minta("/api/sensor", {})[1])
+    assert d["porta"] == [] and d["sensor"][0]["nama"] == "Kelas 7A" and not d["sensor"][0]["dikalibrasi"]
+    belum = json.loads(jendela.minta("/api/sensor/kalibrasi", {"nomor": 0})[1])
+    assert not belum["ok"] and "belum membaca" in belum["pesan"]            # Penyambung latar belum menulis status
+    jembatan.tulis_status([{"id": 0, "nama": "Kelas 7A", "tingkat": "belum_kalibrasi", "paket": 25, "dikalibrasi": False}])
+    d = json.loads(jendela.minta("/api/sensor", {})[1])
+    assert d["latar_hidup"] and d["sensor"][0]["paket"] == 25
+    assert json.loads(jendela.minta("/api/sensor/kalibrasi", {"nomor": 0})[1])["ok"]
+    assert jembatan.ambil_permintaan() == {"id": 0, "detik": jembatan.KALIBRASI_BAWAAN_S}
+    jembatan.tulis_status([{"id": 0, "nama": "Kelas 7A", "tingkat": "tanpa_data", "paket": 0}])
+    assert "belum mengirim data" in json.loads(jendela.minta("/api/sensor/kalibrasi", {"nomor": 0})[1])["pesan"]
+    assert json.loads(jendela.minta("/api/sensor/hapus", {"nomor": 0})[1])["ok"]
+    assert json.loads(jendela.minta("/api/sensor", {})[1])["sensor"] == []
+    assert jendela.minta("/api/sensor", {}, token=False)[0] in (403, 404)
