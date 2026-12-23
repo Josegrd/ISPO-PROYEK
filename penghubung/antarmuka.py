@@ -16,6 +16,7 @@ import secrets
 import threading
 import time
 import webbrowser
+from urllib.parse import parse_qs, urlsplit
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -28,6 +29,10 @@ AKAR = Path(__file__).resolve().parent.parent
 PORT_AWAL = 8765
 MAKS_ISI = 16 * 1024
 DIAM_BERHENTI_S = 180.0                      # tanpa denyut dari halaman selama ini: berhenti sendiri (halaman sudah ditutup)
+LANGSUNG_MAKS_S = 300.0                      # satu siaran langsung berhenti sendiri setelah ini (halaman yang terlupa tidak menahan kamera)
+LANGSUNG_MAKS_SERENTAK = 2                   # kamera CCTV membatasi jumlah sambungan; Penyambung latar sudah memakai satu
+LANGSUNG_JEDA_S = 0.15                       # sekitar 6 gambar per detik
+LANGSUNG_LEBAR = 640
 _HOST = re.compile(r"^(127\.0\.0\.1|localhost)(:\d+)?$")
 
 
@@ -44,8 +49,11 @@ def _host_sah(teks: str) -> bool:
 class Panel:
     """Logika panel tanpa HTTP (mudah diuji). Semua fungsi luar bisa diganti lewat argumen."""
 
-    def __init__(self, uji=None, cari_onvif=None, pindai=None, aktivasi: Path | None = None, otomatis_mod=otomatis, jam=time.monotonic) -> None:
+    def __init__(self, uji=None, cari_onvif=None, pindai=None, aktivasi: Path | None = None, otomatis_mod=otomatis, jam=time.monotonic,
+                 buka_sumber=None) -> None:
         self._uji, self._cari_onvif, self._pindai = uji, cari_onvif, pindai
+        self._buka_sumber = buka_sumber                      # (url) -> objek dengan baca() dan tutup(); bawaan: SumberKamera
+        self._langsung = threading.BoundedSemaphore(LANGSUNG_MAKS_SERENTAK)
         self.aktivasi = Path(aktivasi) if aktivasi else AKAR / "aktivasi.json"
         self._oto = otomatis_mod
         self._jam = jam
@@ -231,6 +239,47 @@ class Panel:
             return {"ok": False, "pesan": f"Belum berhasil menyalakan Penyambung ({exc.__class__.__name__}). Tutup lalu buka lagi \"Mulai Penyambung\"."}
         return {"ok": True, "pesan": "Penyambung dinyalakan ulang. Tunggu sekitar 15 detik sampai status berubah menjadi tersambung."}
 
+    def siaran(self, nomor, tulis, berhenti=lambda: False) -> str:
+        """Siaran langsung satu kamera: memanggil tulis(jpeg) untuk tiap gambar baru sampai berhenti() atau tulis melempar (halaman ditutup).
+        Mengembalikan "" bila selesai, atau pesan galat bila gagal sebelum ada gambar."""
+        import cv2
+        k = next((k for k in inti.muat().get("kamera", []) if k["id"] == nomor), None)
+        if k is None:
+            return "Kamera tidak ditemukan."
+        if not self._langsung.acquire(blocking=False):
+            return "Sudah ada dua siaran langsung. Hentikan salah satu dulu."
+        sumber = None
+        try:
+            sumber = (self._buka_sumber or inti.SumberKamera)(k["url"])
+            mulai = self._jam()
+            terakhir, ada = None, False
+            while not berhenti() and not self.selesai.is_set() and self._jam() - mulai < LANGSUNG_MAKS_S:
+                self.denyut = self._jam()                     # halaman yang menonton dianggap masih terbuka
+                got = sumber.baca_baru(terakhir) if hasattr(sumber, "baca_baru") else sumber.baca()
+                frame = got[1] if isinstance(got, tuple) else got
+                if isinstance(got, tuple):
+                    terakhir = got[0]
+                if frame is not None:
+                    if frame.shape[1] > LANGSUNG_LEBAR:
+                        frame = cv2.resize(frame, (LANGSUNG_LEBAR, round(frame.shape[0] * LANGSUNG_LEBAR / frame.shape[1])))
+                    ok, buf = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 70])
+                    if ok:
+                        tulis(buf.tobytes())
+                        ada = True
+                elif not ada and self._jam() - mulai > 12:
+                    return "Kamera belum mengirim gambar. Periksa kabel, sandi, dan alamat kamera."
+                time.sleep(LANGSUNG_JEDA_S)
+            return ""
+        except (BrokenPipeError, ConnectionError, OSError):
+            return ""                                          # halaman ditutup atau diganti
+        finally:
+            if sumber is not None:
+                try:
+                    sumber.tutup()
+                except Exception:                              # noqa: BLE001
+                    pass
+            self._langsung.release()
+
     def keluar(self) -> dict:
         self.selesai.set()
         return {"ok": True}
@@ -274,6 +323,31 @@ def buat_penangan(panel: Panel, token: str):
                 return self._kirim(200, halaman.encode(), "text/html; charset=utf-8")
             if self.path == "/logo.png" and LOGO.exists():
                 return self._kirim(200, LOGO.read_bytes(), "image/png")
+            bagian = urlsplit(self.path)
+            if bagian.path == "/langsung":                       # <img> tidak bisa mengirim header, jadi token ikut di alamat (hanya 127.0.0.1)
+                q = parse_qs(bagian.query)
+                if not hmac.compare_digest((q.get("k") or [""])[0], token):
+                    return self._json(403, {"ok": False, "pesan": "Ditolak."})
+                try:
+                    nomor = int((q.get("nomor") or ["-1"])[0])
+                except ValueError:
+                    return self._json(404, {"ok": False, "pesan": "Kamera tidak ditemukan."})
+                mulai = {"ya": False}
+
+                def tulis(jpeg: bytes) -> None:
+                    if not mulai["ya"]:
+                        self.send_response(200)
+                        self.send_header("Content-Type", "multipart/x-mixed-replace; boundary=frame")
+                        self.send_header("Cache-Control", "no-store")
+                        self.send_header("X-Content-Type-Options", "nosniff")
+                        self.end_headers()
+                        mulai["ya"] = True
+                    self.wfile.write(b"--frame\r\nContent-Type: image/jpeg\r\nContent-Length: " + str(len(jpeg)).encode() + b"\r\n\r\n" + jpeg + b"\r\n")
+                    self.wfile.flush()
+                galat = panel.siaran(nomor, tulis)
+                if galat and not mulai["ya"]:
+                    return self._json(404, {"ok": False, "pesan": galat})
+                return
             if self.path == "/api/status" and hmac.compare_digest(self.headers.get("X-Panel", ""), token):
                 return self._json(200, panel.status())
             return self._json(404, {"ok": False, "pesan": "Tidak ada."})

@@ -161,9 +161,18 @@
     for (const k of s.kamera) {
       const li = el("li", undefined, "item");
       li.append(el("div", k.nama, "judul"), el("div", `Kamera nomor ${k.nomor}` + (k.audio ? " · dengan suara" : ""), "rinci"));
-      const baris = el("div", undefined, "baris"), tes = el("button", "Lihat gambar"), hapus = el("button", "Hapus", "bahaya");
-      tes.type = hapus.type = "button";
+      const baris = el("div", undefined, "baris"), tes = el("button", "Lihat gambar"), hapus = el("button", "Hapus", "bahaya"), langsung = el("button", "Lihat langsung");
+      tes.type = hapus.type = langsung.type = "button";
       const hasil = el("div");
+      langsung.addEventListener("click", () => {
+        const lama = hasil.querySelector("img.siaran");
+        if (lama) { lama.removeAttribute("src"); lama.remove(); langsung.textContent = "Lihat langsung"; return; }      // menutup sambungan: kamera dilepas
+        hasil.textContent = "";
+        const i = el("img", undefined, "cuplikan siaran"); i.alt = "Video langsung kamera " + k.nama;
+        i.addEventListener("error", () => { i.remove(); langsung.textContent = "Lihat langsung"; pesan("p3", "Video langsung belum bisa dibuka. Periksa kamera lalu coba lagi.", false); });
+        i.src = "/langsung?nomor=" + k.nomor + "&k=" + encodeURIComponent(T) + "&t=" + Date.now();
+        hasil.append(i); langsung.textContent = "Hentikan video";
+      });
       tes.addEventListener("click", async () => {
         tes.disabled = true; hasil.textContent = ""; hasil.append(tunggu("Mencoba kamera…"));
         const r = await api("/api/tes", { nomor: k.nomor });
@@ -175,7 +184,7 @@
         if (!confirm(`Hapus kamera "${k.nama}" dari Penyambung ini?`)) return;
         const r = await api("/api/hapus", { nomor: k.nomor }); pesan("p3", r.pesan, r.ok); muat();
       });
-      baris.append(tes, hapus); li.append(baris, hasil); ul.append(li);
+      baris.append(langsung, tes, hapus); li.append(baris, hasil); ul.append(li);
     }
     }
   }

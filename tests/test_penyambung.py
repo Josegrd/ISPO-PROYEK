@@ -290,3 +290,49 @@ def test_jendela_status_latar_dan_nyalakan_ulang(jendela):
     assert json.loads(jendela.minta("/api/mulai-ulang", {})[1])["ok"] and dipasang == [1]
     jendela.oto.pasang = lambda: (_ for _ in ()).throw(RuntimeError("gagal"))
     assert not json.loads(jendela.minta("/api/mulai-ulang", {})[1])["ok"]
+
+
+# ---- video langsung di jendela Penyambung ----
+class SumberPalsu:
+    """Kamera tiruan: tiap pembacaan menghasilkan gambar baru (kecerahan naik), seperti video yang berjalan."""
+    dibuka, ditutup = [], []
+
+    def __init__(self, url):
+        import numpy as np
+        self.url, self.n, self.np = url, 0, np
+        SumberPalsu.dibuka.append(url)
+
+    def baca_baru(self, sejak):
+        self.n += 1
+        return (float(self.n), self.np.full((120, 160, 3), (self.n * 10) % 250, dtype=self.np.uint8))
+
+    def tutup(self):
+        SumberPalsu.ditutup.append(self.url)
+
+
+def test_video_langsung_mengalir_berkali_kali_dan_menutup_kamera(tmp_path, monkeypatch):
+    j = Jendela(tmp_path, monkeypatch)
+    SumberPalsu.dibuka.clear(); SumberPalsu.ditutup.clear()
+    j.panel._buka_sumber = SumberPalsu
+    try:
+        j.minta("/api/aktifkan", {})
+        d = pm.inti.muat()
+        pm.inti.tambah_kamera(d, "Lorong", "rtsp://admin:rahasia@192.168.1.64/stream")
+        pm.inti.simpan(d)
+        alamat = f"http://127.0.0.1:{j.port}/langsung?nomor=0&k={j.token}"
+        assert j.minta("/langsung?nomor=0&k=salah")[0] == 403                    # tanpa token yang benar
+        assert j.minta(f"/langsung?nomor=9&k={j.token}")[0] == 404               # kamera tidak ada
+        r = urllib.request.urlopen(urllib.request.Request(alamat, headers={"Host": f"127.0.0.1:{j.port}"}), timeout=5)
+        assert r.headers["Content-Type"].startswith("multipart/x-mixed-replace")
+        isi = b""
+        while isi.count(b"--frame") < 4:                                         # beberapa gambar berbeda, bukan satu cuplikan
+            isi += r.read(2048)
+        r.close()
+        import time as waktu
+        for _ in range(40):
+            if SumberPalsu.ditutup:
+                break
+            waktu.sleep(0.1)
+        assert SumberPalsu.dibuka == ["rtsp://admin:rahasia@192.168.1.64/stream"] and len(SumberPalsu.ditutup) == 1     # kamera dilepas setelah halaman ditutup
+    finally:
+        j.tutup()
