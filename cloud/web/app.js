@@ -71,6 +71,7 @@
                            sekolah: saya.data.sekolah };          // juga untuk skrip yang dimuat sesudah peristiwa ini
     document.dispatchEvent(new CustomEvent("sahabat-saya", { detail: window.SahabatSaya }));
     $("btn-atur").hidden = !admin;
+    $("paket-penyambung").hidden = !(admin || saya.data.super);          // unduhan Penyambung hanya untuk admin sekolah
     $("btn-pengguna").hidden = !(admin || saya.data.super);           // admin sekolah dan superadmin mengelola pengguna; guru hanya membuka
     layar("sambutan");                                   // setelah masuk, sambutan dulu; kamera baru tampil setelah Mulai
     hubungkanPantau();
@@ -986,6 +987,18 @@
   $("atur-simpan").addEventListener("click", simpanAtur);
   $("ai-simpan").addEventListener("click", simpanAi);
   $("atur-regional-simpan").addEventListener("click", simpanRegional);
+  $("unduh-penyambung").addEventListener("click", async () => {                        // paket Penyambung: ekstrak lalu klik dua kali
+    const pesan = $("unduh-penyambung-pesan"), tombol = $("unduh-penyambung");
+    tombol.disabled = true; pesan.textContent = "Menyiapkan berkas…";
+    try {
+      const r = await fetch("/api/penyambung.zip", { headers: { Authorization: "Bearer " + token } });
+      if (!r.ok) { let d = {}; try { d = await r.json(); } catch (e) { /* kosong */ } pesan.textContent = d.error || "Gagal mengunduh."; return; }
+      const u = URL.createObjectURL(await r.blob());
+      const a = document.createElement("a"); a.href = u; a.download = "Penyambung-Sahabat-Sekolah.zip"; document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(u), 3000);
+      pesan.textContent = "Selesai diunduh. Ekstrak berkasnya, lalu klik dua kali Mulai Penyambung.";
+    } finally { tombol.disabled = false; }
+  });
   $("wa-simpan").addEventListener("click", simpanWa);
   $("wa-tes").addEventListener("click", tesWa);
   $("btn-pairing").addEventListener("click", hubungkanPenghubung);

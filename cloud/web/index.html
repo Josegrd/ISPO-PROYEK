@@ -61,25 +61,46 @@
     <div id="top-row">
       <img id="logo-kecil" src="/static/logo.png" alt="Logo Sahabat Sekolah">
       <div id="chip"><span id="dot">●</span> <span id="fps">0</span> FPS · <span id="people">0</span> orang</div>
-      <span id="ai-chip" hidden title="Status pemeriksa">Pemeriksa</span>
       <button id="btn-kamera" type="button">Kamera</button>
       <button id="history" type="button" hidden>Riwayat <span id="history-count" hidden>0</span></button>
       <button id="btn-kata" type="button" data-status="mati" title="Peringatan kata kasar dari mikrofon perangkat ini">Kata kasar: MATI</button>
       <span id="meter" hidden title="Level suara dari mikrofon" aria-hidden="true"><i id="meter-isi"></i></span>
-      <button id="btn-zona" type="button" hidden>Zona dan posisi</button>
-      <button id="btn-atur" type="button" hidden>Pengaturan</button>
-      <button id="btn-pengguna" type="button" hidden>Pengguna</button>
-      <button id="btn-akun" type="button">Akun saya</button>
-      <button id="ai" type="button" hidden>Pemeriksa</button>
-      <button id="btn-henti" type="button" hidden>Hentikan kamera</button>
-      <button id="btn-super" type="button" hidden>Superadmin</button>
-      <button id="btn-keluar" type="button">Keluar</button>
+      <button id="btn-menu" type="button" aria-expanded="false" aria-controls="menu-samping" title="Buka menu: pengaturan, pengguna, akun, dan lainnya">
+        <span class="garis" aria-hidden="true"><i></i><i></i><i></i></span><span class="teks-menu">Menu</span></button>
+    </div>
+    <div id="petunjuk-menu" role="status" hidden>
+      <b>Menu lainnya ada di sini</b>
+      <span>Pengaturan, pengguna, akun, dan tombol keluar sekarang tersimpan rapi di menu ini. Ketuk untuk membuka.</span>
+      <button id="petunjuk-tutup" type="button">Mengerti</button>
     </div>
       <div id="strip" hidden></div>
       <div id="terlewat" hidden></div>
       <div id="sensor-strip" hidden></div>
       <div id="info" role="status"></div>
     </div>
+
+    <div id="menu-scrim" class="menu-scrim" hidden></div>
+    <aside id="menu-samping" data-buka="0" aria-label="Menu lainnya" inert>
+      <div class="menu-kepala"><h2>Menu</h2><button id="menu-tutup" type="button" aria-label="Tutup menu">✕</button></div>
+      <div class="menu-isi">
+        <span id="ai-chip" hidden title="Status pemeriksa">Pemeriksa</span>
+        <section class="menu-bagian"><h3>Kamera</h3>
+          <div class="menu-baris"><button id="btn-zona" type="button" hidden>Zona dan posisi</button><small>Gambar area yang dipantau dan atur posisi kamera.</small></div>
+          <div class="menu-baris"><button id="btn-henti" type="button" hidden>Hentikan kamera</button><small>Matikan kamera di perangkat ini.</small></div>
+        </section>
+        <section class="menu-bagian"><h3>Sekolah</h3>
+          <div class="menu-baris"><button id="btn-atur" type="button" hidden>Pengaturan</button><small>Simpan rekaman, WhatsApp, bahasa dan zona waktu.</small></div>
+          <div class="menu-baris"><button id="ai" type="button" hidden>Pemeriksa</button><small>Lihat dan atur pemeriksa kedua.</small></div>
+          <div class="menu-baris"><button id="btn-pengguna" type="button" hidden>Pengguna</button><small>Tambah dan atur admin dan guru sekolah ini.</small></div>
+          <div class="menu-baris"><button id="btn-super" type="button" hidden>Superadmin</button><small>Semua akun, analitik, dan log aktivitas.</small></div>
+        </section>
+        <section class="menu-bagian"><h3>Akun</h3>
+          <div class="menu-baris"><button id="btn-akun" type="button">Akun saya</button><small>Ganti kata sandi dan lihat tingkat akses Anda.</small></div>
+          <div class="menu-baris"><span class="menu-label">Bahasa</span><select class="pilih-bahasa" aria-label="Bahasa"></select></div>
+          <div class="menu-baris"><button id="btn-keluar" type="button" class="keluar">Keluar</button><small>Keluar dari akun di perangkat ini.</small></div>
+        </section>
+      </div>
+    </aside>
     <div id="words-notice" role="status" aria-live="polite" hidden></div>
 
     <div id="bar" role="status" aria-live="assertive">
@@ -111,6 +132,17 @@
 
       <h3>Kamera CCTV sekolah</h3>
       <div id="daftar-cctv"></div>
+      <div id="paket-penyambung" class="kotak-langkah">
+        <h4>Pasang Penyambung di komputer sekolah (Windows)</h4>
+        <ol class="langkah">
+          <li>Klik tombol di bawah untuk mengunduh, lalu ekstrak berkasnya di komputer sekolah yang terhubung ke CCTV.</li>
+          <li>Klik dua kali <b>Mulai Penyambung</b>. Sebuah jendela Penyambung terbuka di browser komputer itu dan tersambung sendiri ke akun sekolah ini, tidak ada kode yang perlu diketik.</li>
+          <li>Di jendela itu klik <b>Cari kamera</b>, pilih kameranya, isi kata sandi kamera, lalu simpan. Selesai: kamera langsung muncul di halaman ini.</li>
+        </ol>
+        <p class="catatan">Berkas unduhan ini khusus untuk sekolah Anda: jangan dibagikan. Berlaku 24 jam dan hanya untuk satu komputer.</p>
+        <div class="baris"><button id="unduh-penyambung" type="button" class="utama">Unduh program Penyambung</button></div>
+        <p id="unduh-penyambung-pesan" role="status"></p>
+      </div>
       <p class="catatan" id="cctv-kosong">Belum ada kamera CCTV yang tersambung. Kamera CCTV disambungkan lewat satu program kecil bernama <b>Penyambung</b> yang dipasang di komputer sekolah. Sandi kamera disimpan di komputer itu.</p>
 
       <section id="kelola-cctv" hidden>
@@ -453,6 +485,7 @@
   <script src="/static/pengguna.js"></script>
   <script src="/static/analitik.js"></script>
   <script src="/static/super.js"></script>
+  <script src="/static/menu.js"></script>
   <script src="/static/i18n.js"></script>
 </body>
 </html>

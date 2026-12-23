@@ -728,3 +728,37 @@ Gagal mengganti mode. ||| Failed to change the mode. ||| 更改模式失败。 |
 #P ^Pemeriksa AKTIF · model (.+) · mode (.+)$ ||| Checker ON · model $1 · mode $2 ||| 检查器已开启 · 模型 $1 · 模式 $2 ||| ตัวตรวจสอบเปิด · โมเดล $1 · โหมด $2
 #P ^Panggilan hari ini: (\d+) · sedang diperiksa: (\d+)$ ||| Calls today: $1 · being checked: $2 ||| 今日调用：$1 · 正在检查：$2 ||| การเรียกวันนี้: $1 · กำลังตรวจสอบ: $2
 #P ^Sensor WiFi: (.+)$ ||| WiFi sensor: $1 ||| WiFi 传感器：$1 ||| เซ็นเซอร์ WiFi: $1
+# ---- unduhan Penyambung ----
+Pasang Penyambung di komputer sekolah (Windows) ||| Install the Connector on a school computer (Windows) ||| 在学校电脑上安装连接器（Windows） ||| ติดตั้งตัวเชื่อมต่อบนคอมพิวเตอร์โรงเรียน (Windows)
+Klik tombol di bawah untuk mengunduh, lalu ekstrak berkasnya di komputer sekolah yang terhubung ke CCTV. ||| Click the button below to download, then extract the file on the school computer that is connected to the CCTV. ||| 点击下方按钮下载，然后在连接到 CCTV 的学校电脑上解压文件。 ||| คลิกปุ่มด้านล่างเพื่อดาวน์โหลด แล้วแตกไฟล์บนคอมพิวเตอร์โรงเรียนที่เชื่อมต่อกับ CCTV
+Klik dua kali ||| Double-click ||| 双击 ||| ดับเบิลคลิก
+Mulai Penyambung ||| Mulai Penyambung ||| Mulai Penyambung ||| Mulai Penyambung
+. Sebuah jendela Penyambung terbuka di browser komputer itu dan tersambung sendiri ke akun sekolah ini, tidak ada kode yang perlu diketik. ||| . A Connector window opens in that computer's browser and connects to this school account by itself; no code needs to be typed. ||| 。该电脑的浏览器中会打开一个连接器窗口并自动连接到此学校账户，无需输入任何代码。 ||| หน้าต่างตัวเชื่อมต่อจะเปิดในเบราว์เซอร์ของคอมพิวเตอร์เครื่องนั้นและเชื่อมต่อกับบัญชีโรงเรียนนี้เอง ไม่ต้องพิมพ์รหัสใด ๆ
+Di jendela itu klik ||| In that window, click ||| 在该窗口中点击 ||| ในหน้าต่างนั้นให้คลิก
+Cari kamera ||| Find cameras ||| 搜索摄像头 ||| ค้นหากล้อง
+, pilih kameranya, isi kata sandi kamera, lalu simpan. Selesai: kamera langsung muncul di halaman ini. ||| , choose the camera, enter the camera password, then save. Done: the camera appears on this page right away. ||| ，选择摄像头，填写摄像头密码，然后保存。完成：摄像头会立即出现在此页面上。 ||| เลือกกล้อง กรอกรหัสผ่านกล้อง แล้วบันทึก เสร็จแล้ว: กล้องจะปรากฏในหน้านี้ทันที
+Berkas unduhan ini khusus untuk sekolah Anda: jangan dibagikan. Berlaku 24 jam dan hanya untuk satu komputer. ||| This download is for your school only: do not share it. It is valid for 24 hours and for one computer only. ||| 此下载文件仅供您的学校使用：请勿分享。有效期 24 小时，且仅限一台电脑。 ||| ไฟล์ดาวน์โหลดนี้ใช้เฉพาะโรงเรียนของคุณ ห้ามแชร์ ใช้ได้ 24 ชั่วโมงและกับคอมพิวเตอร์เพียงเครื่องเดียว
+Unduh program Penyambung ||| Download the Connector program ||| 下载连接器程序 ||| ดาวน์โหลดโปรแกรมตัวเชื่อมต่อ
+Menyiapkan berkas… ||| Preparing the file… ||| 正在准备文件… ||| กำลังเตรียมไฟล์…
+Selesai diunduh. Ekstrak berkasnya, lalu klik dua kali Mulai Penyambung. ||| Download finished. Extract the file, then double-click Mulai Penyambung. ||| 下载完成。请解压文件，然后双击 Mulai Penyambung。 ||| ดาวน์โหลดเสร็จแล้ว แตกไฟล์ แล้วดับเบิลคลิก Mulai Penyambung
+Gagal mengunduh. ||| The download failed. ||| 下载失败。 ||| ดาวน์โหลดไม่สำเร็จ
+Terlalu banyak unduhan. Coba lagi nanti. ||| Too many downloads. Please try again later. ||| 下载次数过多，请稍后再试。 ||| ดาวน์โหลดมากเกินไป โปรดลองใหม่ภายหลัง
+Paket Penyambung tidak bisa dibuat di server ini. ||| The Connector package cannot be created on this server. ||| 此服务器无法生成连接器安装包。 ||| เซิร์ฟเวอร์นี้สร้างแพ็กเกจตัวเชื่อมต่อไม่ได้
+# ---- menu samping layar kamera ----
+Menu ||| Menu ||| 菜单 ||| เมนู
+Tutup menu ||| Close menu ||| 关闭菜单 ||| ปิดเมนู
+Menu lainnya ||| More menu ||| 更多菜单 ||| เมนูอื่น ๆ
+Buka menu: pengaturan, pengguna, akun, dan lainnya ||| Open the menu: settings, users, account, and more ||| 打开菜单：设置、用户、账户等 ||| เปิดเมนู: การตั้งค่า ผู้ใช้ บัญชี และอื่น ๆ
+Menu lainnya ada di sini ||| More options are here ||| 更多选项在这里 ||| ตัวเลือกอื่น ๆ อยู่ที่นี่
+Pengaturan, pengguna, akun, dan tombol keluar sekarang tersimpan rapi di menu ini. Ketuk untuk membuka. ||| Settings, users, your account, and the sign-out button are now neatly kept in this menu. Tap to open. ||| 设置、用户、账户和退出按钮现在都整齐地收在这个菜单里。点按即可打开。 ||| การตั้งค่า ผู้ใช้ บัญชี และปุ่มออกจากระบบ ถูกเก็บไว้อย่างเป็นระเบียบในเมนูนี้ แตะเพื่อเปิด
+Mengerti ||| Got it ||| 知道了 ||| เข้าใจแล้ว
+Sekolah ||| School ||| 学校 ||| โรงเรียน
+Akun ||| Account ||| 账户 ||| บัญชี
+Gambar area yang dipantau dan atur posisi kamera. ||| Draw the monitored area and set the camera position. ||| 绘制被监控区域并设置摄像头位置。 ||| วาดพื้นที่เฝ้าระวังและตั้งตำแหน่งกล้อง
+Matikan kamera di perangkat ini. ||| Turn off the camera on this device. ||| 关闭本设备上的摄像头。 ||| ปิดกล้องบนอุปกรณ์นี้
+Simpan rekaman, WhatsApp, bahasa dan zona waktu. ||| Save recordings, WhatsApp, language, and time zone. ||| 保存录像、WhatsApp、语言和时区。 ||| บันทึกวิดีโอ WhatsApp ภาษา และเขตเวลา
+Lihat dan atur pemeriksa kedua. ||| View and manage the second checker. ||| 查看并管理第二检查器。 ||| ดูและจัดการตัวตรวจสอบที่สอง
+Tambah dan atur admin dan guru sekolah ini. ||| Add and manage this school's admins and teachers. ||| 添加并管理本校的管理员和教师。 ||| เพิ่มและจัดการผู้ดูแลและครูของโรงเรียนนี้
+Semua akun, analitik, dan log aktivitas. ||| All accounts, analytics, and the activity log. ||| 所有账户、分析和活动日志。 ||| ทุกบัญชี การวิเคราะห์ และบันทึกกิจกรรม
+Ganti kata sandi dan lihat tingkat akses Anda. ||| Change your password and see your access level. ||| 修改密码并查看您的权限级别。 ||| เปลี่ยนรหัสผ่านและดูระดับสิทธิ์ของคุณ
+Keluar dari akun di perangkat ini. ||| Sign out of the account on this device. ||| 在本设备上退出账户。 ||| ออกจากบัญชีบนอุปกรณ์นี้
