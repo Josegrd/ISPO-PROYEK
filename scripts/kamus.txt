@@ -1,0 +1,730 @@
+# Sumber terjemahan SAHABAT: Indonesia ||| English ||| 中文 ||| ไทย  (jalankan python3 scripts/buat_kamus.py setelah mengubah)
+# ---- masuk dan sambutan ----
+Sahabat Sekolah ||| Sahabat Sekolah ||| Sahabat Sekolah ||| Sahabat Sekolah
+Deteksi jatuh dan indikasi kekerasan di kelas ||| Fall detection and signs of violence in the classroom ||| 教室跌倒与暴力迹象检测 ||| ตรวจจับการล้มและสัญญาณความรุนแรงในห้องเรียน
+Email ||| Email ||| 电子邮箱 ||| อีเมล
+Kata sandi ||| Password ||| 密码 ||| รหัสผ่าน
+Masuk ||| Sign in ||| 登录 ||| เข้าสู่ระบบ
+Peringatan dini jatuh dan indikasi kekerasan fisik. Setiap peringatan harus diperiksa guru. ||| Early warning for falls and signs of physical violence. Every alert must be checked by a teacher. ||| 跌倒和肢体暴力迹象的早期预警。每条警报都必须由教师核实。 ||| การเตือนล่วงหน้าเมื่อมีการล้มและสัญญาณความรุนแรงทางกาย ครูต้องตรวจสอบทุกการแจ้งเตือน
+Mulai ||| Start ||| 开始 ||| เริ่ม
+Keluar ||| Sign out ||| 退出 ||| ออกจากระบบ
+Kamera CCTV ||| CCTV cameras ||| CCTV 摄像头 ||| กล้อง CCTV
+Semua kamera ||| All cameras ||| 所有摄像头 ||| กล้องทั้งหมด
+Pilih kamera yang mau dipakai: kamera di perangkat ini, atau kamera CCTV sekolah. ||| Choose which camera to use: the camera on this device, or the school's CCTV cameras. ||| 请选择要使用的摄像头：本设备的摄像头，或学校的 CCTV 摄像头。 ||| เลือกกล้องที่จะใช้: กล้องของอุปกรณ์นี้ หรือกล้อง CCTV ของโรงเรียน
+Semua orang yang terlihat kamera (dan terdengar suaranya, kalau fitur Kata kasar menyala) sudah tahu dan setuju. ||| Everyone seen by the camera (and heard, if the Bad words feature is on) knows about it and agrees. ||| 所有出现在摄像头中的人（若开启脏话检测，包括被录到声音的人）均已知情并同意。 ||| ทุกคนที่ปรากฏในกล้อง (และที่ได้ยินเสียง หากเปิดฟีเจอร์คำหยาบ) ได้รับแจ้งและยินยอมแล้ว
+Mulai kamera ||| Start camera ||| 启动摄像头 ||| เปิดกล้อง
+Pilih kamera atau CCTV… ||| Choose camera or CCTV… ||| 选择摄像头或 CCTV… ||| เลือกกล้องหรือ CCTV…
+Gambar dikirim lewat internet untuk diperiksa. Suara hanya didengarkan kalau fitur Kata kasar menyala. Kalau pemeriksa menyala, potongan suara pendek bisa dikirim ke pemeriksa saat terdengar kata kasar, minta tolong, atau bunyi keras. Rekaman kejadian hanya disimpan kalau sekolah mengizinkan, dan wajahnya tidak ditutup karena dipakai sebagai bukti. Matikan kamera kalau tidak dipakai. ||| Images are sent over the internet to be checked. Sound is only listened to when the Bad words feature is on. When the checker is on, short audio clips may be sent to it when a bad word, a call for help, or a loud noise is heard. Incident recordings are only saved if the school allows it, and faces are not blurred because they serve as evidence. Turn the camera off when not in use. ||| 图像会通过互联网发送以便检查。仅在开启“脏话”功能时才会收听声音。若开启检查器，当听到脏话、呼救或巨响时，可能会把简短的音频片段发送给检查器。仅在学校允许时才会保存事件录像，且因需作为证据，人脸不会被遮挡。不使用时请关闭摄像头。 ||| ภาพจะถูกส่งผ่านอินเทอร์เน็ตเพื่อตรวจสอบ ระบบจะฟังเสียงเฉพาะเมื่อเปิดฟีเจอร์คำหยาบ หากเปิดตัวตรวจสอบ อาจส่งคลิปเสียงสั้น ๆ ไปให้เมื่อได้ยินคำหยาบ เสียงขอความช่วยเหลือ หรือเสียงดังมาก ระบบจะบันทึกวิดีโอเหตุการณ์เมื่อโรงเรียนอนุญาตเท่านั้น และไม่ปิดบังใบหน้าเพราะใช้เป็นหลักฐาน โปรดปิดกล้องเมื่อไม่ได้ใช้งาน
+Logo Sahabat Sekolah ||| Sahabat Sekolah logo ||| Sahabat Sekolah 标志 ||| โลโก้ Sahabat Sekolah
+FPS · ||| FPS · ||| FPS · ||| FPS ·
+orang ||| people ||| 人 ||| คน
+Status pemeriksa ||| Checker status ||| 检查器状态 ||| สถานะตัวตรวจสอบ
+Pemeriksa ||| Checker ||| 检查器 ||| ตัวตรวจสอบ
+Kamera ||| Camera ||| 摄像头 ||| กล้อง
+Riwayat ||| History ||| 历史记录 ||| ประวัติ
+Peringatan kata kasar dari mikrofon perangkat ini ||| Bad-word alerts from this device's microphone ||| 来自本设备麦克风的脏话提醒 ||| การแจ้งเตือนคำหยาบจากไมโครโฟนของอุปกรณ์นี้
+Kata kasar: MATI ||| Bad words: OFF ||| 脏话检测：关 ||| คำหยาบ: ปิด
+Level suara dari mikrofon ||| Sound level from the microphone ||| 麦克风音量 ||| ระดับเสียงจากไมโครโฟน
+Zona dan posisi ||| Zone and position ||| 区域与位置 ||| โซนและตำแหน่ง
+Pengaturan ||| Settings ||| 设置 ||| การตั้งค่า
+Pengguna ||| Users ||| 用户 ||| ผู้ใช้
+Akun saya ||| My account ||| 我的账户 ||| บัญชีของฉัน
+Hentikan kamera ||| Stop camera ||| 停止摄像头 ||| หยุดกล้อง
+Superadmin ||| Superadmin ||| 超级管理员 ||| ผู้ดูแลระบบสูงสุด
+KAMERA BELUM DINYALAKAN ||| CAMERA NOT STARTED ||| 摄像头尚未启动 ||| ยังไม่ได้เปิดกล้อง
+Sudah diperiksa ||| Checked ||| 已核实 ||| ตรวจสอบแล้ว
+Periksa semua ||| Check all ||| 全部核实 ||| ตรวจสอบทั้งหมด
+Senyap ||| Mute ||| 静音 ||| ปิดเสียง
+# ---- sumber kamera ----
+Sumber kamera ||| Camera source ||| 摄像头来源 ||| แหล่งกล้อง
+Tutup ||| Close ||| 关闭 ||| ปิด
+Kamera perangkat ini ||| This device's camera ||| 本设备摄像头 ||| กล้องของอุปกรณ์นี้
+Pilih kamera ||| Choose camera ||| 选择摄像头 ||| เลือกกล้อง
+Pakai kamera ini ||| Use this camera ||| 使用此摄像头 ||| ใช้กล้องนี้
+Kamera tambahan di perangkat ini ||| Extra cameras on this device ||| 本设备上的附加摄像头 ||| กล้องเพิ่มเติมบนอุปกรณ์นี้
+Laptop dengan kamera internal dan kamera USB, atau beberapa kamera USB: tiap kamera dinilai terpisah dan tampil di layar. Di HP biasanya hanya satu kamera yang bisa menyala; untuk menambah kamera dari HP lain, buka situs ini di HP itu lalu masuk dengan akun yang sama. ||| A laptop with a built-in camera and a USB camera, or several USB cameras: each camera is assessed separately and shown on screen. On a phone usually only one camera can run; to add a camera from another phone, open this site on that phone and sign in with the same account. ||| 带内置摄像头和 USB 摄像头的笔记本电脑，或多个 USB 摄像头：每个摄像头单独分析并显示在屏幕上。手机通常只能开启一个摄像头；若要添加其他手机的摄像头，请在那部手机上打开本网站并使用同一账户登录。 ||| แล็ปท็อปที่มีกล้องในตัวและกล้อง USB หรือกล้อง USB หลายตัว: แต่ละกล้องจะถูกประเมินแยกกันและแสดงบนหน้าจอ บนมือถือมักเปิดได้เพียงกล้องเดียว หากต้องการเพิ่มกล้องจากมือถือเครื่องอื่น ให้เปิดเว็บไซต์นี้บนเครื่องนั้นแล้วเข้าสู่ระบบด้วยบัญชีเดียวกัน
+Di HP, kamera depan dan kamera belakang jadi dua pilihan. ||| On a phone, the front and rear cameras are two separate options. ||| 在手机上，前置和后置摄像头是两个独立选项。 ||| บนมือถือ กล้องหน้าและกล้องหลังเป็นสองตัวเลือกแยกกัน
+Tampilan dan suara perangkat ini ||| Display and sound of this device ||| 本设备的显示与声音 ||| การแสดงผลและเสียงของอุปกรณ์นี้
+Mikrofon (untuk Kata kasar) ||| Microphone (for Bad words) ||| 麦克风（用于脏话检测） ||| ไมโครโฟน (สำหรับคำหยาบ)
+Balik gambar kiri-kanan (kalau gambarnya terlihat seperti cermin). Berlaku setelah kamera dinyalakan lagi. ||| Flip the image left-right (if it looks like a mirror). Applies after the camera is restarted. ||| 左右翻转图像（如果画面像镜子一样）。重新启动摄像头后生效。 ||| กลับภาพซ้าย-ขวา (หากภาพดูเหมือนกระจก) มีผลหลังจากเปิดกล้องใหม่
+Volume alarm: ||| Alarm volume: ||| 警报音量： ||| ระดับเสียงสัญญาณเตือน:
+Coba bunyi ||| Test sound ||| 试听 ||| ทดสอบเสียง
+Pilihan ini diingat di perangkat ini. ||| These choices are remembered on this device. ||| 这些选择会保存在本设备上。 ||| ระบบจะจำตัวเลือกเหล่านี้ไว้บนอุปกรณ์นี้
+Kamera CCTV sekolah ||| School CCTV cameras ||| 学校 CCTV 摄像头 ||| กล้อง CCTV ของโรงเรียน
+Belum ada kamera CCTV yang tersambung. Kamera CCTV disambungkan lewat satu program kecil bernama ||| No CCTV camera is connected yet. CCTV cameras are connected through a small program called ||| 尚未连接任何 CCTV 摄像头。CCTV 摄像头通过一个名为 ||| ยังไม่มีกล้อง CCTV ที่เชื่อมต่อ กล้อง CCTV เชื่อมต่อผ่านโปรแกรมเล็ก ๆ ชื่อ
+Penyambung ||| Connector ||| 连接器 ||| ตัวเชื่อมต่อ
+yang dipasang di komputer sekolah. Sandi kamera disimpan di komputer itu. ||| installed on the school computer. Camera passwords are stored on that computer. ||| 的小程序接入，该程序安装在学校的电脑上。摄像头密码保存在那台电脑中。 ||| ที่ติดตั้งบนคอมพิวเตอร์ของโรงเรียน รหัสผ่านกล้องจะถูกเก็บไว้ในคอมพิวเตอร์เครื่องนั้น
+Tambah atau atur kamera CCTV ||| Add or manage CCTV cameras ||| 添加或管理 CCTV 摄像头 ||| เพิ่มหรือจัดการกล้อง CCTV
+Kamera dicari oleh Penyambung di komputer sekolah. Sandi kamera yang kamu ketik di sini dikirim lewat jalur aman ke komputer itu dan tidak disimpan di internet. ||| Cameras are searched for by the Connector on the school computer. The camera password you type here is sent over a secure channel to that computer and is not stored on the internet. ||| 摄像头由学校电脑上的连接器搜索。您在此输入的摄像头密码通过安全通道发送到那台电脑，不会存储在互联网上。 ||| ตัวเชื่อมต่อบนคอมพิวเตอร์ของโรงเรียนจะค้นหากล้อง รหัสผ่านกล้องที่คุณพิมพ์ที่นี่จะถูกส่งผ่านช่องทางที่ปลอดภัยไปยังคอมพิวเตอร์เครื่องนั้น และไม่ถูกเก็บไว้บนอินเทอร์เน็ต
+Penyambung (komputer sekolah) ||| Connector (school computer) ||| 连接器（学校电脑） ||| ตัวเชื่อมต่อ (คอมพิวเตอร์โรงเรียน)
+Kamera yang sudah terdaftar ||| Registered cameras ||| 已登记的摄像头 ||| กล้องที่ลงทะเบียนแล้ว
+Tambah kamera ||| Add camera ||| 添加摄像头 ||| เพิ่มกล้อง
+Cara menambah kamera ||| How to add a camera ||| 添加摄像头的方式 ||| วิธีเพิ่มกล้อง
+Cari otomatis ||| Search automatically ||| 自动搜索 ||| ค้นหาอัตโนมัติ
+Pilih merek kamera ||| Choose camera brand ||| 选择摄像头品牌 ||| เลือกยี่ห้อกล้อง
+Ketik alamat kamera ||| Type camera address ||| 输入摄像头地址 ||| พิมพ์ที่อยู่กล้อง
+Mencari kamera di jaringan sekolah. Kalau kameramu tidak ketemu, coba ||| Searching for cameras on the school network. If your camera is not found, try ||| 正在学校网络中搜索摄像头。如果找不到您的摄像头，请尝试 ||| กำลังค้นหากล้องในเครือข่ายโรงเรียน หากไม่พบกล้องของคุณ ให้ลอง
+Cari kamera ||| Find cameras ||| 搜索摄像头 ||| ค้นหากล้อง
+Nama kamera ||| Camera name ||| 摄像头名称 ||| ชื่อกล้อง
+misalnya Lorong lantai 1 ||| e.g. 1st floor corridor ||| 例如：一楼走廊 ||| เช่น ทางเดินชั้น 1
+Merek ||| Brand ||| 品牌 ||| ยี่ห้อ
+Alamat kamera (angka, misalnya 192.168.1.64) ||| Camera address (numbers, e.g. 192.168.1.64) ||| 摄像头地址（数字，例如 192.168.1.64） ||| ที่อยู่กล้อง (ตัวเลข เช่น 192.168.1.64)
+Nomor jalur (biarkan kosong kalau tidak tahu) ||| Channel number (leave empty if unsure) ||| 通道号（不确定请留空） ||| หมายเลขช่อง (เว้นว่างไว้หากไม่ทราบ)
+Nomor kamera di alat rekam ||| Camera number on the recorder ||| 录像机上的摄像头编号 ||| หมายเลขกล้องบนเครื่องบันทึก
+1 atau 1-4 ||| 1 or 1-4 ||| 1 或 1-4 ||| 1 หรือ 1-4
+Nomor kamera di alat rekam (kamera biasa: 1) ||| Camera number on the recorder (regular camera: 1) ||| 录像机上的摄像头编号（普通摄像头：1） ||| หมายเลขกล้องบนเครื่องบันทึก (กล้องทั่วไป: 1)
+Alamat kamera lengkap (diawali rtsp://) ||| Full camera address (starts with rtsp://) ||| 完整的摄像头地址（以 rtsp:// 开头） ||| ที่อยู่กล้องแบบเต็ม (ขึ้นต้นด้วย rtsp://)
+Nama pengguna ||| Username ||| 用户名 ||| ชื่อผู้ใช้
+Gambar ringan (disarankan, lebih lancar) ||| Light video (recommended, smoother) ||| 轻量画面（推荐，更流畅） ||| ภาพแบบเบา (แนะนำ ลื่นกว่า)
+Pakai juga suara dari kamera ini untuk mendengar kata kasar (mikrofon kamera harus aktif) ||| Also use this camera's sound to listen for bad words (the camera microphone must be on) ||| 同时使用此摄像头的声音检测脏话（摄像头麦克风必须开启） ||| ใช้เสียงจากกล้องนี้เพื่อฟังคำหยาบด้วย (ต้องเปิดไมโครโฟนของกล้อง)
+Cuplikan dari kamera ||| Snapshot from the camera ||| 摄像头截图 ||| ภาพนิ่งจากกล้อง
+Coba sambungkan ||| Test connection ||| 测试连接 ||| ทดสอบการเชื่อมต่อ
+Simpan kamera ||| Save camera ||| 保存摄像头 ||| บันทึกกล้อง
+Sensor WiFi (opsional) ||| WiFi sensor (optional) ||| WiFi 传感器（可选） ||| เซ็นเซอร์ WiFi (ไม่บังคับ)
+Sensor WiFi adalah papan kecil yang bisa merasakan ada orang bergerak di dekatnya lewat sinyal WiFi, tanpa kamera. ||| A WiFi sensor is a small board that can sense people moving nearby through WiFi signals, without a camera. ||| WiFi 传感器是一块小型电路板，可通过 WiFi 信号感知附近有人移动，无需摄像头。 ||| เซ็นเซอร์ WiFi คือแผงวงจรขนาดเล็กที่รับรู้การเคลื่อนไหวของคนใกล้ ๆ ผ่านสัญญาณ WiFi โดยไม่ต้องใช้กล้อง
+Boleh tidak dipakai ||| Optional ||| 可以不使用 ||| ไม่ใช้ก็ได้
+: kamera dan alarm tetap jalan seperti biasa. Setiap papan punya ||| : cameras and alarms keep working as usual. Every board has a ||| ：摄像头和警报照常工作。每块电路板都有一个 ||| : กล้องและสัญญาณเตือนทำงานตามปกติ แต่ละแผงมี
+nomor papan ||| board number ||| 板号 ||| หมายเลขแผง
+supaya mudah dikenali. ||| so it is easy to recognise. ||| 以便识别。 ||| เพื่อให้จำแนกได้ง่าย
+Papan yang sudah dipasang ||| Installed boards ||| 已安装的电路板 ||| แผงที่ติดตั้งแล้ว
+Cari papan ||| Find boards ||| 搜索电路板 ||| ค้นหาแผง
+Pasang papan baru ||| Install a new board ||| 安装新电路板 ||| ติดตั้งแผงใหม่
+Sambungkan Penyambung baru ||| Connect a new Connector ||| 连接新的连接器 ||| เชื่อมต่อตัวเชื่อมต่อใหม่
+Kode dari layar Penyambung ||| Code from the Connector screen ||| 连接器屏幕上的代码 ||| รหัสจากหน้าจอตัวเชื่อมต่อ
+mis. K7M4QX2P ||| e.g. K7M4QX2P ||| 例如 K7M4QX2P ||| เช่น K7M4QX2P
+Sambungkan ||| Connect ||| 连接 ||| เชื่อมต่อ
+# ---- riwayat ----
+Riwayat kejadian ||| Incident history ||| 事件历史 ||| ประวัติเหตุการณ์
+Saring menurut kamera ||| Filter by camera ||| 按摄像头筛选 ||| กรองตามกล้อง
+Belum ada kejadian tercatat. ||| No incidents recorded yet. ||| 尚无事件记录。 ||| ยังไม่มีเหตุการณ์ที่บันทึกไว้
+membantu melihat ulang. Keputusan tetap di tangan guru. ||| helps you review. The decision always stays with the teacher. ||| 协助回看，最终决定权始终在教师手中。 ||| ช่วยให้ดูย้อนหลังได้ การตัดสินใจเป็นของครูเสมอ
+Pilih kejadian untuk memutar klip buktinya. ||| Select an incident to play its evidence clip. ||| 选择一个事件以播放其证据视频。 ||| เลือกเหตุการณ์เพื่อเล่นคลิปหลักฐาน
+Klip bukti kejadian ||| Incident evidence clip ||| 事件证据视频 ||| คลิปหลักฐานเหตุการณ์
+Ke awal (Home) ||| To start (Home) ||| 回到开头 (Home) ||| ไปที่จุดเริ่มต้น (Home)
+Mundur satu frame (←) ||| Back one frame (←) ||| 后退一帧 (←) ||| ย้อนหนึ่งเฟรม (←)
+Putar / jeda (spasi) ||| Play / pause (space) ||| 播放 / 暂停（空格） ||| เล่น / หยุดชั่วคราว (เว้นวรรค)
+▶ Putar ||| ▶ Play ||| ▶ 播放 ||| ▶ เล่น
+Maju satu frame (→) ||| Forward one frame (→) ||| 前进一帧 (→) ||| เดินหน้าหนึ่งเฟรม (→)
+Kecepatan ||| Speed ||| 速度 ||| ความเร็ว
+Gulir atau cubit untuk memperbesar; seret untuk menggeser ||| Scroll or pinch to zoom; drag to pan ||| 滚动或双指缩放；拖动可平移 ||| เลื่อนหรือถ่างนิ้วเพื่อขยาย ลากเพื่อเลื่อนภาพ
+Ukuran asli ||| Actual size ||| 原始大小 ||| ขนาดจริง
+Garis waktu klip ||| Clip timeline ||| 视频时间轴 ||| เส้นเวลาของคลิป
+Kerangka ||| Skeleton ||| 骨架 ||| โครงร่าง
+Sorot orang terlibat ||| Highlight people involved ||| 高亮相关人员 ||| ไฮไลต์คนที่เกี่ยวข้อง
+Klip lama: kerangka sudah tergambar ||| Old clip: skeleton already drawn ||| 旧视频：骨架已绘制 ||| คลิปเก่า: วาดโครงร่างไว้แล้ว
+Kamera lain pada saat itu: ||| Other cameras at that time: ||| 当时的其他摄像头： ||| กล้องอื่นในเวลานั้น:
+Simpan gambar ||| Save image ||| 保存图片 ||| บันทึกภาพ
+Unduh MP4 ||| Download MP4 ||| 下载 MP4 ||| ดาวน์โหลด MP4
+Tindak lanjut: ||| Follow-up: ||| 后续处理： ||| การติดตามผล:
+Kejadian benar ||| Real incident ||| 属实事件 ||| เหตุการณ์จริง
+Alarm keliru ||| False alarm ||| 误报 ||| สัญญาณเตือนผิดพลาด
+Perlu tindak lanjut ||| Needs follow-up ||| 需要跟进 ||| ต้องติดตามผล
+Catatan singkat (opsional), paling banyak 300 huruf ||| Short note (optional), up to 300 characters ||| 简短备注（可选），最多 300 个字符 ||| บันทึกสั้น ๆ (ไม่บังคับ) ไม่เกิน 300 ตัวอักษร
+Simpan catatan ||| Save note ||| 保存备注 ||| บันทึกโน้ต
+Simpan klip: hidup ||| Save clips: on ||| 保存视频：开 ||| บันทึกคลิป: เปิด
+Klip disimpan hanya di laptop ini dan terhapus otomatis setelah 7 hari. ||| Clips are stored only on this laptop and are deleted automatically after 7 days. ||| 视频仅保存在这台笔记本电脑上，7 天后自动删除。 ||| คลิปถูกเก็บไว้เฉพาะในแล็ปท็อปเครื่องนี้และจะถูกลบอัตโนมัติหลัง 7 วัน
+# ---- zona dan sensor ----
+Zona pantau dan posisi kamera ||| Monitoring zone and camera position ||| 监控区域与摄像头位置 ||| โซนเฝ้าระวังและตำแหน่งกล้อง
+Posisi kamera ||| Camera position ||| 摄像头位置 ||| ตำแหน่งกล้อง
+Simpan posisi ||| Save position ||| 保存位置 ||| บันทึกตำแหน่ง
+Sensor WiFi terkait ||| Linked WiFi sensors ||| 关联的 WiFi 传感器 ||| เซ็นเซอร์ WiFi ที่เชื่อมโยง
+Hemat saat sepi: dinilai pelan (2 kali per detik) bila sensor tenang dan tidak ada orang selama 30 detik ||| Power saving when quiet: assessed slowly (2 times per second) when the sensor is calm and nobody is seen for 30 seconds ||| 安静时省电：传感器平静且 30 秒无人时降低分析频率（每秒 2 次） ||| ประหยัดพลังงานเมื่อเงียบ: ประเมินช้าลง (2 ครั้งต่อวินาที) เมื่อเซ็นเซอร์นิ่งและไม่มีคนเป็นเวลา 30 วินาที
+Saat sensor merasakan gerak, pemeriksa memindai kamera ini walau hanya ada satu orang. Kamera kembali dinilai penuh begitu ada gerak atau orang terlihat. Sensor yang belum dikalibrasi, putus, atau tanpa data membuat kamera selalu dinilai penuh. ||| When the sensor detects movement, the checker scans this camera even if there is only one person. The camera returns to full assessment as soon as there is movement or a person is seen. A sensor that is uncalibrated, disconnected, or has no data keeps the camera on full assessment. ||| 传感器感应到移动时，检查器会扫描此摄像头，即使只有一个人。一旦有移动或看到人，摄像头立即恢复完整分析。传感器未校准、断线或无数据时，摄像头始终保持完整分析。 ||| เมื่อเซ็นเซอร์รับรู้การเคลื่อนไหว ตัวตรวจสอบจะสแกนกล้องนี้แม้จะมีคนเพียงคนเดียว กล้องจะกลับมาประเมินเต็มรูปแบบทันทีที่มีการเคลื่อนไหวหรือพบคน หากเซ็นเซอร์ยังไม่ได้ปรับเทียบ หลุดการเชื่อมต่อ หรือไม่มีข้อมูล กล้องจะประเมินเต็มรูปแบบเสมอ
+Simpan sensor ||| Save sensors ||| 保存传感器 ||| บันทึกเซ็นเซอร์
+Klik sudut-sudut area yang dipantau pada gambar di bawah (minimal 3 titik). Orang yang titik tengah badannya di luar zona tidak dinilai. Tandai batasnya di lantai dengan lakban supaya pengunjung tidak masuk tanpa sengaja. Gambar di bawah satu cuplikan terakhir dari kamera, bukan siaran video. ||| Click the corners of the monitored area on the image below (at least 3 points). People whose body centre is outside the zone are not assessed. Mark the boundary on the floor with tape so visitors do not enter by accident. The image below is the latest snapshot from the camera, not a live video. ||| 在下方图像上点击被监控区域的各个角点（至少 3 个点）。身体中心在区域之外的人不会被分析。请用胶带在地面标出边界，避免访客误入。下方图像是摄像头的最新截图，并非实时视频。 ||| คลิกที่มุมของพื้นที่เฝ้าระวังบนภาพด้านล่าง (อย่างน้อย 3 จุด) คนที่จุดกึ่งกลางลำตัวอยู่นอกโซนจะไม่ถูกประเมิน ควรทำเครื่องหมายขอบเขตบนพื้นด้วยเทปเพื่อไม่ให้ผู้มาเยือนเข้าไปโดยไม่ตั้งใจ ภาพด้านล่างเป็นภาพนิ่งล่าสุดจากกล้อง ไม่ใช่วิดีโอสด
+Cuplikan kamera; klik untuk menambah titik zona ||| Camera snapshot; click to add zone points ||| 摄像头截图；点击以添加区域点 ||| ภาพนิ่งจากกล้อง คลิกเพื่อเพิ่มจุดของโซน
+Zona pantau ||| Monitoring zone ||| 监控区域 ||| โซนเฝ้าระวัง
+0 titik ||| 0 points ||| 0 个点 ||| 0 จุด
+Hapus titik terakhir ||| Remove last point ||| 删除最后一个点 ||| ลบจุดสุดท้าย
+Seluruh gambar ||| Whole image ||| 整个画面 ||| ทั้งภาพ
+Simpan zona ||| Save zone ||| 保存区域 ||| บันทึกโซน
+# ---- pemeriksa ----
+Memuat… ||| Loading… ||| 加载中… ||| กำลังโหลด…
+Cara menyalakan. ||| How to turn it on. ||| 开启方法。 ||| วิธีเปิดใช้งาน
+Admin sekolah: Pengaturan, nyalakan Simpan klip lalu Aktifkan pemeriksa kedua (butuh persetujuan orang tua). Server juga harus punya kunci layanan pemeriksa (chip pemeriksa di baris atas menunjukkan bila belum). ||| School admin: Settings, turn on Save clips, then Enable the second checker (parental consent required). The server must also have the checker service key (the checker chip in the top row shows if it is missing). ||| 学校管理员：设置 → 开启“保存视频” → 启用第二检查器（需要家长同意）。服务器也必须配置检查器服务密钥（顶部的检查器标签会提示是否缺失）。 ||| ผู้ดูแลโรงเรียน: การตั้งค่า เปิดบันทึกคลิป แล้วเปิดตัวตรวจสอบที่สอง (ต้องได้รับความยินยอมจากผู้ปกครอง) เซิร์ฟเวอร์ต้องมีคีย์บริการตัวตรวจสอบด้วย (ชิปตัวตรวจสอบที่แถวบนจะแสดงหากยังไม่มี)
+Yang dikirim: beberapa gambar dengan kepala dipikselkan, teks ucapan, dan potongan suara pendek (paling lama 10 detik) saat ada pemicu. ||| What is sent: a few images with heads pixelated, speech text, and short audio clips (10 seconds at most) when triggered. ||| 发送的内容：若干头部已马赛克的图像、语音文字，以及触发时的简短音频片段（最长 10 秒）。 ||| สิ่งที่ส่ง: ภาพไม่กี่ภาพที่ทำให้ศีรษะเป็นพิกเซล ข้อความจากคำพูด และคลิปเสียงสั้น ๆ (ไม่เกิน 10 วินาที) เมื่อมีเหตุกระตุ้น
+Di versi cloud cara pemeriksa dipakai diatur superadmin. Bila pemeriksa yang memutuskan, alarm dari model kita menunggu jawaban pemeriksa beberapa detik dan hanya dibatalkan bila pemeriksa yakin itu bukan kekerasan; bila pemeriksa gagal, terlambat, atau ragu, alarm tetap berbunyi. Pemeriksa juga memeriksa kamera saat ada beberapa orang bergerak, dan bisa membunyikan alarm yang terlewat oleh model kita. ||| In the cloud version, how the checker is used is set by the superadmin. When the checker decides, an alarm from our model waits a few seconds for the checker's answer and is only cancelled if the checker is sure it is not violence; if the checker fails, is late, or is unsure, the alarm still sounds. The checker also reviews the camera when several people are moving, and can sound an alarm our model missed. ||| 在云端版本中，检查器的使用方式由超级管理员设置。当由检查器决定时，我们模型发出的警报会等待检查器几秒钟的答复，只有检查器确定不是暴力时才会取消；若检查器失败、超时或不确定，警报仍会响起。检查器还会在多人移动时复查摄像头，并可对我们模型漏掉的情况发出警报。 ||| ในเวอร์ชันคลาวด์ ผู้ดูแลระบบสูงสุดเป็นผู้กำหนดวิธีใช้ตัวตรวจสอบ เมื่อให้ตัวตรวจสอบเป็นผู้ตัดสิน สัญญาณเตือนจากโมเดลของเราจะรอคำตอบจากตัวตรวจสอบไม่กี่วินาที และจะยกเลิกก็ต่อเมื่อตัวตรวจสอบมั่นใจว่าไม่ใช่ความรุนแรง หากตัวตรวจสอบล้มเหลว ช้า หรือไม่แน่ใจ สัญญาณเตือนจะดังตามเดิม ตัวตรวจสอบยังตรวจกล้องเมื่อมีหลายคนเคลื่อนไหว และสามารถส่งสัญญาณเตือนที่โมเดลของเราพลาดได้
+Terapkan mode ||| Apply mode ||| 应用模式 ||| ใช้โหมด
+Pemeriksaan keselamatan ||| Safety check ||| 安全检查 ||| การตรวจสอบความปลอดภัย
+Pendapat terbaru ||| Latest opinions ||| 最新意见 ||| ความเห็นล่าสุด
+Belum ada pendapat pemeriksa. ||| No checker opinions yet. ||| 暂无检查器意见。 ||| ยังไม่มีความเห็นจากตัวตรวจสอบ
+# ---- pengaturan sekolah ----
+Pengaturan sekolah ||| School settings ||| 学校设置 ||| การตั้งค่าโรงเรียน
+Simpan rekaman kejadian sebagai bukti (wajah tidak ditutup; rekaman suara kata kasar dan pendapat pemeriksa ikut menyala) ||| Save incident recordings as evidence (faces are not covered; bad-word audio recording and checker opinions are turned on too) ||| 将事件录像保存为证据（不遮挡人脸；脏话录音和检查器意见也会一并开启） ||| บันทึกวิดีโอเหตุการณ์เป็นหลักฐาน (ไม่ปิดบังใบหน้า การบันทึกเสียงคำหยาบและความเห็นของตัวตรวจสอบจะเปิดไปด้วย)
+Alarm kembali normal otomatis setelah 5 detik ||| Alarm returns to normal automatically after 5 seconds ||| 警报 5 秒后自动恢复正常 ||| สัญญาณเตือนกลับสู่ปกติอัตโนมัติหลัง 5 วินาที
+(bila tidak dicentang, alarm ditahan sampai guru klik "Sudah diperiksa" atau menekan Spasi) ||| (if unchecked, the alarm stays on until a teacher clicks "Checked" or presses Space) ||| （若不勾选，警报将一直保持，直到教师点击“已核实”或按空格键） ||| (หากไม่ติ๊ก สัญญาณเตือนจะค้างไว้จนกว่าครูจะคลิก "ตรวจสอบแล้ว" หรือกดเว้นวรรค)
+Rekam suara beberapa detik di sekitar kata kasar (terdengar saat klip diputar ulang) ||| Record a few seconds of sound around bad words (audible when the clip is replayed) ||| 录下脏话前后几秒的声音（回放视频时可听到） ||| บันทึกเสียงไม่กี่วินาทีรอบคำหยาบ (ได้ยินเมื่อเล่นคลิปซ้ำ)
+Hapus klip setelah ||| Delete clips after ||| 在以下天数后删除视频 ||| ลบคลิปหลังจาก
+hari ||| days ||| 天 ||| วัน
+Orang tua siswa sudah menyetujui (wajib untuk menyimpan klip dengan wajah terlihat, merekam suara di sekitar kata kasar, dan mengirim gambar berkepala terpikselkan, teks ucapan, dan potongan suara pendek ke mitra pemrosesan sistem kami). ||| Students' parents have given consent (required to save clips with visible faces, record sound around bad words, and send images with pixelated heads, speech text, and short audio clips to our system's processing partner). ||| 学生家长已同意（保存可见人脸的视频、录制脏话前后的声音，以及将头部已马赛克的图像、语音文字和简短音频片段发送给本系统的处理合作方，均须此项同意）。 ||| ผู้ปกครองของนักเรียนให้ความยินยอมแล้ว (จำเป็นสำหรับการบันทึกคลิปที่เห็นใบหน้า การบันทึกเสียงรอบคำหยาบ และการส่งภาพที่ทำศีรษะเป็นพิกเซล ข้อความคำพูด และคลิปเสียงสั้นไปยังพันธมิตรประมวลผลของระบบเรา)
+Simpan pengaturan ||| Save settings ||| 保存设置 ||| บันทึกการตั้งค่า
+Pemeriksa kedua (opsional) ||| Second checker (optional) ||| 第二检查器（可选） ||| ตัวตรวจสอบที่สอง (ไม่บังคับ)
+Beberapa gambar dari kamera dikirim ke mitra pemrosesan sistem kami untuk dinilai: saat model kita mendeteksi kekerasan, saat ada beberapa orang bergerak, dan saat 4 orang atau lebih berkumpul berdekatan. Kepala semua orang di gambar dipikselkan lebih dulu, dan gambar yang kepalanya tidak bisa dipastikan tidak dikirim. Cara pemeriksa dipakai diatur superadmin: pemeriksa bisa ikut memutuskan alarm (bila pemeriksa gagal atau ragu, alarm tetap berbunyi). Jawaban pemeriksa disimpan bersama kerangka tubuh (tanpa gambar) untuk melatih model kita. Pemeriksa juga ||| A few images from the camera are sent to our system's processing partner for assessment: when our model detects violence, when several people are moving, and when 4 or more people gather close together. The heads of everyone in the image are pixelated first, and images in which heads cannot be confirmed are not sent. How the checker is used is set by the superadmin: the checker can take part in deciding alarms (if the checker fails or is unsure, the alarm still sounds). The checker's answers are stored together with body skeletons (no images) to train our model. The checker also ||| 部分摄像头图像会发送给本系统的处理合作方进行评估：当我们的模型检测到暴力、多人移动，或 4 人及以上聚集时。图像中所有人的头部都会先做马赛克处理，无法确认头部的图像不会发送。检查器的使用方式由超级管理员设置：检查器可参与决定警报（若检查器失败或不确定，警报仍会响起）。检查器的答复会与人体骨架（不含图像）一起保存，用于训练我们的模型。检查器还会 ||| ภาพบางส่วนจากกล้องจะถูกส่งไปยังพันธมิตรประมวลผลของระบบเราเพื่อประเมิน เมื่อโมเดลของเราตรวจพบความรุนแรง เมื่อมีหลายคนเคลื่อนไหว และเมื่อมีคน 4 คนขึ้นไปรวมกลุ่มใกล้กัน ศีรษะของทุกคนในภาพจะถูกทำเป็นพิกเซลก่อน และภาพที่ยืนยันศีรษะไม่ได้จะไม่ถูกส่ง ผู้ดูแลระบบสูงสุดเป็นผู้กำหนดวิธีใช้ตัวตรวจสอบ ตัวตรวจสอบอาจร่วมตัดสินสัญญาณเตือน (หากล้มเหลวหรือไม่แน่ใจ สัญญาณเตือนจะดังตามเดิม) คำตอบของตัวตรวจสอบจะถูกเก็บพร้อมโครงร่างร่างกาย (ไม่มีภาพ) เพื่อฝึกโมเดลของเรา ตัวตรวจสอบยัง
+mendengar ||| listens to ||| 收听 ||| ฟัง
+potongan suara pendek (paling lama 10 detik) saat terdengar kata kasar, kata minta tolong, atau bunyi keras mendadak, dan membaca teks percakapan tiap 15 detik untuk mencari ejekan, ancaman, atau pengucilan. Teks ucapan dan jawaban pemeriksa disimpan untuk melatih model kita; suaranya tidak. Butuh Simpan klip aktif. ||| short audio clips (10 seconds at most) when a bad word, a call for help, or a sudden loud noise is heard, and reads the conversation text every 15 seconds to look for teasing, threats, or exclusion. Speech text and the checker's answers are stored to train our model; the audio is not. Requires Save clips to be on. ||| 当听到脏话、呼救或突然的巨响时的简短音频片段（最长 10 秒），并每 15 秒阅读一次对话文字，以发现嘲笑、威胁或排挤。语音文字和检查器的答复会被保存用于训练我们的模型；音频不会保存。需要开启“保存视频”。 ||| คลิปเสียงสั้น ๆ (ไม่เกิน 10 วินาที) เมื่อได้ยินคำหยาบ คำขอความช่วยเหลือ หรือเสียงดังกะทันหัน และอ่านข้อความสนทนาทุก 15 วินาทีเพื่อหาการล้อเลียน การข่มขู่ หรือการกีดกัน ข้อความคำพูดและคำตอบของตัวตรวจสอบจะถูกเก็บเพื่อฝึกโมเดลของเรา แต่เสียงจะไม่ถูกเก็บ ต้องเปิดบันทึกคลิปไว้
+Aktifkan pemeriksa kedua ||| Enable the second checker ||| 启用第二检查器 ||| เปิดใช้ตัวตรวจสอบที่สอง
+Orang tua siswa sudah menyetujui gambar (kepala terpikselkan), teks ucapan, dan potongan suara pendek dikirim ke mitra pemrosesan sistem kami. ||| Students' parents have consented to images (heads pixelated), speech text, and short audio clips being sent to our system's processing partner. ||| 学生家长已同意将图像（头部已马赛克）、语音文字和简短音频片段发送给本系统的处理合作方。 ||| ผู้ปกครองของนักเรียนยินยอมให้ส่งภาพ (ศีรษะเป็นพิกเซล) ข้อความคำพูด และคลิปเสียงสั้นไปยังพันธมิตรประมวลผลของระบบเรา
+Simpan pengaturan pemeriksa ||| Save checker settings ||| 保存检查器设置 ||| บันทึกการตั้งค่าตัวตรวจสอบ
+Notifikasi WhatsApp ||| WhatsApp notifications ||| WhatsApp 通知 ||| การแจ้งเตือน WhatsApp
+Otomatis saat ada alarm jatuh, indikasi kekerasan (bully), kata kasar atau bullying verbal, suara darurat (teriakan, tangisan, minta tolong), atau kerumunan mencurigakan, pesan singkat dikirim ke nomor guru ini lewat Fonnte (jenis kejadian, kamera atau sumber suara, waktu, dan nama siswa yang wajahnya dikenali bila data wajah diisi superadmin: tanpa gambar, tanpa kata yang diucapkan). Satu pesan per kamera dan jenis tiap menit (kata kasar tiap 2 menit). ||| Automatically, when there is a fall alarm, signs of violence (bullying), bad words or verbal bullying, an emergency sound (screaming, crying, calling for help), or a suspicious crowd, a short message is sent to these teacher numbers through Fonnte (incident type, camera or sound source, time, and the name of any student whose face is recognised if face data was entered by the superadmin: no images, no spoken words). One message per camera and type per minute (bad words every 2 minutes). ||| 当出现跌倒警报、暴力（欺凌）迹象、脏话或言语欺凌、紧急声音（尖叫、哭泣、呼救）或可疑人群聚集时，系统会自动通过 Fonnte 向这些教师号码发送简短消息（事件类型、摄像头或声音来源、时间，以及超级管理员录入人脸数据后识别出的学生姓名：不含图像，不含说话内容）。每个摄像头每种类型每分钟一条消息（脏话每 2 分钟一条）。 ||| เมื่อมีสัญญาณเตือนการล้ม สัญญาณความรุนแรง (การรังแก) คำหยาบหรือการรังแกด้วยวาจา เสียงฉุกเฉิน (กรีดร้อง ร้องไห้ ขอความช่วยเหลือ) หรือกลุ่มคนน่าสงสัย ระบบจะส่งข้อความสั้นไปยังหมายเลขครูเหล่านี้ผ่าน Fonnte โดยอัตโนมัติ (ประเภทเหตุการณ์ กล้องหรือแหล่งเสียง เวลา และชื่อนักเรียนที่จดจำใบหน้าได้หากผู้ดูแลระบบสูงสุดกรอกข้อมูลใบหน้า: ไม่มีภาพ ไม่มีเนื้อหาที่พูด) ส่งหนึ่งข้อความต่อกล้องและประเภทต่อนาที (คำหยาบทุก 2 นาที)
+Kirim notifikasi alarm ke WhatsApp ||| Send alarm notifications to WhatsApp ||| 将警报通知发送到 WhatsApp ||| ส่งการแจ้งเตือนสัญญาณเตือนไปยัง WhatsApp
+Nomor penerima (maks. 5, satu per baris) ||| Recipient numbers (max. 5, one per line) ||| 接收号码（最多 5 个，每行一个） ||| หมายเลขผู้รับ (สูงสุด 5 หมายเลข บรรทัดละหนึ่ง)
+Simpan nomor ||| Save numbers ||| 保存号码 ||| บันทึกหมายเลข
+Kirim pesan tes ||| Send test message ||| 发送测试消息 ||| ส่งข้อความทดสอบ
+Perubahan berlaku untuk sesi kamera berikutnya setelah semua kamera sekolah berhenti. ||| Changes apply to the next camera session after all of the school's cameras have stopped. ||| 更改将在学校所有摄像头停止后，于下一次摄像头会话生效。 ||| การเปลี่ยนแปลงมีผลกับเซสชันกล้องครั้งถัดไป หลังจากกล้องทั้งหมดของโรงเรียนหยุดทำงาน
+# ---- panel superadmin, pengguna, akun saya ----
+Buka atau tutup menu ||| Open or close menu ||| 打开或关闭菜单 ||| เปิดหรือปิดเมนู
+Menu superadmin ||| Superadmin menu ||| 超级管理员菜单 ||| เมนูผู้ดูแลระบบสูงสุด
+Buat akun baru ||| Create a new account ||| 创建新账户 ||| สร้างบัญชีใหม่
+Akun baru berisi satu admin sekolah. Guru dan admin tambahan dibuat di menu Pengguna atau oleh admin sekolahnya sendiri. ||| A new account contains one school admin. Teachers and extra admins are created in the Users menu or by the school's own admin. ||| 新账户包含一名学校管理员。教师和额外的管理员可在“用户”菜单中创建，或由该学校自己的管理员创建。 ||| บัญชีใหม่มีผู้ดูแลโรงเรียนหนึ่งคน ครูและผู้ดูแลเพิ่มเติมสร้างได้ในเมนูผู้ใช้ หรือโดยผู้ดูแลของโรงเรียนนั้นเอง
+Nama akun ||| Account name ||| 账户名称 ||| ชื่อบัญชี
+Kamera Kelas 7A ||| Class 7A Camera ||| 7A 班摄像头 ||| กล้องห้อง ม.1/1
+Email admin ||| Admin email ||| 管理员邮箱 ||| อีเมลผู้ดูแล
+Grup ||| Group ||| 分组 ||| กลุ่ม
+Buat akun ||| Create account ||| 创建账户 ||| สร้างบัญชี
+Tiga tingkat: superadmin, admin sekolah, dan guru. Admin sekolah mengatur semua di sekolahnya (termasuk akun admin dan guru). Guru hanya membuka: melihat kamera dan Riwayat serta memeriksa alarm. ||| Three levels: superadmin, school admin, and teacher. A school admin manages everything in their school (including admin and teacher accounts). A teacher can only view: see the cameras and History and check alarms. ||| 三个级别：超级管理员、学校管理员和教师。学校管理员管理本校的一切（包括管理员和教师账户）。教师只能查看：查看摄像头和历史记录并核实警报。 ||| สามระดับ: ผู้ดูแลระบบสูงสุด ผู้ดูแลโรงเรียน และครู ผู้ดูแลโรงเรียนจัดการทุกอย่างในโรงเรียนของตน (รวมบัญชีผู้ดูแลและครู) ครูเปิดดูได้อย่างเดียว: ดูกล้องและประวัติ และตรวจสอบสัญญาณเตือน
+Akun dalam satu grup dipantau sebagai satu sistem: kamera dan Riwayat semua anggota tampil di halaman tiap anggota, dan notifikasi WhatsApp dikirim ke nomor semua anggota. Akun tanpa grup tetap terpisah. Grup bukan tingkat hak akses; hak akses hanya superadmin, admin sekolah, dan guru. ||| Accounts in one group are monitored as a single system: the cameras and History of all members appear on each member's page, and WhatsApp notifications go to the numbers of all members. Accounts without a group stay separate. A group is not an access level; access levels are only superadmin, school admin, and teacher. ||| 同一分组内的账户作为一个系统统一监控：所有成员的摄像头和历史记录会显示在每个成员的页面上，WhatsApp 通知会发送到所有成员的号码。未分组的账户保持独立。分组不是权限级别；权限级别只有超级管理员、学校管理员和教师。 ||| บัญชีในกลุ่มเดียวกันจะถูกเฝ้าระวังเป็นระบบเดียว: กล้องและประวัติของสมาชิกทั้งหมดแสดงบนหน้าของสมาชิกแต่ละคน และการแจ้งเตือน WhatsApp ส่งไปยังหมายเลขของสมาชิกทุกคน บัญชีที่ไม่มีกลุ่มยังแยกจากกัน กลุ่มไม่ใช่ระดับสิทธิ์ ระดับสิทธิ์มีเพียงผู้ดูแลระบบสูงสุด ผู้ดูแลโรงเรียน และครู
+Nama grup baru ||| New group name ||| 新分组名称 ||| ชื่อกลุ่มใหม่
+Buat grup ||| Create group ||| 创建分组 ||| สร้างกลุ่ม
+Selama model kita belajar, pemeriksa kedua yang ikut memutuskan alarm. Tiap jawabannya disimpan sebagai bahan latih (kerangka tubuh dan label, tanpa gambar). Cara pemeriksa dipakai diatur per akun di menu Akun sekolah; pemeriksa hanya berjalan di akun yang admin-nya menyalakan pemeriksa kedua dan Simpan rekaman. ||| While our model is learning, the second checker takes part in deciding alarms. Each of its answers is stored as training material (body skeleton and label, no images). How the checker is used is set per account in the School accounts menu; the checker only runs on accounts whose admin has turned on the second checker and Save recordings. ||| 在我们的模型学习期间，由第二检查器参与决定警报。它的每次答复都会保存为训练素材（人体骨架和标签，不含图像）。检查器的使用方式在“学校账户”菜单中按账户设置；只有管理员已开启第二检查器和“保存录像”的账户才会运行检查器。 ||| ระหว่างที่โมเดลของเรากำลังเรียนรู้ ตัวตรวจสอบที่สองจะร่วมตัดสินสัญญาณเตือน คำตอบแต่ละครั้งจะถูกเก็บเป็นข้อมูลฝึก (โครงร่างร่างกายและป้ายกำกับ ไม่มีภาพ) วิธีใช้ตัวตรวจสอบกำหนดต่อบัญชีในเมนูบัญชีโรงเรียน ตัวตรวจสอบจะทำงานเฉพาะบัญชีที่ผู้ดูแลเปิดตัวตรวจสอบที่สองและบันทึกวิดีโอ
+Tiap malam pukul 02.00 WIB server melatih ulang penilai kekerasan dari jawaban pemeriksa yang yakin. Data 7 hari terakhir tidak ikut dilatih, dipakai untuk menguji. Model baru hanya bisa dipasang bila lolos gerbang: di tiap uji lama, kekerasan yang terdeteksi tidak boleh turun dan alarm keliru tidak boleh naik, dan di data sekolah harus lebih cocok dengan pemeriksa. Tidak ada yang terpasang sendiri. ||| Every night at 02:00 WIB the server retrains the violence assessor from the checker's confident answers. The last 7 days of data are not used for training; they are used for testing. A new model can only be installed if it passes the gate: on each old test, detected violence must not drop and false alarms must not rise, and on the school's data it must agree more with the checker. Nothing installs by itself. ||| 服务器每晚 02:00 WIB 根据检查器有把握的答复重新训练暴力评估模型。最近 7 天的数据不参与训练，用于测试。新模型只有通过关卡才能安装：在每项旧测试中，检测到的暴力不得减少，误报不得增加，并且在学校数据上必须与检查器更一致。没有任何模型会自动安装。 ||| ทุกคืนเวลา 02:00 น. (WIB) เซิร์ฟเวอร์จะฝึกตัวประเมินความรุนแรงใหม่จากคำตอบที่มั่นใจของตัวตรวจสอบ ข้อมูล 7 วันล่าสุดไม่ใช้ฝึก แต่ใช้ทดสอบ โมเดลใหม่ติดตั้งได้ก็ต่อเมื่อผ่านเกณฑ์: ในการทดสอบเดิมทุกชุด ความรุนแรงที่ตรวจพบต้องไม่ลดลงและสัญญาณเตือนผิดพลาดต้องไม่เพิ่มขึ้น และบนข้อมูลของโรงเรียนต้องสอดคล้องกับตัวตรวจสอบมากขึ้น ไม่มีโมเดลใดติดตั้งเอง
+Latih sekarang ||| Train now ||| 立即训练 ||| ฝึกตอนนี้
+Kembalikan model sebelumnya ||| Restore previous model ||| 恢复上一个模型 ||| คืนค่าโมเดลก่อนหน้า
+Nama siswa yang wajahnya terdaftar tampil saat guru mengeklik orang di kamera yang diperbesar, di Riwayat, dan di pesan WhatsApp kejadian. Wajah dikenali di server sendiri (tidak dikirim ke layanan lain). Data wajah satu akun dipakai juga oleh anggota lain satu grup. Bila wajah kurang jelas atau mirip orang lain, tertulis "tidak dikenal" (salah nama lebih buruk daripada tidak dikenal). ||| The name of a student whose face is registered appears when a teacher clicks a person in the enlarged camera view, in History, and in incident WhatsApp messages. Faces are recognised on our own server (not sent to other services). A single account's face data is also used by the other members of its group. If a face is unclear or looks like someone else, it says "unknown" (a wrong name is worse than no name). ||| 当教师在放大的摄像头画面中点击某人、在历史记录中以及在事件 WhatsApp 消息中，已登记人脸的学生姓名会显示出来。人脸在我们自己的服务器上识别（不会发送给其他服务）。同一分组中的其他成员也会使用某个账户的人脸数据。若人脸不清晰或与他人相似，会显示“未识别”（错误的姓名比不显示更糟）。 ||| ชื่อนักเรียนที่ลงทะเบียนใบหน้าไว้จะปรากฏเมื่อครูคลิกที่คนในภาพกล้องที่ขยาย ในประวัติ และในข้อความ WhatsApp ของเหตุการณ์ ระบบจดจำใบหน้าบนเซิร์ฟเวอร์ของเราเอง (ไม่ส่งให้บริการอื่น) ข้อมูลใบหน้าของบัญชีหนึ่งใช้ร่วมกับสมาชิกอื่นในกลุ่มเดียวกันด้วย หากใบหน้าไม่ชัดหรือคล้ายคนอื่น จะแสดงว่า "ไม่รู้จัก" (ชื่อผิดแย่กว่าไม่แสดงชื่อ)
+Akun ||| Account ||| 账户 ||| บัญชี
+Daftarkan wajah baru ||| Register a new face ||| 登记新人脸 ||| ลงทะเบียนใบหน้าใหม่
+Nama ||| Name ||| 姓名 ||| ชื่อ
+Kelas ||| Class ||| 班级 ||| ชั้นเรียน
+Jumlah foto ||| Number of photos ||| 照片数量 ||| จำนวนภาพ
+1 foto ||| 1 photo ||| 1 张照片 ||| 1 ภาพ
+3 foto (lebih akurat) ||| 3 photos (more accurate) ||| 3 张照片（更准确） ||| 3 ภาพ (แม่นยำกว่า)
+Foto wajah menghadap kamera, terang, satu orang. Untuk 3 foto: depan, agak ke kiri, agak ke kanan. Dengan 1 foto sistem membuat variasi buatan (lebih gelap, buram, kecil seperti CCTV), tetapi tetap kurang akurat dibanding 3 foto. ||| Face photos should face the camera, be well lit, with one person. For 3 photos: front, slightly left, slightly right. With 1 photo the system creates artificial variations (darker, blurred, small like CCTV), but it is still less accurate than 3 photos. ||| 人脸照片需正对镜头、光线充足、只有一个人。若用 3 张照片：正面、稍微偏左、稍微偏右。只用 1 张照片时，系统会生成人工变体（更暗、模糊、像 CCTV 那样小），但仍不如 3 张照片准确。 ||| ภาพใบหน้าควรหันตรงกล้อง สว่างเพียงพอ และมีคนเดียว สำหรับ 3 ภาพ: ด้านหน้า เฉียงซ้ายเล็กน้อย เฉียงขวาเล็กน้อย หากใช้ 1 ภาพ ระบบจะสร้างภาพจำลอง (มืดลง เบลอ เล็กเหมือน CCTV) แต่ก็ยังแม่นยำน้อยกว่าใช้ 3 ภาพ
+Orang tua/wali siswa ini sudah menyetujui foto wajahnya dipakai untuk pengenalan wajah. ||| This student's parent/guardian has consented to the use of their face photo for face recognition. ||| 该学生的家长/监护人已同意将其人脸照片用于人脸识别。 ||| ผู้ปกครองของนักเรียนคนนี้ยินยอมให้ใช้ภาพใบหน้าเพื่อการจดจำใบหน้า
+Daftarkan wajah ||| Register face ||| 登记人脸 ||| ลงทะเบียนใบหน้า
+Pengguna sekolah ||| School users ||| 学校用户 ||| ผู้ใช้ของโรงเรียน
+Ganti kata sandi ||| Change password ||| 修改密码 ||| เปลี่ยนรหัสผ่าน
+Kata sandi sekarang ||| Current password ||| 当前密码 ||| รหัสผ่านปัจจุบัน
+Kata sandi baru (minimal 10 karakter) ||| New password (at least 10 characters) ||| 新密码（至少 10 个字符） ||| รหัสผ่านใหม่ (อย่างน้อย 10 ตัวอักษร)
+Ulangi kata sandi baru ||| Repeat new password ||| 重复新密码 ||| ยืนยันรหัสผ่านใหม่
+Simpan kata sandi ||| Save password ||| 保存密码 ||| บันทึกรหัสผ่าน
+Setelah diganti, perangkat lain yang memakai akun ini harus masuk ulang. ||| After changing it, other devices using this account must sign in again. ||| 修改后，其他使用此账户的设备需要重新登录。 ||| หลังเปลี่ยนแล้ว อุปกรณ์อื่นที่ใช้บัญชีนี้ต้องเข้าสู่ระบบใหม่
+# ---- halaman pasang papan ----
+Pasang papan sensor ||| Install sensor board ||| 安装传感器电路板 ||| ติดตั้งแผงเซ็นเซอร์
+Pasang papan sensor WiFi ||| Install a WiFi sensor board ||| 安装 WiFi 传感器电路板 ||| ติดตั้งแผงเซ็นเซอร์ WiFi
+← Kembali ke ||| ← Back to ||| ← 返回 ||| ← กลับไปที่
+Halo, ||| Hello, ||| 你好， ||| สวัสดี
+Sebelum mulai ||| Before you start ||| 开始之前 ||| ก่อนเริ่ม
+Pakai ||| Use ||| 请使用 ||| ใช้
+Chrome atau Edge di komputer ||| Chrome or Edge on a computer ||| 电脑上的 Chrome 或 Edge ||| Chrome หรือ Edge บนคอมพิวเตอร์
+. Di HP atau browser lain halaman ini tidak bisa dipakai. ||| . This page cannot be used on a phone or in other browsers. ||| 。在手机或其他浏览器上无法使用此页面。 ||| หน้านี้ใช้บนมือถือหรือเบราว์เซอร์อื่นไม่ได้
+Colok papan ke komputer dengan ||| Plug the board into the computer with a ||| 用以下方式将电路板插入电脑： ||| เสียบแผงเข้ากับคอมพิวเตอร์ด้วย
+kabel yang bisa memindahkan data ||| cable that can transfer data ||| 可以传输数据的线缆 ||| สายที่ส่งข้อมูลได้
+, di lubang yang bertuliskan ||| , in the port labelled ||| ，插入标有以下字样的接口： ||| ที่พอร์ตที่เขียนว่า
+COM ||| COM ||| COM ||| COM
+. Kabel yang hanya untuk mengisi baterai sering membuat papan tidak terbaca. ||| . Charge-only cables often make the board unreadable. ||| 。仅用于充电的线缆常导致电路板无法被识别。 ||| สายที่ใช้ชาร์จอย่างเดียวมักทำให้อ่านแผงไม่ได้
+Memasang akan ||| Installing will ||| 安装将会 ||| การติดตั้งจะ
+menghapus isi lama papan ||| erase the board's old contents ||| 清除电路板原有内容 ||| ลบข้อมูลเดิมในแผง
+dan mengisinya dengan program RuView versi ||| and fill it with the RuView program version ||| 并写入 RuView 程序版本 ||| และเขียนโปรแกรม RuView เวอร์ชัน
+serta WiFi sekolah. Sandi WiFi ||| and the school WiFi. The WiFi password ||| 以及学校 WiFi。WiFi 密码 ||| และ WiFi ของโรงเรียน รหัสผ่าน WiFi
+tidak dikirim ke internet ||| is not sent to the internet ||| 不会发送到互联网 ||| จะไม่ถูกส่งไปยังอินเทอร์เน็ต
+, hanya ditulis langsung ke papan. ||| , it is written directly to the board only. ||| ，只会直接写入电路板。 ||| แต่จะถูกเขียนลงแผงโดยตรงเท่านั้น
+Sensor ini ||| This sensor ||| 此传感器 ||| เซ็นเซอร์นี้
+boleh tidak dipakai ||| is optional ||| 可以不使用 ||| ไม่ใช้ก็ได้
+. Ia hanya merasakan ada gerakan, tidak tahu kalau ada yang jatuh, dan tidak membunyikan alarm. ||| . It only senses movement; it does not know if someone has fallen, and it does not sound an alarm. ||| 。它只能感知移动，无法判断是否有人跌倒，也不会发出警报。 ||| มันรับรู้เพียงการเคลื่อนไหว ไม่รู้ว่ามีคนล้มหรือไม่ และไม่ส่งสัญญาณเตือน
+Isi data papan ||| Enter board details ||| 填写电路板信息 ||| กรอกข้อมูลแผง
+Nama WiFi sekolah (harus yang 2,4 GHz) ||| School WiFi name (must be 2.4 GHz) ||| 学校 WiFi 名称（必须是 2.4 GHz） ||| ชื่อ WiFi ของโรงเรียน (ต้องเป็น 2.4 GHz)
+Kata sandi WiFi ||| WiFi password ||| WiFi 密码 ||| รหัสผ่าน WiFi
+Kosongkan kalau WiFi-nya tidak pakai sandi. ||| Leave empty if the WiFi has no password. ||| 如果 WiFi 没有密码请留空。 ||| เว้นว่างไว้หาก WiFi ไม่มีรหัสผ่าน
+Nomor papan ||| Board number ||| 板号 ||| หมายเลขแผง
+Beri nomor berbeda untuk tiap papan (1, 2, 3…). Nomor ini dipakai supaya papan mudah dikenali. ||| Give each board a different number (1, 2, 3…). The number makes boards easy to recognise. ||| 为每块电路板设置不同的编号（1、2、3…）。编号便于识别电路板。 ||| ตั้งหมายเลขที่ต่างกันให้แต่ละแผง (1, 2, 3…) หมายเลขนี้ช่วยให้จำแนกแผงได้ง่าย
+Alamat komputer Penyambung ||| Connector computer address ||| 连接器电脑地址 ||| ที่อยู่คอมพิวเตอร์ตัวเชื่อมต่อ
+misalnya 192.168.1.20 ||| e.g. 192.168.1.20 ||| 例如 192.168.1.20 ||| เช่น 192.168.1.20
+Papan mengirim datanya ke alamat ini. ||| The board sends its data to this address. ||| 电路板将数据发送到此地址。 ||| แผงส่งข้อมูลไปยังที่อยู่นี้
+Papan sudah berisi program RuView: ||| The board already has the RuView program: ||| 电路板已写入 RuView 程序： ||| แผงมีโปรแกรม RuView อยู่แล้ว:
+hanya ganti WiFi, alamat, dan nomor papan ||| only change the WiFi, address, and board number ||| 只更改 WiFi、地址和板号 ||| เปลี่ยนเฉพาะ WiFi ที่อยู่ และหมายเลขแผง
+(lebih cepat; programnya tetap). ||| (faster; the program stays). ||| （更快；程序保持不变）。 ||| (เร็วกว่า โปรแกรมคงเดิม)
+Pakai ini bila WiFi sekolah atau alamat komputer Penyambung berganti. ||| Use this when the school WiFi or the Connector computer's address changes. ||| 当学校 WiFi 或连接器电脑的地址发生变化时使用。 ||| ใช้เมื่อ WiFi ของโรงเรียนหรือที่อยู่คอมพิวเตอร์ตัวเชื่อมต่อเปลี่ยนไป
+Saya mengerti isi lama papan akan terhapus. ||| I understand the board's old contents will be erased. ||| 我了解电路板原有内容将被清除。 ||| ฉันเข้าใจว่าข้อมูลเดิมในแผงจะถูกลบ
+Pilih papan lalu pasang ||| Select a board and install ||| 选择电路板并安装 ||| เลือกแผงแล้วติดตั้ง
+Catatan pemasangan ||| Installation log ||| 安装日志 ||| บันทึกการติดตั้ง
+# ---- umum (dialog dan skrip) ----
+Batal ||| Cancel ||| 取消 ||| ยกเลิก
+Simpan ||| Save ||| 保存 ||| บันทึก
+Tambah ||| Add ||| 添加 ||| เพิ่ม
+Ubah ||| Edit ||| 编辑 ||| แก้ไข
+Hapus ||| Delete ||| 删除 ||| ลบ
+Nonaktifkan ||| Deactivate ||| 停用 ||| ปิดใช้งาน
+Aktifkan ||| Activate ||| 启用 ||| เปิดใช้งาน
+Nonaktif ||| Inactive ||| 已停用 ||| ปิดใช้งาน
+Anda ||| You ||| 您 ||| คุณ
+Segarkan ||| Refresh ||| 刷新 ||| รีเฟรช
+Tampilkan kata sandi ||| Show password ||| 显示密码 ||| แสดงรหัสผ่าน
+Sembunyikan kata sandi ||| Hide password ||| 隐藏密码 ||| ซ่อนรหัสผ่าน
+baru saja ||| just now ||| 刚刚 ||| เมื่อสักครู่
+belum pernah ||| never ||| 从未 ||| ไม่เคย
+Bahasa ||| Language ||| 语言 ||| ภาษา
+Gagal. ||| Failed. ||| 失败。 ||| ไม่สำเร็จ
+# ---- menu superadmin ----
+Ringkasan ||| Overview ||| 概览 ||| ภาพรวม
+Aktivitas ||| Activity ||| 活动 ||| กิจกรรม
+Akun sekolah ||| School accounts ||| 学校账户 ||| บัญชีโรงเรียน
+Belajar otomatis ||| Automatic learning ||| 自动学习 ||| การเรียนรู้อัตโนมัติ
+Data wajah ||| Face data ||| 人脸数据 ||| ข้อมูลใบหน้า
+Ganti nama ||| Rename ||| 重命名 ||| เปลี่ยนชื่อ
+Ganti nama akun ||| Rename account ||| 重命名账户 ||| เปลี่ยนชื่อบัญชี
+Kata sandi semua pengguna ||| Password for all users ||| 所有用户的密码 ||| รหัสผ่านของผู้ใช้ทั้งหมด
+Hapus akun ||| Delete account ||| 删除账户 ||| ลบบัญชี
+Hapus grup ||| Delete group ||| 删除分组 ||| ลบกลุ่ม
+Hapus akun sekolah? ||| Delete school account? ||| 删除学校账户？ ||| ลบบัญชีโรงเรียนหรือไม่?
+Nonaktifkan akun? ||| Deactivate account? ||| 停用账户？ ||| ปิดใช้งานบัญชีหรือไม่?
+Hapus grup? ||| Delete group? ||| 删除分组？ ||| ลบกลุ่มหรือไม่?
+Hapus permanen ||| Delete permanently ||| 永久删除 ||| ลบถาวร
+Tanpa grup (berdiri sendiri) ||| No group (standalone) ||| 无分组（独立） ||| ไม่มีกลุ่ม (แยกอิสระ)
+Tanpa grup ||| No group ||| 无分组 ||| ไม่มีกลุ่ม
+Belum ada grup. ||| No groups yet. ||| 暂无分组。 ||| ยังไม่มีกลุ่ม
+Nama akun ||| Account name ||| 账户名称 ||| ชื่อบัญชี
+Pemeriksa memutuskan dan memindai saat ramai ||| The checker decides and scans when busy ||| 由检查器决定并在人多时扫描 ||| ตัวตรวจสอบตัดสินและสแกนเมื่อมีคนมาก
+Pemeriksa hanya memeriksa alarm model kita ||| The checker only reviews our model's alarms ||| 检查器仅复核我们模型的警报 ||| ตัวตรวจสอบตรวจเฉพาะสัญญาณเตือนของโมเดลเรา
+Model kita memutuskan, pemeriksa mencatat ||| Our model decides, the checker only records ||| 由我们的模型决定，检查器仅记录 ||| โมเดลของเราตัดสิน ตัวตรวจสอบเพียงบันทึก
+Kunci layanan pemeriksa belum dipasang di server. Isi kuncinya di berkas .env di server (lihat cloud/DEPLOY.md). ||| The checker service key is not installed on the server. Add the key in the .env file on the server (see cloud/DEPLOY.md). ||| 服务器上尚未安装检查器服务密钥。请在服务器的 .env 文件中填写密钥（参见 cloud/DEPLOY.md）。 ||| ยังไม่ได้ติดตั้งคีย์บริการตัวตรวจสอบบนเซิร์ฟเวอร์ ให้ใส่คีย์ในไฟล์ .env บนเซิร์ฟเวอร์ (ดู cloud/DEPLOY.md)
+Pasang versi ini ||| Install this version ||| 安装此版本 ||| ติดตั้งเวอร์ชันนี้
+Pasang ||| Install ||| 安装 ||| ติดตั้ง
+Kembalikan ||| Restore ||| 恢复 ||| คืนค่า
+Kembalikan model sebelumnya? ||| Restore the previous model? ||| 恢复上一个模型？ ||| คืนค่าโมเดลก่อนหน้าหรือไม่?
+Semua kamera yang menyala langsung memakainya. ||| All running cameras start using it immediately. ||| 所有正在运行的摄像头会立即使用它。 ||| กล้องที่เปิดอยู่ทั้งหมดจะใช้ทันที
+Foto depan ||| Front photo ||| 正面照片 ||| ภาพด้านหน้า
+Foto agak ke kiri ||| Photo slightly left ||| 稍微偏左的照片 ||| ภาพเฉียงซ้ายเล็กน้อย
+Foto agak ke kanan ||| Photo slightly right ||| 稍微偏右的照片 ||| ภาพเฉียงขวาเล็กน้อย
+Foto wajah ||| Face photo ||| 人脸照片 ||| ภาพใบหน้า
+Hapus data wajah? ||| Delete face data? ||| 删除人脸数据？ ||| ลบข้อมูลใบหน้าหรือไม่?
+Centang dulu persetujuan orang tua/wali. ||| Please tick the parent/guardian consent first. ||| 请先勾选家长/监护人同意。 ||| โปรดติ๊กการยินยอมของผู้ปกครองก่อน
+# ---- pengguna ----
+Cari nama atau email ||| Search name or email ||| 搜索姓名或邮箱 ||| ค้นหาชื่อหรืออีเมล
+Cari pengguna ||| Search users ||| 搜索用户 ||| ค้นหาผู้ใช้
+Saring menurut tingkat ||| Filter by level ||| 按级别筛选 ||| กรองตามระดับ
+Saring menurut akun sekolah ||| Filter by school account ||| 按学校账户筛选 ||| กรองตามบัญชีโรงเรียน
+Semua tingkat ||| All levels ||| 所有级别 ||| ทุกระดับ
+Semua akun sekolah ||| All school accounts ||| 所有学校账户 ||| ทุกบัญชีโรงเรียน
+Admin sekolah ||| School admin ||| 学校管理员 ||| ผู้ดูแลโรงเรียน
+Guru ||| Teacher ||| 教师 ||| ครู
++ Tambah pengguna ||| + Add user ||| + 添加用户 ||| + เพิ่มผู้ใช้
+Tambah pengguna ||| Add user ||| 添加用户 ||| เพิ่มผู้ใช้
+Tingkat ||| Level ||| 级别 ||| ระดับ
+Guru (hanya membuka) ||| Teacher (view only) ||| 教师（仅查看） ||| ครู (ดูอย่างเดียว)
+Admin sekolah (mengatur semua di sekolahnya) ||| School admin (manages everything in their school) ||| 学校管理员（管理本校一切） ||| ผู้ดูแลโรงเรียน (จัดการทุกอย่างในโรงเรียนของตน)
+Kata sandi (minimal 10 karakter) ||| Password (at least 10 characters) ||| 密码（至少 10 个字符） ||| รหัสผ่าน (อย่างน้อย 10 ตัวอักษร)
+Kata sandi baru ||| New password ||| 新密码 ||| รหัสผ่านใหม่
+Mengatur semua di sekolahnya, termasuk akun admin dan guru. ||| Manages everything in their school, including admin and teacher accounts. ||| 管理本校的一切，包括管理员和教师账户。 ||| จัดการทุกอย่างในโรงเรียนของตน รวมถึงบัญชีผู้ดูแลและครู
+Hanya membuka: melihat kamera dan Riwayat, memeriksa alarm. ||| View only: sees cameras and History, checks alarms. ||| 仅查看：查看摄像头和历史记录，核实警报。 ||| ดูอย่างเดียว: ดูกล้องและประวัติ ตรวจสอบสัญญาณเตือน
+Semuanya, di semua akun. Hak ini hanya bisa diberikan dari baris perintah di server. ||| Everything, in all accounts. This right can only be granted from the command line on the server. ||| 全部权限，适用于所有账户。此权限只能通过服务器上的命令行授予。 ||| ทุกอย่างในทุกบัญชี สิทธิ์นี้ให้ได้จากบรรทัดคำสั่งบนเซิร์ฟเวอร์เท่านั้น
+Hak superadmin hanya bisa diubah dari baris perintah di server. ||| Superadmin rights can only be changed from the command line on the server. ||| 超级管理员权限只能通过服务器上的命令行更改。 ||| สิทธิ์ผู้ดูแลระบบสูงสุดเปลี่ยนได้จากบรรทัดคำสั่งบนเซิร์ฟเวอร์เท่านั้น
+Tidak ada pengguna yang cocok. ||| No matching users. ||| 没有匹配的用户。 ||| ไม่พบผู้ใช้ที่ตรงกัน
+Hapus pengguna? ||| Delete user? ||| 删除用户？ ||| ลบผู้ใช้หรือไม่?
+Nonaktifkan pengguna? ||| Deactivate user? ||| 停用用户？ ||| ปิดใช้งานผู้ใช้หรือไม่?
+Pengguna ditambahkan. Berikan email dan kata sandinya kepada orangnya. ||| User added. Give the email and password to the person. ||| 用户已添加。请把邮箱和密码交给本人。 ||| เพิ่มผู้ใช้แล้ว ให้อีเมลและรหัสผ่านแก่เจ้าของบัญชี
+Perubahan disimpan. ||| Changes saved. ||| 更改已保存。 ||| บันทึกการเปลี่ยนแปลงแล้ว
+Kata sandi diganti. ||| Password changed. ||| 密码已修改。 ||| เปลี่ยนรหัสผ่านแล้ว
+Pengguna dinonaktifkan. ||| User deactivated. ||| 用户已停用。 ||| ปิดใช้งานผู้ใช้แล้ว
+Pengguna diaktifkan. ||| User activated. ||| 用户已启用。 ||| เปิดใช้งานผู้ใช้แล้ว
+Pengguna dihapus. ||| User deleted. ||| 用户已删除。 ||| ลบผู้ใช้แล้ว
+Kata sandi diganti. Perangkat lain harus masuk ulang. ||| Password changed. Other devices must sign in again. ||| 密码已修改。其他设备需要重新登录。 ||| เปลี่ยนรหัสผ่านแล้ว อุปกรณ์อื่นต้องเข้าสู่ระบบใหม่
+# ---- analitik dan log ----
+Hari ini ||| Today ||| 今天 ||| วันนี้
+7 hari ||| 7 days ||| 7 天 ||| 7 วัน
+30 hari ||| 30 days ||| 30 天 ||| 30 วัน
+90 hari ||| 90 days ||| 90 天 ||| 90 วัน
+Kejadian terdeteksi ||| Incidents detected ||| 检测到的事件 ||| เหตุการณ์ที่ตรวจพบ
+Alarm benar ||| Correct alarms ||| 正确警报 ||| สัญญาณเตือนที่ถูกต้อง
+Alarm keliru ||| False alarms ||| 误报警报 ||| สัญญาณเตือนผิดพลาด
+Akurasi alarm ||| Alarm accuracy ||| 警报准确率 ||| ความแม่นยำของสัญญาณเตือน
+Masuk (login) ||| Sign-ins ||| 登录次数 ||| การเข้าสู่ระบบ
+Gagal masuk ||| Failed sign-ins ||| 登录失败 ||| เข้าสู่ระบบไม่สำเร็จ
+Pengguna aktif ||| Active users ||| 活跃用户 ||| ผู้ใช้ที่ใช้งาน
+Akun sekolah aktif ||| Active school accounts ||| 活跃学校账户 ||| บัญชีโรงเรียนที่ใช้งาน
+Perubahan pengaturan ||| Settings changes ||| 设置更改 ||| การเปลี่ยนแปลงการตั้งค่า
+Pemeriksaan lanjutan ||| Follow-up checks ||| 后续检查 ||| การตรวจสอบเพิ่มเติม
+Akun sekolah ||| School accounts ||| 学校账户 ||| บัญชีโรงเรียน
+Penghubung CCTV ||| CCTV connectors ||| CCTV 连接器 ||| ตัวเชื่อมต่อ CCTV
+Kamera menyala ||| Cameras on ||| 开启的摄像头 ||| กล้องที่เปิดอยู่
+Seluruh kejadian ||| All incidents ||| 全部事件 ||| เหตุการณ์ทั้งหมด
+Sedang aktif ||| Active now ||| 当前在线 ||| กำลังใช้งานอยู่
+Pengguna dengan aktivitas dalam 5 menit terakhir ||| Users with activity in the last 5 minutes ||| 过去 5 分钟内有活动的用户 ||| ผู้ใช้ที่มีกิจกรรมใน 5 นาทีล่าสุด
+Pengguna baru vs kembali ||| New vs returning users ||| 新用户与回访用户 ||| ผู้ใช้ใหม่เทียบกับผู้ใช้เดิม
+Yang masuk pada periode ini ||| Those who signed in during this period ||| 本期内登录的用户 ||| ผู้ที่เข้าสู่ระบบในช่วงเวลานี้
+Baru dibuat ||| Newly created ||| 新创建 ||| สร้างใหม่
+Kembali ||| Returning ||| 回访 ||| กลับมา
+Masuk menurut tingkat: ||| Sign-ins by level: ||| 按级别统计登录： ||| การเข้าสู่ระบบตามระดับ:
+Superadmin ||| Superadmin ||| 超级管理员 ||| ผู้ดูแลระบบสูงสุด
+Tren harian ||| Daily trend ||| 每日趋势 ||| แนวโน้มรายวัน
+Batang = kejadian, garis = masuk (login) ||| Bars = incidents, line = sign-ins ||| 柱 = 事件，线 = 登录 ||| แท่ง = เหตุการณ์ เส้น = การเข้าสู่ระบบ
+Jam tersibuk ||| Busiest hours ||| 最繁忙时段 ||| ชั่วโมงที่คึกคักที่สุด
+Kejadian menurut jam ||| Incidents by hour ||| 按小时统计的事件 ||| เหตุการณ์ตามชั่วโมง
+Jenis kejadian ||| Incident types ||| 事件类型 ||| ประเภทเหตุการณ์
+Jumlah dan ketepatan alarm ||| Count and alarm accuracy ||| 数量与警报准确度 ||| จำนวนและความแม่นยำของสัญญาณเตือน
+Peta panas hari × jam ||| Heatmap: day × hour ||| 星期 × 小时热力图 ||| แผนที่ความร้อน วัน × ชั่วโมง
+Makin pekat makin ramai ||| Darker means busier ||| 颜色越深越繁忙 ||| ยิ่งเข้มยิ่งคึกคัก
+Akun sekolah teratas ||| Top school accounts ||| 排名靠前的学校账户 ||| บัญชีโรงเรียนอันดับต้น
+Menurut jumlah kejadian pada periode ini ||| By number of incidents in this period ||| 按本期事件数量 ||| ตามจำนวนเหตุการณ์ในช่วงเวลานี้
+Kejadian ||| Incidents ||| 事件 ||| เหตุการณ์
+Benar ||| Correct ||| 正确 ||| ถูกต้อง
+Keliru ||| Incorrect ||| 错误 ||| ผิดพลาด
+Masuk ||| Sign-ins ||| 登录 ||| เข้าสู่ระบบ
+Perangkat ||| Devices ||| 设备 ||| อุปกรณ์
+Browser ||| Browsers ||| 浏览器 ||| เบราว์เซอร์
+Sistem operasi ||| Operating systems ||| 操作系统 ||| ระบบปฏิบัติการ
+Jaringan dan alamat IP ||| Network and IP addresses ||| 网络与 IP 地址 ||| เครือข่ายและที่อยู่ IP
+Alamat yang paling sering dipakai masuk ||| Addresses most often used to sign in ||| 最常用于登录的地址 ||| ที่อยู่ที่ใช้เข้าสู่ระบบบ่อยที่สุด
+Terakhir ||| Last seen ||| 最近一次 ||| ล่าสุด
+Aktivitas terbanyak ||| Most frequent activity ||| 最频繁的活动 ||| กิจกรรมที่พบมากที่สุด
+Aksi yang tercatat di log ||| Actions recorded in the log ||| 日志中记录的操作 ||| การดำเนินการที่บันทึกในบันทึก
+Pemeriksaan lanjutan ||| Follow-up checks ||| 后续检查 ||| การตรวจสอบเพิ่มเติม
+Pemeriksa kedua di balik layar: hasil penilaiannya pada periode ini ||| The second checker behind the scenes: its assessment results in this period ||| 幕后的第二检查器：本期评估结果 ||| ตัวตรวจสอบที่สองเบื้องหลัง: ผลการประเมินในช่วงเวลานี้
+Belum ada data pada rentang ini. ||| No data in this range yet. ||| 此范围内暂无数据。 ||| ยังไม่มีข้อมูลในช่วงนี้
+sama seperti periode lalu ||| same as the previous period ||| 与上一周期相同 ||| เท่ากับช่วงก่อนหน้า
+baru (periode lalu 0) ||| new (previous period 0) ||| 新增（上一周期为 0） ||| ใหม่ (ช่วงก่อนหน้า 0)
+Cari email, rincian, atau IP ||| Search email, details, or IP ||| 搜索邮箱、详情或 IP ||| ค้นหาอีเมล รายละเอียด หรือ IP
+Cari di log ||| Search the log ||| 搜索日志 ||| ค้นหาในบันทึก
+Saring menurut akun ||| Filter by account ||| 按账户筛选 ||| กรองตามบัญชี
+Saring menurut aksi ||| Filter by action ||| 按操作筛选 ||| กรองตามการดำเนินการ
+Saring menurut waktu ||| Filter by time ||| 按时间筛选 ||| กรองตามเวลา
+Semua akun ||| All accounts ||| 所有账户 ||| ทุกบัญชี
+Semua aksi ||| All actions ||| 所有操作 ||| ทุกการดำเนินการ
+Semua waktu ||| All time ||| 全部时间 ||| ทุกช่วงเวลา
+24 jam terakhir ||| Last 24 hours ||| 过去 24 小时 ||| 24 ชั่วโมงล่าสุด
+7 hari terakhir ||| Last 7 days ||| 过去 7 天 ||| 7 วันล่าสุด
+30 hari terakhir ||| Last 30 days ||| 过去 30 天 ||| 30 วันล่าสุด
+Unduh CSV ||| Download CSV ||| 下载 CSV ||| ดาวน์โหลด CSV
+← Lebih baru ||| ← Newer ||| ← 较新 ||| ← ใหม่กว่า
+Lebih lama → ||| Older → ||| 较旧 → ||| เก่ากว่า →
+Belum ada aktivitas yang cocok. ||| No matching activity yet. ||| 暂无匹配的活动。 ||| ยังไม่มีกิจกรรมที่ตรงกัน
+(tanpa email) ||| (no email) ||| （无邮箱） ||| (ไม่มีอีเมล)
+Log menyimpan 90 hari terakhir. Kata sandi dan token tidak pernah dicatat. ||| The log keeps the last 90 days. Passwords and tokens are never recorded. ||| 日志保留最近 90 天。密码和令牌从不被记录。 ||| บันทึกเก็บข้อมูล 90 วันล่าสุด ไม่เคยบันทึกรหัสผ่านและโทเค็น
+Log diunduh (maksimal 1000 baris terbaru sesuai saringan). ||| Log downloaded (up to the latest 1000 rows matching the filter). ||| 日志已下载（按筛选条件，最多最新 1000 行）。 ||| ดาวน์โหลดบันทึกแล้ว (สูงสุด 1,000 แถวล่าสุดตามตัวกรอง)
+Gagal mengunduh log. ||| Failed to download the log. ||| 下载日志失败。 ||| ดาวน์โหลดบันทึกไม่สำเร็จ
+Masuk ||| Sign in ||| 登录 ||| เข้าสู่ระบบ
+Gagal masuk ||| Failed sign-in ||| 登录失败 ||| เข้าสู่ระบบไม่สำเร็จ
+Masuk ditolak (nonaktif) ||| Sign-in refused (inactive) ||| 登录被拒绝（已停用） ||| ปฏิเสธการเข้าสู่ระบบ (ปิดใช้งาน)
+Pendaftaran sekolah ||| School registration ||| 学校注册 ||| ลงทะเบียนโรงเรียน
+Ganti sandi sendiri ||| Changed own password ||| 修改自己的密码 ||| เปลี่ยนรหัสผ่านของตนเอง
+Pasang perangkat ||| Pair device ||| 配对设备 ||| จับคู่อุปกรณ์
+Cabut perangkat ||| Revoke device ||| 撤销设备 ||| เพิกถอนอุปกรณ์
+Ubah alarm ||| Change alarm ||| 更改警报 ||| เปลี่ยนสัญญาณเตือน
+Ubah rekam suara ||| Change sound recording ||| 更改录音设置 ||| เปลี่ยนการบันทึกเสียง
+Ubah pemeriksa kedua ||| Change second checker ||| 更改第二检查器 ||| เปลี่ยนตัวตรวจสอบที่สอง
+Ubah pengaturan sekolah ||| Change school settings ||| 更改学校设置 ||| เปลี่ยนการตั้งค่าโรงเรียน
+Ubah WhatsApp ||| Change WhatsApp ||| 更改 WhatsApp ||| เปลี่ยน WhatsApp
+Tes WhatsApp ||| WhatsApp test ||| WhatsApp 测试 ||| ทดสอบ WhatsApp
+Ubah pengguna ||| Edit user ||| 编辑用户 ||| แก้ไขผู้ใช้
+Ganti sandi pengguna ||| Change user password ||| 修改用户密码 ||| เปลี่ยนรหัสผ่านผู้ใช้
+Hapus pengguna ||| Delete user ||| 删除用户 ||| ลบผู้ใช้
+Buat akun ||| Create account ||| 创建账户 ||| สร้างบัญชี
+Ubah akun ||| Edit account ||| 编辑账户 ||| แก้ไขบัญชี
+Ganti sandi akun ||| Change account password ||| 修改账户密码 ||| เปลี่ยนรหัสผ่านบัญชี
+Atur grup akun ||| Set account group ||| 设置账户分组 ||| ตั้งกลุ่มบัญชี
+Atur mode pemeriksa ||| Set checker mode ||| 设置检查器模式 ||| ตั้งโหมดตัวตรวจสอบ
+Buat grup ||| Create group ||| 创建分组 ||| สร้างกลุ่ม
+Tambah data wajah ||| Add face data ||| 添加人脸数据 ||| เพิ่มข้อมูลใบหน้า
+Hapus data wajah ||| Delete face data ||| 删除人脸数据 ||| ลบข้อมูลใบหน้า
+Latih model ||| Train model ||| 训练模型 ||| ฝึกโมเดล
+Pasang model ||| Install model ||| 安装模型 ||| ติดตั้งโมเดล
+Kembalikan model ||| Restore model ||| 恢复模型 ||| คืนค่าโมเดล
+Ekspor log ||| Export log ||| 导出日志 ||| ส่งออกบันทึก
+Komputer ||| Computer ||| 电脑 ||| คอมพิวเตอร์
+HP ||| Phone ||| 手机 ||| มือถือ
+Tablet ||| Tablet ||| 平板 ||| แท็บเล็ต
+Tidak diketahui ||| Unknown ||| 未知 ||| ไม่ทราบ
+Jatuh ||| Fall ||| 跌倒 ||| การล้ม
+Indikasi kekerasan ||| Signs of violence ||| 暴力迹象 ||| สัญญาณความรุนแรง
+Kerumunan ||| Crowd ||| 人群聚集 ||| ฝูงชน
+Kata kasar ||| Bad words ||| 脏话 ||| คำหยาบ
+Suara darurat ||| Emergency sound ||| 紧急声音 ||| เสียงฉุกเฉิน
+Terlewat ||| Missed ||| 漏报 ||| พลาด
+# ---- pesan dari server ----
+Belum masuk. ||| Not signed in. ||| 尚未登录。 ||| ยังไม่ได้เข้าสู่ระบบ
+Email atau kata sandi salah. ||| Wrong email or password. ||| 邮箱或密码错误。 ||| อีเมลหรือรหัสผ่านไม่ถูกต้อง
+Terlalu banyak percobaan. Coba lagi nanti. ||| Too many attempts. Please try again later. ||| 尝试次数过多，请稍后再试。 ||| ลองหลายครั้งเกินไป โปรดลองใหม่ภายหลัง
+Terlalu banyak percobaan. Coba lagi sebentar. ||| Too many attempts. Please try again in a moment. ||| 尝试次数过多，请稍后片刻再试。 ||| ลองหลายครั้งเกินไป โปรดลองใหม่ในอีกสักครู่
+Hanya superadmin. ||| Superadmin only. ||| 仅限超级管理员。 ||| เฉพาะผู้ดูแลระบบสูงสุด
+Hanya admin sekolah yang boleh mengelola pengguna. ||| Only school admins may manage users. ||| 只有学校管理员可以管理用户。 ||| เฉพาะผู้ดูแลโรงเรียนเท่านั้นที่จัดการผู้ใช้ได้
+Hanya admin sekolah yang boleh mengubah pengaturan. ||| Only school admins may change settings. ||| 只有学校管理员可以更改设置。 ||| เฉพาะผู้ดูแลโรงเรียนเท่านั้นที่เปลี่ยนการตั้งค่าได้
+Hanya admin sekolah yang boleh mencabut perangkat. ||| Only school admins may revoke devices. ||| 只有学校管理员可以撤销设备。 ||| เฉพาะผู้ดูแลโรงเรียนเท่านั้นที่เพิกถอนอุปกรณ์ได้
+Pengguna tidak ditemukan. ||| User not found. ||| 未找到该用户。 ||| ไม่พบผู้ใช้
+Email sudah terdaftar. ||| That email is already registered. ||| 该邮箱已被注册。 ||| อีเมลนี้ลงทะเบียนแล้ว
+Email tidak valid. ||| Invalid email. ||| 邮箱无效。 ||| อีเมลไม่ถูกต้อง
+Kata sandi minimal 10 karakter. ||| The password must be at least 10 characters. ||| 密码至少需要 10 个字符。 ||| รหัสผ่านต้องมีอย่างน้อย 10 ตัวอักษร
+Kata sandi lama salah. ||| The old password is wrong. ||| 旧密码错误。 ||| รหัสผ่านเดิมไม่ถูกต้อง
+Kata sandi baru dan pengulangannya tidak sama. ||| The new password and its repetition do not match. ||| 两次输入的新密码不一致。 ||| รหัสผ่านใหม่และการยืนยันไม่ตรงกัน
+Akun sekolah harus punya minimal satu admin yang aktif. ||| A school account must have at least one active admin. ||| 学校账户必须至少有一名处于启用状态的管理员。 ||| บัญชีโรงเรียนต้องมีผู้ดูแลที่ใช้งานอยู่อย่างน้อยหนึ่งคน
+Anda tidak bisa menghapus akun Anda sendiri. ||| You cannot delete your own account. ||| 您不能删除自己的账户。 ||| คุณลบบัญชีของตัวเองไม่ได้
+Anda tidak bisa mengubah peran atau status akun Anda sendiri. ||| You cannot change your own role or status. ||| 您不能更改自己的角色或状态。 ||| คุณเปลี่ยนบทบาทหรือสถานะของตัวเองไม่ได้
+Anda tidak bisa menonaktifkan akun Anda sendiri. ||| You cannot deactivate your own account. ||| 您不能停用自己的账户。 ||| คุณปิดใช้งานบัญชีของตัวเองไม่ได้
+Akun superadmin hanya bisa diubah dari baris perintah di server. ||| Superadmin accounts can only be changed from the command line on the server. ||| 超级管理员账户只能通过服务器上的命令行更改。 ||| บัญชีผู้ดูแลระบบสูงสุดเปลี่ยนได้จากบรรทัดคำสั่งบนเซิร์ฟเวอร์เท่านั้น
+Akun tidak ditemukan. ||| Account not found. ||| 未找到该账户。 ||| ไม่พบบัญชี
+Ketik nama akun persis untuk mengonfirmasi penghapusan. ||| Type the exact account name to confirm deletion. ||| 请输入完全一致的账户名称以确认删除。 ||| พิมพ์ชื่อบัญชีให้ตรงเพื่อยืนยันการลบ
+Pilih akun sekolah. ||| Choose a school account. ||| 请选择学校账户。 ||| เลือกบัญชีโรงเรียน
+Kode undangan salah. ||| Wrong invitation code. ||| 邀请码错误。 ||| รหัสเชิญไม่ถูกต้อง
+Pendaftaran sedang ditutup. ||| Registration is currently closed. ||| 注册目前已关闭。 ||| ปิดรับลงทะเบียนอยู่
+Nama grup sudah dipakai. ||| That group name is already used. ||| 该分组名称已被使用。 ||| ชื่อกลุ่มนี้ถูกใช้แล้ว
+Gagal masuk. ||| Sign-in failed. ||| 登录失败。 ||| เข้าสู่ระบบไม่สำเร็จ
+Memeriksa… ||| Checking… ||| 正在检查… ||| กำลังตรวจสอบ…
+Gagal menyimpan. ||| Failed to save. ||| 保存失败。 ||| บันทึกไม่สำเร็จ
+Gagal mengirim tes. ||| Failed to send the test. ||| 发送测试失败。 ||| ส่งการทดสอบไม่สำเร็จ
+Pesan tes terkirim. Periksa WhatsApp Anda. ||| Test message sent. Check your WhatsApp. ||| 测试消息已发送，请查看您的 WhatsApp。 ||| ส่งข้อความทดสอบแล้ว โปรดตรวจสอบ WhatsApp ของคุณ
+Pemeriksa: aktif ||| Checker: on ||| 检查器：开启 ||| ตัวตรวจสอบ: เปิด
+Pemeriksa: belum tersedia ||| Checker: not available ||| 检查器：暂不可用 ||| ตัวตรวจสอบ: ยังไม่พร้อมใช้งาน
+Pemeriksa: dimatikan admin ||| Checker: turned off by admin ||| 检查器：已被管理员关闭 ||| ตัวตรวจสอบ: ผู้ดูแลปิดไว้
+Pemeriksa: mati (nyalakan dulu Simpan rekaman) ||| Checker: off (turn on Save recordings first) ||| 检查器：关闭（请先开启“保存录像”） ||| ตัวตรวจสอบ: ปิด (เปิดบันทึกวิดีโอก่อน)
+Pemeriksa aktif. ||| Checker is on. ||| 检查器已开启。 ||| เปิดตัวตรวจสอบแล้ว
+Pemeriksa dimatikan. ||| Checker is off. ||| 检查器已关闭。 ||| ปิดตัวตรวจสอบแล้ว
+Kata kasar: aktif bersama kamera ||| Bad words: on together with the camera ||| 脏话检测：随摄像头开启 ||| คำหยาบ: เปิดพร้อมกล้อง
+Kata kasar: gagal ||| Bad words: failed ||| 脏话检测：失败 ||| คำหยาบ: ล้มเหลว
+Kata kasar: izin mikrofon ditolak ||| Bad words: microphone permission denied ||| 脏话检测：麦克风权限被拒绝 ||| คำหยาบ: ไม่ได้รับอนุญาตใช้ไมโครโฟน
+Kata kasar: meminta izin… ||| Bad words: requesting permission… ||| 脏话检测：正在请求权限… ||| คำหยาบ: กำลังขออนุญาต…
+Kata kasar: memuat… ||| Bad words: loading… ||| 脏话检测：加载中… ||| คำหยาบ: กำลังโหลด…
+Kata kasar: terputus ||| Bad words: disconnected ||| 脏话检测：已断开 ||| คำหยาบ: ขาดการเชื่อมต่อ
+Kata kasar: tidak didukung ||| Bad words: not supported ||| 脏话检测：不支持 ||| คำหยาบ: ไม่รองรับ
+AMAN ||| SAFE ||| 安全 ||| ปลอดภัย
+JATUH TERDETEKSI ||| FALL DETECTED ||| 检测到跌倒 ||| ตรวจพบการล้ม
+INDIKASI KEKERASAN TERDETEKSI ||| SIGNS OF VIOLENCE DETECTED ||| 检测到暴力迹象 ||| ตรวจพบสัญญาณความรุนแรง
+TIDAK DAPAT DINILAI ||| CANNOT BE ASSESSED ||| 无法评估 ||| ประเมินไม่ได้
+KAMERA TERPUTUS ||| CAMERA DISCONNECTED ||| 摄像头已断开 ||| กล้องขาดการเชื่อมต่อ
+MENUNGGU GAMBAR ||| WAITING FOR IMAGE ||| 等待画面 ||| กำลังรอภาพ
+MENYIAPKAN PENILAI… ||| PREPARING ASSESSOR… ||| 正在准备评估器… ||| กำลังเตรียมตัวประเมิน…
+Meminta izin kamera… ||| Requesting camera permission… ||| 正在请求摄像头权限… ||| กำลังขออนุญาตใช้กล้อง…
+Kamera sudah menyala. Tunggu sebentar, server sedang bersiap menilai… ||| The camera is on. Please wait, the server is getting ready to assess… ||| 摄像头已开启。请稍候，服务器正在准备分析… ||| เปิดกล้องแล้ว โปรดรอสักครู่ เซิร์ฟเวอร์กำลังเตรียมประเมิน…
+Kamera tidak bisa dibuka. Pastikan izin kamera diberikan dan kamera tidak dipakai aplikasi lain. ||| The camera cannot be opened. Make sure camera permission is granted and no other app is using it. ||| 无法打开摄像头。请确认已授予摄像头权限，且没有其他应用正在使用。 ||| เปิดกล้องไม่ได้ โปรดตรวจสอบว่าอนุญาตการใช้กล้องแล้วและไม่มีแอปอื่นใช้กล้องอยู่
+Sambungan ke server terputus. ||| The connection to the server was lost. ||| 与服务器的连接已断开。 ||| การเชื่อมต่อกับเซิร์ฟเวอร์ขาดหาย
+Belum tersambung ke server. Coba lagi sebentar. ||| Not connected to the server yet. Try again shortly. ||| 尚未连接到服务器，请稍后再试。 ||| ยังไม่ได้เชื่อมต่อกับเซิร์ฟเวอร์ โปรดลองใหม่ในอีกสักครู่
+Kamera browser ||| Browser camera ||| 浏览器摄像头 ||| กล้องเบราว์เซอร์
+Kamera tidak ditemukan ||| No camera found ||| 未找到摄像头 ||| ไม่พบกล้อง
+Mikrofon bawaan ||| Built-in microphone ||| 内置麦克风 ||| ไมโครโฟนในตัว
+Semua kamera ||| All cameras ||| 所有摄像头 ||| กล้องทั้งหมด
+Kembali ke webcam ||| Back to webcam ||| 返回网络摄像头 ||| กลับไปที่เว็บแคม
+Cabut akses ||| Revoke access ||| 撤销访问 ||| เพิกถอนการเข้าถึง
+Belum pernah tersambung ||| Never connected ||| 从未连接 ||| ยังไม่เคยเชื่อมต่อ
+Belum dipakai ||| Not used yet ||| 尚未使用 ||| ยังไม่ได้ใช้
+Simpan kejadian terlewat ||| Save missed incident ||| 保存漏报事件 ||| บันทึกเหตุการณ์ที่พลาด
+# ---- pola kalimat bernomor ----
+#P ^(\d+) menit lalu$ ||| $1 minutes ago ||| $1 分钟前 ||| $1 นาทีที่แล้ว
+#P ^(\d+) jam lalu$ ||| $1 hours ago ||| $1 小时前 ||| $1 ชั่วโมงที่แล้ว
+#P ^(\d+) hari lalu$ ||| $1 days ago ||| $1 天前 ||| $1 วันที่แล้ว
+#P ^(\d+) dari (\d+) pengguna · (\d+) admin sekolah · (\d+) guru · (\d+) superadmin$ ||| $1 of $2 users · $3 school admins · $4 teachers · $5 superadmins ||| 共 $2 位用户中的 $1 位 · $3 位学校管理员 · $4 位教师 · $5 位超级管理员 ||| $1 จาก $2 ผู้ใช้ · ผู้ดูแลโรงเรียน $3 · ครู $4 · ผู้ดูแลระบบสูงสุด $5
+#P ^(\d+) dari (\d+) pengguna · (\d+) admin sekolah · (\d+) guru$ ||| $1 of $2 users · $3 school admins · $4 teachers ||| 共 $2 位用户中的 $1 位 · $3 位学校管理员 · $4 位教师 ||| $1 จาก $2 ผู้ใช้ · ผู้ดูแลโรงเรียน $3 · ครู $4
+#P ^Masuk terakhir: (.+) · (\d+) kali masuk$ ||| Last sign-in: $1 · $2 sign-ins ||| 最近登录：$1 · 共登录 $2 次 ||| เข้าสู่ระบบล่าสุด: $1 · เข้าสู่ระบบ $2 ครั้ง
+#P ^Akun: (.+)$ ||| Account: $1 ||| 账户：$1 ||| บัญชี: $1
+#P ^(\d+) akun sekolah · (\d+) nonaktif$ ||| $1 school accounts · $2 inactive ||| $1 个学校账户 · $2 个已停用 ||| $1 บัญชีโรงเรียน · ปิดใช้งาน $2
+#P ^(\d+) pengguna · (\d+) kamera menyala · grup (.+) · masuk terakhir (.+)$ ||| $1 users · $2 cameras on · group $3 · last sign-in $4 ||| $1 位用户 · $2 个摄像头开启 · 分组 $3 · 最近登录 $4 ||| $1 ผู้ใช้ · เปิดกล้อง $2 ตัว · กลุ่ม $3 · เข้าสู่ระบบล่าสุด $4
+#P ^(\d+) pengguna · (\d+) kamera menyala · masuk terakhir (.+)$ ||| $1 users · $2 cameras on · last sign-in $3 ||| $1 位用户 · $2 个摄像头开启 · 最近登录 $3 ||| $1 ผู้ใช้ · เปิดกล้อง $2 ตัว · เข้าสู่ระบบล่าสุด $3
+#P ^Periode: (.+), dibandingkan dengan (.+)\. Jam memakai zona waktu (.+)\.$ ||| Period: $1, compared with $2. Times use the time zone $3. ||| 周期：$1，与$2对比。时间使用时区 $3。 ||| ช่วงเวลา: $1 เทียบกับ $2 เวลาทั้งหมดใช้เขตเวลา $3
+#P ^([▲▼] )?(\d+)% dari periode lalu$ ||| $1$2% vs previous period ||| 较上一周期 $1$2% ||| $1$2% จากช่วงก่อนหน้า
+#P ^(\d+) belum diperiksa guru$ ||| $1 not yet checked by a teacher ||| $1 条尚未经教师核实 ||| $1 รายการที่ครูยังไม่ตรวจสอบ
+#P ^(\d+)/(\d+) menyala$ ||| $1/$2 on ||| $1/$2 已开启 ||| เปิดอยู่ $1/$2
+#P ^Menampilkan (\d+)-(\d+) dari (.+) aktivitas$ ||| Showing $1-$2 of $3 activities ||| 显示第 $1-$2 条，共 $3 条活动 ||| แสดง $1-$2 จาก $3 กิจกรรม
+#P ^(\d+) orang terdaftar di akun ini\.$ ||| $1 people registered in this account. ||| 此账户中已登记 $1 人。 ||| มี $1 คนลงทะเบียนในบัญชีนี้
+#P ^Anggota: (.+)$ ||| Members: $1 ||| 成员：$1 ||| สมาชิก: $1
+#P ^(.+) masuk grup\.$ ||| $1 joined the group. ||| $1 已加入分组。 ||| $1 เข้าร่วมกลุ่มแล้ว
+#P ^(.+) keluar dari grup\.$ ||| $1 left the group. ||| $1 已退出分组。 ||| $1 ออกจากกลุ่มแล้ว
+#P ^(.+) dinonaktifkan\.$ ||| $1 was deactivated. ||| $1 已停用。 ||| ปิดใช้งาน $1 แล้ว
+#P ^(.+) diaktifkan\.$ ||| $1 was activated. ||| $1 已启用。 ||| เปิดใช้งาน $1 แล้ว
+#P ^(.+) dihapus\.$ ||| $1 was deleted. ||| $1 已删除。 ||| ลบ $1 แล้ว
+#P ^Ubah (.+)$ ||| Edit $1 ||| 编辑 $1 ||| แก้ไข $1
+#P ^Untuk (.+)\. Pengguna ini harus masuk ulang di semua perangkat\.$ ||| For $1. This user must sign in again on all devices. ||| 适用于 $1。此用户需要在所有设备上重新登录。 ||| สำหรับ $1 ผู้ใช้นี้ต้องเข้าสู่ระบบใหม่บนทุกอุปกรณ์
+#P ^(.+) langsung keluar dari semua perangkat dan tidak bisa masuk sampai diaktifkan lagi\. Datanya tetap ada\.$ ||| $1 is signed out of all devices immediately and cannot sign in until activated again. The data stays. ||| $1 会立即从所有设备退出，在重新启用之前无法登录。数据会保留。 ||| $1 จะถูกออกจากระบบทุกอุปกรณ์ทันทีและเข้าสู่ระบบไม่ได้จนกว่าจะเปิดใช้งานอีกครั้ง ข้อมูลยังอยู่
+#P ^(.+) dihapus permanen\. Kejadian dan klip sekolah tidak ikut terhapus\.$ ||| $1 is deleted permanently. The school's incidents and clips are not deleted. ||| $1 将被永久删除。学校的事件和视频不会被删除。 ||| ลบ $1 ถาวร เหตุการณ์และคลิปของโรงเรียนจะไม่ถูกลบ
+#P ^Versi (\d+) terpasang \((\d+) kamera berjalan ikut berganti\)\.$ ||| Version $1 installed ($2 running cameras switched too). ||| 版本 $1 已安装（$2 个运行中的摄像头已同步切换）。 ||| ติดตั้งเวอร์ชัน $1 แล้ว (กล้องที่ทำงานอยู่ $2 ตัวเปลี่ยนตามด้วย)
+#P ^Pasang model versi (\d+)\?$ ||| Install model version $1? ||| 安装模型版本 $1？ ||| ติดตั้งโมเดลเวอร์ชัน $1 หรือไม่?
+#P ^Foto dan ciri wajah (.+) dihapus permanen\.$ ||| The photos and face features of $1 are deleted permanently. ||| $1 的照片和人脸特征将被永久删除。 ||| ภาพและลักษณะใบหน้าของ $1 จะถูกลบถาวร
+#P ^Kamera (\d+)$ ||| Camera $1 ||| 摄像头 $1 ||| กล้อง $1
+#P ^Mikrofon (\d+)$ ||| Microphone $1 ||| 麦克风 $1 ||| ไมโครโฟน $1
+#P ^(\d+) orang · (\d+) penilaian per detik$ ||| $1 people · $2 assessments per second ||| $1 人 · 每秒 $2 次分析 ||| $1 คน · ประเมิน $2 ครั้งต่อวินาที
+#P ^(\d+) titik$ ||| $1 points ||| $1 个点 ||| $1 จุด
+#P ^Versi (\d+) · (.+)$ ||| Version $1 · $2 ||| 版本 $1 · $2 ||| เวอร์ชัน $1 · $2
+# ---- tambahan: kalimat dinamis di panel superadmin ----
+Superadmin: ||| Superadmin: ||| 超级管理员： ||| ผู้ดูแลระบบสูงสุด:
+Admin sekolah: ||| School admin: ||| 学校管理员： ||| ผู้ดูแลโรงเรียน:
+Guru: ||| Teacher: ||| 教师： ||| ครู:
+Pemeriksa kedua belum dinyalakan admin akun ini (Pengaturan: Simpan rekaman dan pemeriksa kedua). ||| The second checker has not been turned on by this account's admin (Settings: Save recordings and the second checker). ||| 此账户的管理员尚未开启第二检查器（设置：保存录像和第二检查器）。 ||| ผู้ดูแลบัญชีนี้ยังไม่ได้เปิดตัวตรวจสอบที่สอง (การตั้งค่า: บันทึกวิดีโอและตัวตรวจสอบที่สอง)
+Model wajah belum terpasang di server: data bisa dilihat, tetapi foto baru belum bisa didaftarkan dan wajah belum dikenali. ||| The face model is not installed on the server: data can be viewed, but new photos cannot be registered yet and faces are not recognised. ||| 服务器上尚未安装人脸模型：可以查看数据，但暂时无法登记新照片，也无法识别人脸。 ||| ยังไม่ได้ติดตั้งโมเดลใบหน้าบนเซิร์ฟเวอร์ ดูข้อมูลได้ แต่ยังลงทะเบียนภาพใหม่และจดจำใบหน้าไม่ได้
+sandi salah ||| wrong password ||| 密码错误 ||| รหัสผ่านผิด
+email tidak ada ||| email does not exist ||| 邮箱不存在 ||| ไม่มีอีเมลนี้
+pengguna dinonaktifkan ||| user is deactivated ||| 用户已停用 ||| ผู้ใช้ถูกปิดใช้งาน
+akun sekolah dinonaktifkan ||| school account is deactivated ||| 学校账户已停用 ||| บัญชีโรงเรียนถูกปิดใช้งาน
+#P ^(\d{4}-\d{2}-\d{2}): (\d+) kejadian, (\d+) masuk$ ||| $1: $2 incidents, $3 sign-ins ||| $1：$2 起事件，$3 次登录 ||| $1: $2 เหตุการณ์ เข้าสู่ระบบ $3 ครั้ง
+#P ^Jam (\d{2})\.00: (\d+) kejadian$ ||| Hour $1:00: $2 incidents ||| $1:00 时：$2 起事件 ||| ชั่วโมง $1:00: $2 เหตุการณ์
+#P ^(.+) \((\d+) benar, (\d+) keliru\)$ ||| $1 ($2 correct, $3 incorrect) ||| $1（$2 次正确，$3 次错误） ||| $1 (ถูกต้อง $2 ผิดพลาด $3)
+#P ^(Komputer|HP|Tablet|Tidak diketahui) · (.+) · (.+)$ ||| $1 · $2 · $3 ||| $1 · $2 · $3 ||| $1 · $2 · $3
+#P ^· (.+) · (.+)$ ||| · $1 · $2 ||| · $1 · $2 ||| · $1 · $2
+#P ^Latih terakhir: belum pernah · latih berikutnya (.+)$ ||| Last training: never · next training $1 ||| 上次训练：从未 · 下次训练 $1 ||| ฝึกล่าสุด: ไม่เคย · ฝึกครั้งถัดไป $1
+#P ^Latih terakhir: (.+) · (.+) · latih berikutnya (.+)$ ||| Last training: $1 · $2 · next training $3 ||| 上次训练：$1 · $2 · 下次训练 $3 ||| ฝึกล่าสุด: $1 · $2 · ฝึกครั้งถัดไป $3
+#P ^Latih sedang berjalan …$ ||| Training is in progress … ||| 训练正在进行 … ||| กำลังฝึกอยู่ …
+#P ^(\d+) hari sebelumnya$ ||| the previous $1 days ||| 之前的 $1 天 ||| $1 วันก่อนหน้า
+kemarin ||| yesterday ||| 昨天 ||| เมื่อวาน
+Bahasa dan zona waktu sekolah ||| School language and time zone ||| 学校语言与时区 ||| ภาษาและเขตเวลาของโรงเรียน
+Menentukan bahasa pesan WhatsApp, jam di pesan itu, bahasa ucapan yang didengar, dan daftar kata kasar yang dipakai. Bahasa tampilan dipilih tiap pengguna sendiri. ||| Sets the language of WhatsApp messages, the time shown in them, the spoken language that is listened for, and the bad-word list used. The display language is chosen by each user. ||| 决定 WhatsApp 消息的语言、消息中的时间、识别的口语语言以及使用的脏话词表。界面语言由每位用户自行选择。 ||| กำหนดภาษาของข้อความ WhatsApp เวลาในข้อความ ภาษาพูดที่ฟัง และรายการคำหยาบที่ใช้ ภาษาที่แสดงผลผู้ใช้แต่ละคนเลือกเอง
+Bahasa sekolah ||| School language ||| 学校语言 ||| ภาษาของโรงเรียน
+Zona waktu ||| Time zone ||| 时区 ||| เขตเวลา
+Simpan bahasa dan zona waktu ||| Save language and time zone ||| 保存语言和时区 ||| บันทึกภาษาและเขตเวลา
+Bahasa dan zona waktu disimpan. Berlaku untuk pesan WhatsApp dan sesi kamera berikutnya. ||| Language and time zone saved. They apply to WhatsApp messages and the next camera session. ||| 语言和时区已保存，将应用于 WhatsApp 消息和下一次摄像头会话。 ||| บันทึกภาษาและเขตเวลาแล้ว มีผลกับข้อความ WhatsApp และเซสชันกล้องครั้งถัดไป
+Bahasa tidak didukung. ||| That language is not supported. ||| 不支持该语言。 ||| ไม่รองรับภาษานี้
+Zona waktu tidak dikenal. ||| Unknown time zone. ||| 无法识别该时区。 ||| ไม่รู้จักเขตเวลานี้
+Nomor WhatsApp tidak valid. Contoh: 081234567890, atau +66812345678 untuk nomor luar negeri. ||| Invalid WhatsApp number. Example: 081234567890, or +66812345678 for a foreign number. ||| WhatsApp 号码无效。示例：081234567890，国外号码请用 +66812345678 这样的格式。 ||| หมายเลข WhatsApp ไม่ถูกต้อง ตัวอย่าง: 081234567890 หรือ +66812345678 สำหรับหมายเลขต่างประเทศ
+# ---- wizard CCTV dan sensor ----
+Cari otomatis / Pilih merek / Alamat lengkap / Tes sambungan ||| Search automatically / Choose brand / Full address / Test connection ||| 自动搜索 / 选择品牌 / 完整地址 / 测试连接 ||| ค้นหาอัตโนมัติ / เลือกยี่ห้อ / ที่อยู่เต็ม / ทดสอบการเชื่อมต่อ
+Server tidak terjangkau. ||| The server cannot be reached. ||| 无法连接到服务器。 ||| ติดต่อเซิร์ฟเวอร์ไม่ได้
+Masih ada pekerjaan lain. Pencarian ini jalan sendiri setelah selesai. ||| Another job is still running. This search will start by itself when it finishes. ||| 还有其他任务在运行。完成后此搜索会自动开始。 ||| ยังมีงานอื่นทำอยู่ การค้นหานี้จะเริ่มเองเมื่อเสร็จ
+Memeriksa Penyambung… ||| Checking the Connector… ||| 正在检查连接器… ||| กำลังตรวจสอบตัวเชื่อมต่อ…
+Belum ada kamera yang terdaftar. ||| No cameras registered yet. ||| 尚未登记任何摄像头。 ||| ยังไม่มีกล้องที่ลงทะเบียน
+Gagal menghapus. ||| Failed to delete. ||| 删除失败。 ||| ลบไม่สำเร็จ
+Mencari kamera di jaringan sekolah… ||| Searching for cameras on the school network… ||| 正在学校网络中搜索摄像头… ||| กำลังค้นหากล้องในเครือข่ายโรงเรียน…
+Pencarian gagal. ||| The search failed. ||| 搜索失败。 ||| การค้นหาล้มเหลว
+Kamera tidak ketemu. Kalau kamu tahu alamat kameranya, pilih Ketik alamat kamera. ||| No camera found. If you know the camera's address, choose Type camera address. ||| 未找到摄像头。如果您知道摄像头地址，请选择“输入摄像头地址”。 ||| ไม่พบกล้อง หากคุณทราบที่อยู่กล้อง ให้เลือก พิมพ์ที่อยู่กล้อง
+Cari ulang ||| Search again ||| 重新搜索 ||| ค้นหาอีกครั้ง
+Mungkin kamera atau alat rekam: pilih merek kamera ||| It may be a camera or a recorder: choose the camera brand ||| 可能是摄像头或录像机：请选择摄像头品牌 ||| อาจเป็นกล้องหรือเครื่องบันทึก: เลือกยี่ห้อกล้อง
+Kamera dipilih: ||| Camera selected: ||| 已选择摄像头： ||| เลือกกล้องแล้ว:
+Mencoba menyambungkan… ||| Trying to connect… ||| 正在尝试连接… ||| กำลังลองเชื่อมต่อ…
+Belum berhasil disambungkan. ||| Could not connect yet. ||| 尚未连接成功。 ||| ยังเชื่อมต่อไม่สำเร็จ
+Mencoba menyambungkan lalu menyimpan… ||| Trying to connect, then saving… ||| 正在尝试连接，然后保存… ||| กำลังลองเชื่อมต่อแล้วบันทึก…
+Kamera sudah disimpan. Tunggu beberapa detik sampai kameranya muncul di halaman ini. ||| The camera is saved. Wait a few seconds until it appears on this page. ||| 摄像头已保存。请等待几秒，它会出现在此页面上。 ||| บันทึกกล้องแล้ว รอสักครู่จนกล้องปรากฏในหน้านี้
+Belum ada papan yang dipasang. ||| No boards installed yet. ||| 尚未安装任何电路板。 ||| ยังไม่มีแผงที่ติดตั้ง
+· belum disetel (tulisan abu-abu) ||| · not calibrated yet (grey text) ||| · 尚未校准（灰色文字） ||| · ยังไม่ได้ปรับเทียบ (ข้อความสีเทา)
+Setel ulang ||| Recalibrate ||| 重新校准 ||| ปรับเทียบใหม่
+Setel awal ||| Calibrate ||| 初始校准 ||| ปรับเทียบครั้งแรก
+Sedang ada pencarian lain yang berjalan. Tunggu beberapa detik, lalu tekan lagi. ||| Another search is running. Wait a few seconds, then press again. ||| 另一个搜索正在进行。请等待几秒后再按。 ||| มีการค้นหาอื่นกำลังทำงาน รอสักครู่แล้วกดอีกครั้ง
+Selesai! Papan sudah mengenali suasana tenang. Coba berjalan di dekat papan. ||| Done! The board has learned the quiet state. Try walking near the board. ||| 完成！电路板已记住安静状态。请试着在电路板附近走动。 ||| เสร็จแล้ว! แผงจดจำสภาพที่เงียบสงบแล้ว ลองเดินใกล้แผงดู
+Belum berhasil. Coba lagi. ||| Not successful yet. Try again. ||| 尚未成功，请重试。 ||| ยังไม่สำเร็จ ลองอีกครั้ง
+Mencari papan di sekitar… (sekitar 6 detik) ||| Looking for boards nearby… (about 6 seconds) ||| 正在搜索附近的电路板…（约 6 秒） ||| กำลังค้นหาแผงใกล้เคียง… (ประมาณ 6 วินาที)
+Papan tidak ketemu. Pastikan papan menyala dan sudah diberi WiFi sekolah (pakai tombol Pasang papan baru). ||| No board found. Make sure the board is powered and has the school WiFi (use the Install a new board button). ||| 未找到电路板。请确认电路板已通电并已配置学校 WiFi（使用“安装新电路板”按钮）。 ||| ไม่พบแผง ตรวจสอบว่าแผงเปิดอยู่และตั้งค่า WiFi โรงเรียนแล้ว (ใช้ปุ่ม ติดตั้งแผงใหม่)
+Nama papan ||| Board name ||| 电路板名称 ||| ชื่อแผง
+Papan sudah ditambahkan. Tunggu beberapa detik sampai tulisan sensornya muncul. ||| The board has been added. Wait a few seconds until the sensor text appears. ||| 电路板已添加。请等待几秒，传感器文字会显示出来。 ||| เพิ่มแผงแล้ว รอสักครู่จนข้อความเซ็นเซอร์ปรากฏ
+Gagal menambahkan. ||| Failed to add. ||| 添加失败。 ||| เพิ่มไม่สำเร็จ
+Daftar Penyambung belum bisa dimuat. ||| The Connector list could not be loaded. ||| 无法加载连接器列表。 ||| โหลดรายการตัวเชื่อมต่อไม่ได้
+(tersambung) ||| (connected) ||| （已连接） ||| (เชื่อมต่อแล้ว)
+(belum tersambung) ||| (not connected) ||| （未连接） ||| (ยังไม่เชื่อมต่อ)
+Pengaturan kamera belum bisa dimuat. ||| Camera settings could not be loaded. ||| 无法加载摄像头设置。 ||| โหลดการตั้งค่ากล้องไม่ได้
+Zona belum tersimpan. ||| The zone has not been saved. ||| 区域尚未保存。 ||| ยังไม่ได้บันทึกโซน
+Zona tersimpan dan langsung berlaku. ||| The zone is saved and applies immediately. ||| 区域已保存并立即生效。 ||| บันทึกโซนแล้วและมีผลทันที
+Zona dihapus: seluruh gambar dinilai. ||| Zone removed: the whole image is assessed. ||| 区域已删除：将分析整个画面。 ||| ลบโซนแล้ว: ประเมินทั้งภาพ
+ada gerak ||| movement ||| 有移动 ||| มีการเคลื่อนไหว
+belum dikalibrasi ||| not calibrated ||| 未校准 ||| ยังไม่ได้ปรับเทียบ
+tanpa data ||| no data ||| 无数据 ||| ไม่มีข้อมูล
+Belum ada sensor WiFi yang tersambung ke akun ini. ||| No WiFi sensor is connected to this account yet. ||| 此账户尚未连接任何 WiFi 传感器。 ||| ยังไม่มีเซ็นเซอร์ WiFi เชื่อมต่อกับบัญชีนี้
+Sensor belum tersimpan. ||| The sensors have not been saved. ||| 传感器尚未保存。 ||| ยังไม่ได้บันทึกเซ็นเซอร์
+Sensor terkait tersimpan dan langsung berlaku. ||| The linked sensors are saved and apply immediately. ||| 关联的传感器已保存并立即生效。 ||| บันทึกเซ็นเซอร์ที่เชื่อมโยงแล้วและมีผลทันที
+Kamera ini tidak lagi dikaitkan dengan sensor. ||| This camera is no longer linked to a sensor. ||| 此摄像头不再与传感器关联。 ||| กล้องนี้ไม่ได้เชื่อมโยงกับเซ็นเซอร์อีกต่อไป
+Posisi kamera tersimpan dan langsung berlaku. ||| The camera position is saved and applies immediately. ||| 摄像头位置已保存并立即生效。 ||| บันทึกตำแหน่งกล้องแล้วและมีผลทันที
+Posisi belum tersimpan. ||| The position has not been saved. ||| 位置尚未保存。 ||| ยังไม่ได้บันทึกตำแหน่ง
+belum disetel ||| not calibrated ||| 未校准 ||| ยังไม่ได้ปรับเทียบ
+ada gerakan ||| movement detected ||| 检测到移动 ||| พบการเคลื่อนไหว
+tidak ada kabar ||| no signal ||| 无信号 ||| ไม่มีสัญญาณ
+Sensor WiFi ||| WiFi sensor ||| WiFi 传感器 ||| เซ็นเซอร์ WiFi
+Belum ada kabar dari alat pintar di papan ini. ||| No news yet from the smart module on this board. ||| 此电路板上的智能模块尚无消息。 ||| ยังไม่มีข้อมูลจากโมดูลอัจฉริยะบนแผงนี้
+Sensor ini hanya merasakan gerakan di dekat papan. Ia tidak tahu kalau ada yang jatuh, tidak merasakan orang yang diam, dan tidak membunyikan alarm. ||| This sensor only senses movement near the board. It does not know if someone has fallen, does not sense people standing still, and does not sound an alarm. ||| 此传感器只能感知电路板附近的移动。它无法判断是否有人跌倒，也感知不到静止的人，并且不会发出警报。 ||| เซ็นเซอร์นี้รับรู้เฉพาะการเคลื่อนไหวใกล้แผง ไม่รู้ว่ามีคนล้มหรือไม่ ไม่รับรู้คนที่อยู่นิ่ง และไม่ส่งสัญญาณเตือน
+Papan ini belum mengirim data dari alat pintarnya. ||| This board has not sent data from its smart module yet. ||| 此电路板尚未发送智能模块的数据。 ||| แผงนี้ยังไม่ได้ส่งข้อมูลจากโมดูลอัจฉริยะ
+Tampilan RuView ↗ ||| RuView display ↗ ||| RuView 显示 ↗ ||| หน้าจอ RuView ↗
+Buka tampilan lengkap RuView ||| Open the full RuView display ||| 打开完整的 RuView 显示 ||| เปิดหน้าจอ RuView แบบเต็ม
+# ---- pasang papan ----
+Pasang papan ||| Install board ||| 安装电路板 ||| ติดตั้งแผง
+Browser ini tidak bisa dipakai untuk memasang papan. Buka halaman ini di Chrome atau Edge di komputer. ||| This browser cannot be used to install the board. Open this page in Chrome or Edge on a computer. ||| 此浏览器无法用于安装电路板。请在电脑上用 Chrome 或 Edge 打开此页面。 ||| ใช้เบราว์เซอร์นี้ติดตั้งแผงไม่ได้ เปิดหน้านี้ด้วย Chrome หรือ Edge บนคอมพิวเตอร์
+Masuk dulu ke SAHABAT sebagai admin sekolah, lalu buka halaman ini lagi. ||| Sign in to Sahabat Sekolah as a school admin first, then open this page again. ||| 请先以学校管理员身份登录 Sahabat Sekolah，然后再打开此页面。 ||| เข้าสู่ระบบ Sahabat Sekolah ในฐานะผู้ดูแลโรงเรียนก่อน แล้วเปิดหน้านี้อีกครั้ง
+Hanya admin sekolah yang boleh memasang papan. ||| Only school admins may install boards. ||| 只有学校管理员可以安装电路板。 ||| เฉพาะผู้ดูแลโรงเรียนเท่านั้นที่ติดตั้งแผงได้
+Program untuk papan belum tersedia. Hubungi admin. ||| The board program is not available yet. Contact the admin. ||| 电路板程序尚不可用，请联系管理员。 ||| ยังไม่มีโปรแกรมสำหรับแผง โปรดติดต่อผู้ดูแล
+Program papan tidak tersedia di server ini, jadi hanya pengaturan WiFi yang bisa ditulis. ||| The board program is not available on this server, so only the WiFi settings can be written. ||| 此服务器上没有电路板程序，因此只能写入 WiFi 设置。 ||| เซิร์ฟเวอร์นี้ไม่มีโปรแกรมแผง จึงเขียนได้เฉพาะการตั้งค่า WiFi
+Saya mengerti pengaturan WiFi lama di papan akan diganti. ||| I understand the board's old WiFi settings will be replaced. ||| 我了解电路板上原有的 WiFi 设置将被替换。 ||| ฉันเข้าใจว่าการตั้งค่า WiFi เดิมในแผงจะถูกแทนที่
+Pilih papan lalu ganti WiFi ||| Select a board and change the WiFi ||| 选择电路板并更改 WiFi ||| เลือกแผงแล้วเปลี่ยน WiFi
+Pilih papan di jendela yang muncul (yang bertuliskan COM)… ||| Choose the board in the window that appears (the one labelled COM)… ||| 请在弹出的窗口中选择电路板（标有 COM 的那个）… ||| เลือกแผงในหน้าต่างที่ปรากฏ (อันที่เขียนว่า COM)…
+Menyapa papan… ||| Contacting the board… ||| 正在联系电路板… ||| กำลังติดต่อแผง…
+Mengambil dan memeriksa program papan… ||| Fetching and checking the board program… ||| 正在获取并检查电路板程序… ||| กำลังดึงและตรวจสอบโปรแกรมแผง…
+Hanya mengganti pengaturan WiFi; program papan tidak disentuh. ||| Only changing the WiFi settings; the board program is left untouched. ||| 只更改 WiFi 设置，不改动电路板程序。 ||| เปลี่ยนเฉพาะการตั้งค่า WiFi ไม่แตะต้องโปรแกรมแผง
+konfigurasi WiFi (NVS) ||| WiFi configuration (NVS) ||| WiFi 配置 (NVS) ||| การกำหนดค่า WiFi (NVS)
+Sedang mengisi papan. Jangan cabut kabel! ||| Writing to the board. Do not unplug the cable! ||| 正在写入电路板。请勿拔掉线缆！ ||| กำลังเขียนข้อมูลลงแผง อย่าถอดสาย!
+Pemasangan dibatalkan. ||| The installation was cancelled. ||| 安装已取消。 ||| ยกเลิกการติดตั้งแล้ว
+# ---- layar utama (app.js) ----
+Satu grup: kamera dan Riwayat akun-akun ini dipantau bersama ||| One group: the cameras and History of these accounts are monitored together ||| 同一分组：这些账户的摄像头和历史记录一并监控 ||| กลุ่มเดียวกัน: กล้องและประวัติของบัญชีเหล่านี้ถูกเฝ้าระวังร่วมกัน
+Ada bullying yang tidak membunyikan alarm? Simpan ±30 detik terakhir sebagai data latih. ||| Bullying that did not sound an alarm? Save the last ±30 seconds as training data. ||| 有欺凌行为没有触发警报？将最近约 30 秒保存为训练数据。 ||| มีการรังแกที่ไม่ได้ส่งสัญญาณเตือนหรือไม่ บันทึก ±30 วินาทีล่าสุดเป็นข้อมูลฝึก
+Webcam dimatikan karena CCTV ditampilkan. ||| The webcam is off because CCTV is being shown. ||| 因正在显示 CCTV，网络摄像头已关闭。 ||| ปิดเว็บแคมเพราะกำลังแสดง CCTV
+Mikrofon Kata kasar tetap aktif. ||| The Bad words microphone stays on. ||| 脏话检测的麦克风保持开启。 ||| ไมโครโฟนคำหยาบยังเปิดอยู่
+Mengenali wajah… ||| Recognising face… ||| 正在识别人脸… ||| กำลังจดจำใบหน้า…
+Gagal mengenali. ||| Recognition failed. ||| 识别失败。 ||| จดจำไม่สำเร็จ
+Gagal mengenali (jaringan). ||| Recognition failed (network). ||| 识别失败（网络）。 ||| จดจำไม่สำเร็จ (เครือข่าย)
+Tampilkan di layar utama ||| Show on the main screen ||| 显示在主屏幕上 ||| แสดงบนหน้าจอหลัก
+Tampilkan kamera ini di layar utama ||| Show this camera on the main screen ||| 将此摄像头显示在主屏幕上 ||| แสดงกล้องนี้บนหน้าจอหลัก
+Cuplikan kamera dengan kerangka ||| Camera snapshot with skeleton ||| 带骨架的摄像头截图 ||| ภาพนิ่งจากกล้องพร้อมโครงร่าง
+Terhubung. Klip kejadian disimpan ||| Connected. Incident clips are saved ||| 已连接。事件视频会被保存 ||| เชื่อมต่อแล้ว คลิปเหตุการณ์จะถูกบันทึก
+(apa adanya, sebagai barang bukti). ||| (as they are, as evidence). ||| （保持原样，作为证据）。 ||| (ตามจริง เป็นหลักฐาน)
+Terhubung. Klip tidak disimpan. ||| Connected. Clips are not saved. ||| 已连接。不会保存视频。 ||| เชื่อมต่อแล้ว ไม่บันทึกคลิป
+Centang pernyataan persetujuan dulu. ||| Please tick the consent statement first. ||| 请先勾选同意声明。 ||| โปรดติ๊กคำยินยอมก่อน
+Centang pernyataan persetujuan dulu (termasuk suara). ||| Please tick the consent statement first (including sound). ||| 请先勾选同意声明（包括声音）。 ||| โปรดติ๊กคำยินยอมก่อน (รวมถึงเสียง)
+Belum ada kamera yang terbaca. Nyalakan kamera utama dulu supaya browser memberi izin. ||| No camera could be read yet. Start the main camera first so the browser asks for permission. ||| 尚未读取到任何摄像头。请先启动主摄像头，让浏览器请求权限。 ||| ยังอ่านกล้องไม่ได้ เปิดกล้องหลักก่อนเพื่อให้เบราว์เซอร์ขออนุญาต
+Nyalakan sebagai kamera tambahan ||| Turn on as an extra camera ||| 作为附加摄像头开启 ||| เปิดเป็นกล้องเพิ่มเติม
+Menyala sebagai kamera tambahan ||| Running as an extra camera ||| 正作为附加摄像头运行 ||| กำลังทำงานเป็นกล้องเพิ่มเติม
+Sedang dipakai sebagai kamera utama ||| In use as the main camera ||| 正用作主摄像头 ||| ใช้เป็นกล้องหลักอยู่
+Mikrofon tidak menangkap ||| Microphone is not picking up sound ||| 麦克风未收到声音 ||| ไมโครโฟนไม่รับเสียง
+Mikrofon tidak menangkap suara. Periksa izin mikrofon, atau mikrofon tidak dibisukan. ||| The microphone is not picking up sound. Check microphone permission, or that it is not muted. ||| 麦克风未收到声音。请检查麦克风权限，或确认麦克风没有被静音。 ||| ไมโครโฟนไม่รับเสียง ตรวจสอบสิทธิ์ไมโครโฟน หรือตรวจว่าไม่ได้ปิดเสียงไว้
+Peramban ini belum mendukung penangkapan suara. Coba Chrome, Edge, atau Safari terbaru. ||| This browser does not support audio capture yet. Try the latest Chrome, Edge, or Safari. ||| 此浏览器尚不支持音频采集。请尝试最新版 Chrome、Edge 或 Safari。 ||| เบราว์เซอร์นี้ยังไม่รองรับการจับเสียง ลองใช้ Chrome, Edge หรือ Safari เวอร์ชันล่าสุด
+Mikrofon tidak bisa dibuka. Pastikan izin mikrofon diberikan dan tidak dipakai aplikasi lain. ||| The microphone cannot be opened. Make sure microphone permission is granted and no other app is using it. ||| 无法打开麦克风。请确认已授予麦克风权限，且没有其他应用正在使用。 ||| เปิดไมโครโฟนไม่ได้ ตรวจสอบว่าอนุญาตการใช้ไมโครโฟนแล้วและไม่มีแอปอื่นใช้อยู่
+Izin mikrofon ditolak: kamera tetap berjalan, kata kasar tidak aktif. ||| Microphone permission denied: the camera keeps running, bad-word detection is off. ||| 麦克风权限被拒绝：摄像头继续运行，脏话检测未开启。 ||| ไม่ได้รับอนุญาตใช้ไมโครโฟน: กล้องยังทำงาน แต่การตรวจจับคำหยาบปิดอยู่
+Isi kode dari layar Penyambung. ||| Enter the code from the Connector screen. ||| 请输入连接器屏幕上的代码。 ||| กรอกรหัสจากหน้าจอตัวเชื่อมต่อ
+Gagal menyambungkan. ||| Failed to connect. ||| 连接失败。 ||| เชื่อมต่อไม่สำเร็จ
+Token Fonnte belum dipasang di server, jadi pesan belum bisa terkirim. ||| The Fonnte token is not installed on the server, so messages cannot be sent yet. ||| 服务器上尚未安装 Fonnte 令牌，因此暂时无法发送消息。 ||| ยังไม่ได้ติดตั้งโทเค็น Fonnte บนเซิร์ฟเวอร์ จึงส่งข้อความไม่ได้
+Menyimpan dan mengirim tes… ||| Saving and sending a test… ||| 正在保存并发送测试… ||| กำลังบันทึกและส่งข้อความทดสอบ…
+alasan tidak diketahui ||| reason unknown ||| 原因未知 ||| ไม่ทราบสาเหตุ
+Pilihan alarm belum tersimpan. ||| The alarm setting has not been saved. ||| 警报设置尚未保存。 ||| ยังไม่ได้บันทึกการตั้งค่าสัญญาณเตือน
+Suara belum tersimpan. ||| The sound setting has not been saved. ||| 声音设置尚未保存。 ||| ยังไม่ได้บันทึกการตั้งค่าเสียง
+# ---- riwayat dan pemutar klip ----
+seluruh badan ||| whole body ||| 全身 ||| ทั้งตัว
+setengah badan ||| upper body ||| 半身 ||| ครึ่งตัว
+kamera (keluar gambar) ||| camera (out of frame) ||| 摄像头（画面外） ||| กล้อง (นอกภาพ)
+mikrofon (suara tidak direkam) ||| microphone (sound not recorded) ||| 麦克风（声音未录制） ||| ไมโครโฟน (ไม่บันทึกเสียง)
+ditandai guru ||| marked by a teacher ||| 教师标记 ||| ครูเป็นผู้ทำเครื่องหมาย
+Pemeriksa (memeriksa kamera) ||| Checker (reviewing the camera) ||| 检查器（复核摄像头） ||| ตัวตรวจสอบ (ตรวจกล้อง)
+bukan kekerasan ||| not violence ||| 不是暴力 ||| ไม่ใช่ความรุนแรง
+· DIREDAM, alarm tidak berbunyi ||| · SUPPRESSED, the alarm did not sound ||| · 已抑制，警报未响 ||| · ถูกระงับ สัญญาณเตือนไม่ดัง
+· terlambat ||| · late ||| · 已超时 ||| · ช้าเกินไป
+klip tersedia ||| clip available ||| 有视频 ||| มีคลิป
+menyimpan klip… ||| saving clip… ||| 正在保存视频… ||| กำลังบันทึกคลิป…
+tanpa klip ||| no clip ||| 无视频 ||| ไม่มีคลิป
+Kamera lain ||| Other cameras ||| 其他摄像头 ||| กล้องอื่น
+Klip tidak disimpan. Kejadian tetap dicatat tanpa video. ||| Clips are not saved. Incidents are still recorded without video. ||| 不保存视频。事件仍会被记录，只是没有视频。 ||| ไม่บันทึกคลิป แต่ยังบันทึกเหตุการณ์โดยไม่มีวิดีโอ
+Memuat klip… ||| Loading clip… ||| 正在加载视频… ||| กำลังโหลดคลิป…
+Klip belum bisa dimuat. Coba lagi. ||| The clip could not be loaded yet. Try again. ||| 暂时无法加载视频，请重试。 ||| ยังโหลดคลิปไม่ได้ ลองอีกครั้ง
+Klip belum bisa dimuat. ||| The clip could not be loaded yet. ||| 暂时无法加载视频。 ||| ยังโหลดคลิปไม่ได้
+Belum tersimpan. ||| Not saved yet. ||| 尚未保存。 ||| ยังไม่ได้บันทึก
+Membuat MP4… (bisa beberapa detik) ||| Creating the MP4… (may take a few seconds) ||| 正在生成 MP4…（可能需要几秒） ||| กำลังสร้าง MP4… (อาจใช้เวลาไม่กี่วินาที)
+MP4 belum bisa dibuat. ||| The MP4 could not be created yet. ||| 暂时无法生成 MP4。 ||| ยังสร้าง MP4 ไม่ได้
+MP4 siap diunduh. ||| The MP4 is ready to download. ||| MP4 已可下载。 ||| MP4 พร้อมดาวน์โหลดแล้ว
+❚❚ Jeda ||| ❚❚ Pause ||| ❚❚ 暂停 ||| ❚❚ หยุดชั่วคราว
+Penilai di atas ambang ||| Assessor above threshold ||| 评估器高于阈值 ||| ตัวประเมินสูงกว่าเกณฑ์
+Detik kejadian ||| Moment of the incident ||| 事件发生的时刻 ||| วินาทีที่เกิดเหตุการณ์
+guru: benar ||| teacher: correct ||| 教师：属实 ||| ครู: ถูกต้อง
+guru: keliru ||| teacher: incorrect ||| 教师：误报 ||| ครู: ผิดพลาด
+guru: perlu tindak lanjut ||| teacher: needs follow-up ||| 教师：需要跟进 ||| ครู: ต้องติดตามผล
+Belum ada pendapat pemeriksa yang tercatat. ||| No checker opinions recorded yet. ||| 尚无检查器意见记录。 ||| ยังไม่มีความเห็นของตัวตรวจสอบที่บันทึกไว้
+Pemeriksa MATI ||| Checker OFF ||| 检查器已关闭 ||| ตัวตรวจสอบปิดอยู่
+Tidak bisa membaca status pemeriksa. ||| Cannot read the checker status. ||| 无法读取检查器状态。 ||| อ่านสถานะตัวตรวจสอบไม่ได้
+Gagal mengganti mode. ||| Failed to change the mode. ||| 更改模式失败。 ||| เปลี่ยนโหมดไม่สำเร็จ
+# ---- pola tambahan ----
+#P ^Ketemu (\d+) alat di jaringan sekolah\.$ ||| Found $1 devices on the school network. ||| 在学校网络中找到 $1 台设备。 ||| พบ $1 อุปกรณ์ในเครือข่ายโรงเรียน
+#P ^Ketemu (\d+) papan\.$ ||| Found $1 boards. ||| 找到 $1 块电路板。 ||| พบ $1 แผง
+#P ^Papan nomor (\d+) · alamat (.+)$ ||| Board number $1 · address $2 ||| $1 号电路板 · 地址 $2 ||| แผงหมายเลข $1 · ที่อยู่ $2
+#P ^nomor papan (\d+)$ ||| board number $1 ||| $1 号电路板 ||| แผงหมายเลข $1
+#P ^alamat (.+)$ ||| address $1 ||| 地址 $1 ||| ที่อยู่ $1
+#P ^Setel awal "(.+)": kosongkan area papan atau duduk diam\. Mulai dalam (\d+) detik…$ ||| Calibrating "$1": clear the area around the board or sit still. Starting in $2 seconds… ||| 正在校准“$1”：请让电路板周围保持无人或安静坐着。$2 秒后开始… ||| ปรับเทียบ "$1": เคลียร์พื้นที่รอบแผงหรือนั่งนิ่ง ๆ เริ่มใน $2 วินาที…
+#P ^Papan sedang mengenali suasana tenang… jangan bergerak\. Sisa (\d+) detik\.$ ||| The board is learning the quiet state… do not move. $1 seconds left. ||| 电路板正在记住安静状态…请不要移动。还剩 $1 秒。 ||| แผงกำลังจดจำสภาพที่เงียบสงบ… อย่าขยับ เหลืออีก $1 วินาที
+#P ^Kamera (\d+) tidak bisa dibuka\. Di HP biasanya hanya satu kamera yang bisa menyala; di laptop pastikan kamera tidak dipakai aplikasi lain\.$ ||| Camera $1 cannot be opened. On a phone usually only one camera can run; on a laptop make sure no other app is using the camera. ||| 无法打开摄像头 $1。手机通常只能开启一个摄像头；笔记本电脑请确认没有其他应用在使用摄像头。 ||| เปิดกล้อง $1 ไม่ได้ บนมือถือมักเปิดได้เพียงกล้องเดียว บนแล็ปท็อปตรวจสอบว่าไม่มีแอปอื่นใช้กล้องอยู่
+#P ^(.+): sambungan ke server terputus\.$ ||| $1: the connection to the server was lost. ||| $1：与服务器的连接已断开。 ||| $1: การเชื่อมต่อกับเซิร์ฟเวอร์ขาดหาย
+#P ^· sisa (\d+) dari (\d+) hari ini$ ||| · $1 of $2 left today ||| · 今天还剩 $1 / $2 ||| · วันนี้เหลือ $1 จาก $2
+#P ^Pemeriksa: aktif · sisa (\d+) dari (\d+) hari ini$ ||| Checker: on · $1 of $2 left today ||| 检查器：开启 · 今天还剩 $1 / $2 ||| ตัวตรวจสอบ: เปิด · วันนี้เหลือ $1 จาก $2
+#P ^Terlewat: (.+)$ ||| Missed: $1 ||| 漏报：$1 ||| พลาด: $1
+#P ^Belum terkirim: (.+)$ ||| Not sent: $1 ||| 未发送：$1 ||| ยังไม่ได้ส่ง: $1
+#P ^Tersambung: (.+)\. Penyambung akan mulai mengirim gambar\.$ ||| Connected: $1. The Connector will start sending images. ||| 已连接：$1。连接器将开始发送图像。 ||| เชื่อมต่อแล้ว: $1 ตัวเชื่อมต่อจะเริ่มส่งภาพ
+#P ^Tersimpan: (.+)\.$ ||| Saved: $1. ||| 已保存：$1。 ||| บันทึกแล้ว: $1
+#P ^Memuat klip… (\d+)/(\d+)$ ||| Loading clip… $1/$2 ||| 正在加载视频… $1/$2 ||| กำลังโหลดคลิป… $1/$2
+#P ^Klip disimpan (.+) dan terhapus otomatis setelah (\d+) hari\.$ ||| Clips are stored $1 and deleted automatically after $2 days. ||| 视频保存在$1，$2 天后自动删除。 ||| คลิปถูกเก็บ$1และลบอัตโนมัติหลัง $2 วัน
+#P ^hanya di laptop ini$ ||| only on this laptop ||| 仅在这台笔记本电脑上 ||| เฉพาะในแล็ปท็อปเครื่องนี้
+#P ^Tindak lanjut: (\d+) kejadian benar · (\d+) alarm keliru · (\d+) perlu tindak lanjut · (\d+) belum ditandai$ ||| Follow-up: $1 real incidents · $2 false alarms · $3 need follow-up · $4 not yet marked ||| 后续处理：$1 起属实 · $2 次误报 · $3 起需跟进 · $4 起未标记 ||| การติดตามผล: เหตุการณ์จริง $1 · สัญญาณผิดพลาด $2 · ต้องติดตามผล $3 · ยังไม่ได้ทำเครื่องหมาย $4
+#P ^Orang (.+) terlibat dalam gerakan yang dinilai$ ||| Person $1 involved in the assessed movement ||| 人员 $1 参与了被评估的动作 ||| คน $1 มีส่วนร่วมในการเคลื่อนไหวที่ประเมิน
+#P ^Mode diganti: (.+)$ ||| Mode changed: $1 ||| 模式已更改：$1 ||| เปลี่ยนโหมดแล้ว: $1
+#P ^Paling banyak (\d+) titik\.$ ||| At most $1 points. ||| 最多 $1 个点。 ||| ได้สูงสุด $1 จุด
+#P ^Pemeriksa AKTIF · model (.+) · mode (.+)$ ||| Checker ON · model $1 · mode $2 ||| 检查器已开启 · 模型 $1 · 模式 $2 ||| ตัวตรวจสอบเปิด · โมเดล $1 · โหมด $2
+#P ^Panggilan hari ini: (\d+) · sedang diperiksa: (\d+)$ ||| Calls today: $1 · being checked: $2 ||| 今日调用：$1 · 正在检查：$2 ||| การเรียกวันนี้: $1 · กำลังตรวจสอบ: $2
+#P ^Sensor WiFi: (.+)$ ||| WiFi sensor: $1 ||| WiFi 传感器：$1 ||| เซ็นเซอร์ WiFi: $1
