@@ -30,6 +30,25 @@ JENIS_TEKS = {"jatuh": "JATUH terdeteksi", "kekerasan": "INDIKASI KEKERASAN terd
               "kata_kasar": "KATA KASAR terdengar (atau bullying verbal)",
               "suara_darurat": "SUARA DARURAT terdengar (teriakan, tangisan, atau minta tolong)",
               "kerumunan": "KERUMUNAN MENCURIGAKAN (ada siswa yang dikerubungi atau dikeroyok)"}
+TEKS_BAHASA = {
+    "en": {"jenis": {"jatuh": "FALL detected", "kekerasan": "SIGNS OF VIOLENCE detected", "kata_kasar": "BAD WORDS heard (or verbal bullying)",
+                     "suara_darurat": "EMERGENCY SOUND heard (screaming, crying, or calling for help)",
+                     "kerumunan": "SUSPICIOUS CROWD (a student is surrounded or being ganged up on)"},
+           "sumber": "Source", "kamera": "Camera", "waktu": "Time", "terlihat": "Seen", "periksa": "Check now: {url}",
+           "periksa_halaman": "Check now on the Sahabat Sekolah page.",
+           "tes": "✅ *Sahabat Sekolah* notification test. If you receive this message, alarm notifications are ready."},
+    "zh": {"jenis": {"jatuh": "检测到跌倒", "kekerasan": "检测到暴力迹象", "kata_kasar": "听到脏话（或言语欺凌）",
+                     "suara_darurat": "听到紧急声音（尖叫、哭泣或呼救）", "kerumunan": "可疑人群聚集（有学生被围住或被围殴）"},
+           "sumber": "来源", "kamera": "摄像头", "waktu": "时间", "terlihat": "识别到", "periksa": "请立即查看：{url}",
+           "periksa_halaman": "请立即在 Sahabat Sekolah 页面查看。",
+           "tes": "✅ *Sahabat Sekolah* 通知测试。如果您收到此消息，说明警报通知已就绪。"},
+    "th": {"jenis": {"jatuh": "ตรวจพบการล้ม", "kekerasan": "ตรวจพบสัญญาณความรุนแรง", "kata_kasar": "ได้ยินคำหยาบ (หรือการรังแกด้วยวาจา)",
+                     "suara_darurat": "ได้ยินเสียงฉุกเฉิน (กรีดร้อง ร้องไห้ หรือขอความช่วยเหลือ)",
+                     "kerumunan": "กลุ่มคนน่าสงสัย (มีนักเรียนถูกล้อมหรือรุมทำร้าย)"},
+           "sumber": "แหล่งที่มา", "kamera": "กล้อง", "waktu": "เวลา", "terlihat": "พบ", "periksa": "โปรดตรวจสอบทันที: {url}",
+           "periksa_halaman": "โปรดตรวจสอบทันทีที่หน้า Sahabat Sekolah",
+           "tes": "✅ ทดสอบการแจ้งเตือน *Sahabat Sekolah* หากได้รับข้อความนี้ แสดงว่าการแจ้งเตือนสัญญาณเตือนพร้อมใช้งานแล้ว"},
+}
 JEDA_KALI = {"kata_kasar": 2}          # kata kasar lebih sering berulang: jeda dua kali lipat
 ZONA = ZoneInfo("Asia/Jakarta")
 MAKS_ANTREAN = 50
@@ -69,14 +88,28 @@ class Pemberi:
         return bool(self._token)
 
     @staticmethod
-    def pesan(jenis: str, kamera_nama: str, waktu: float, url_situs: str = "", orang=()) -> str:
-        jam = datetime.fromtimestamp(waktu, ZONA).strftime("%H:%M:%S, %d-%m-%Y")
-        baris = ["🚨 *SAHABAT Sekolah*", JENIS_TEKS.get(jenis, jenis.upper()),
-                 f"{'Sumber' if jenis in ('kata_kasar', 'suara_darurat') else 'Kamera'}: {(kamera_nama or 'Kamera').strip()[:60]}", f"Waktu: {jam} WIB"]
+    def pesan(jenis: str, kamera_nama: str, waktu: float, url_situs: str = "", orang=(), bahasa: str = "id", zona: str = "Asia/Jakarta") -> str:
+        try:
+            tz = ZoneInfo(zona)
+        except Exception:                                     # noqa: BLE001 - zona rusak: kembali ke bawaan, pesan tetap terkirim
+            tz = ZONA
+        waktu_lokal = datetime.fromtimestamp(waktu, tz)
+        nama_zona = waktu_lokal.strftime("%Z") or "UTC"
+        jam = waktu_lokal.strftime("%H:%M:%S, %d-%m-%Y")
+        t = TEKS_BAHASA.get(bahasa)
+        if t is None:                                         # Indonesia (bawaan)
+            baris = ["🚨 *Sahabat Sekolah*", JENIS_TEKS.get(jenis, jenis.upper()),
+                     f"{'Sumber' if jenis in ('kata_kasar', 'suara_darurat') else 'Kamera'}: {(kamera_nama or 'Kamera').strip()[:60]}", f"Waktu: {jam} {nama_zona}"]
+        else:
+            baris = ["🚨 *Sahabat Sekolah*", t["jenis"].get(jenis, jenis.upper()),
+                     f"{t['sumber'] if jenis in ('kata_kasar', 'suara_darurat') else t['kamera']}: {(kamera_nama or t['kamera']).strip()[:60]}", f"{t['waktu']}: {jam} {nama_zona}"]
         nama = [str(x).strip()[:60] for x in (orang or ()) if str(x).strip()][:MAKS_NAMA]
         if nama:                                              # dari pengenalan wajah (persetujuan diurus sekolah)
-            baris.append("Terlihat: " + ", ".join(nama))
-        baris.append(f"Segera periksa: {url_situs}" if url_situs else "Segera periksa di halaman SAHABAT.")
+            baris.append(("Terlihat: " if t is None else t["terlihat"] + ": ") + ", ".join(nama))
+        if t is None:
+            baris.append(f"Segera periksa: {url_situs}" if url_situs else "Segera periksa di halaman SAHABAT.")
+        else:
+            baris.append(t["periksa"].format(url=url_situs) if url_situs else t["periksa_halaman"])
         return "\n".join(baris)
 
     def beritahu(self, sekolah_id: int, jenis: str, kamera_nama: str, waktu: float, orang=()) -> bool:
@@ -93,7 +126,8 @@ class Pemberi:
             self._terakhir[kunci] = sekarang
             if len(self.toko.lingkup(sekolah_id)) > 1:         # dalam grup: sebut akunnya, supaya penerima tahu kamera siapa
                 kamera_nama = f"{self.toko.nama_akun(sekolah_id)} · {kamera_nama}"
-            self._antre.put_nowait((nomor, self.pesan(jenis, kamera_nama, waktu, self.url_situs, orang)))
+            info = self.toko.sekolah(sekolah_id)
+            self._antre.put_nowait((nomor, self.pesan(jenis, kamera_nama, waktu, self.url_situs, orang, info["bahasa"], info["zona_waktu"])))
         except Exception:                                     # notifikasi gagal tidak boleh mengganggu alarm
             return False
         self._mulai()
@@ -106,7 +140,8 @@ class Pemberi:
         wa = self.toko.wa(sekolah_id)
         if not wa["nomor"]:
             return False, "Isi dan simpan nomor penerima dulu."
-        return self._kirim(self._token, wa["nomor"], "✅ Tes notifikasi SAHABAT Sekolah. Bila pesan ini sampai, notifikasi alarm sudah siap.")
+        teks = (TEKS_BAHASA.get(self.toko.sekolah(sekolah_id)["bahasa"]) or {}).get("tes") or "✅ Tes notifikasi *Sahabat Sekolah*. Bila pesan ini sampai, notifikasi alarm sudah siap."
+        return self._kirim(self._token, wa["nomor"], teks)
 
     def _mulai(self) -> None:
         if self._thread is None or not self._thread.is_alive():
