@@ -133,3 +133,11 @@ def test_ukuran_pose_dari_env():
     from cloud.pemroses import ukuran_pose
     assert ukuran_pose({}) == 416 and ukuran_pose({"SAHABAT_CLOUD_IMGSZ": "320"}) == 320
     assert ukuran_pose({"SAHABAT_CLOUD_IMGSZ": "999"}) == 416 and ukuran_pose({"SAHABAT_CLOUD_IMGSZ": "x"}) == 416
+
+
+def test_ukuran_pose_membaca_lingkungan_sungguhan(monkeypatch):
+    from cloud.pemroses import ukuran_pose
+    monkeypatch.setenv("SAHABAT_CLOUD_IMGSZ", "320")
+    assert ukuran_pose() == 320
+    monkeypatch.delenv("SAHABAT_CLOUD_IMGSZ")
+    assert ukuran_pose() == 416
