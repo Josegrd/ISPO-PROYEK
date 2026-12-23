@@ -146,6 +146,7 @@
     $("k1").classList.toggle("selesai", s.tersambung);
     $("t1").textContent = s.tersambung ? "Komputer ini sudah tersambung ke akun sekolah Anda di " + s.server.replace(/^https?:\/\//, "") + "." :
       (s.ada_aktivasi ? "Sedang menyambungkan ke akun sekolah Anda…" : "Belum tersambung. Unduh ulang paket Penyambung dari situs Sahabat Sekolah (tombol Kamera, lalu Unduh program Penyambung).");
+    if (s.masalah) $("t1").textContent = s.masalah;
     $("b-aktifkan").hidden = s.tersambung || !s.ada_aktivasi;
     for (const id of ["k2", "k3"]) $(id).classList.toggle("mati", !s.tersambung);
     $("b-cari").disabled = !s.tersambung || sedangCari; $("b-manual").disabled = !s.tersambung;

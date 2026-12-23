@@ -694,7 +694,8 @@
 "Model mendeteksi calon kekerasan": "模型检测到疑似暴力",
 "Ada kerumunan": "出现人群聚集",
 "Beberapa orang bergerak": "多人在移动",
-"Kamera Anda": "您的摄像头"
+"Kamera Anda": "您的摄像头",
+"Belum ada Penyambung di akun ini (atau aksesnya sudah dicabut). Unduh program Penyambung lewat tombol Menu, pasang di komputer sekolah, lalu kembali ke sini.": "此账户下没有连接器（或其访问权限已被撤销）。请通过“菜单”按钮下载连接器，安装到学校电脑上，然后回到这里。"
 },
 "pola": [
 [

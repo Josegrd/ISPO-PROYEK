@@ -694,7 +694,8 @@
 "Model mendeteksi calon kekerasan": "โมเดลพบว่าอาจเป็นความรุนแรง",
 "Ada kerumunan": "มีกลุ่มคนรวมตัว",
 "Beberapa orang bergerak": "หลายคนกำลังเคลื่อนไหว",
-"Kamera Anda": "กล้องของคุณ"
+"Kamera Anda": "กล้องของคุณ",
+"Belum ada Penyambung di akun ini (atau aksesnya sudah dicabut). Unduh program Penyambung lewat tombol Menu, pasang di komputer sekolah, lalu kembali ke sini.": "ไม่มีตัวเชื่อมต่อในบัญชีนี้ (หรือสิทธิ์ถูกเพิกถอนแล้ว) ดาวน์โหลดตัวเชื่อมต่อจากปุ่มเมนู ติดตั้งบนคอมพิวเตอร์ของโรงเรียน แล้วกลับมาที่นี่"
 },
 "pola": [
 [

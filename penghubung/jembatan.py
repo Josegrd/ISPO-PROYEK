@@ -45,6 +45,27 @@ def _baca(path: Path) -> dict | None:
     return d if isinstance(d, dict) else None
 
 
+def jalur_masalah() -> Path:
+    return _jalur("sambungan_masalah.json")
+
+
+def tulis_masalah(pesan: str) -> None:
+    """Penyambung latar berhenti selamanya (akses dicabut atau digantikan): jendela membacanya supaya tidak berbohong "tersambung"."""
+    _tulis(jalur_masalah(), {"pesan": str(pesan)[:300], "waktu": time.time()})
+
+
+def baca_masalah() -> str:
+    d = _baca(jalur_masalah())
+    return str(d.get("pesan") or "") if d else ""
+
+
+def hapus_masalah() -> None:
+    try:
+        jalur_masalah().unlink()
+    except OSError:
+        pass
+
+
 def tulis_status(sensor: list[dict], waktu: float | None = None) -> None:
     _tulis(jalur_status(), {"waktu": time.time() if waktu is None else waktu, "sensor": sensor})
 

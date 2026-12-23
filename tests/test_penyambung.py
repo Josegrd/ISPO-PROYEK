@@ -336,3 +336,34 @@ def test_video_langsung_mengalir_berkali_kali_dan_menutup_kamera(tmp_path, monke
         assert SumberPalsu.dibuka == ["rtsp://admin:rahasia@192.168.1.64/stream"] and len(SumberPalsu.ditutup) == 1     # kamera dilepas setelah halaman ditutup
     finally:
         j.tutup()
+
+
+# ---- akses dicabut dari situs ----
+def test_jendela_jujur_saat_akses_dicabut_dan_boleh_diaktifkan_ulang(jendela):
+    from penghubung import jembatan
+    jendela.minta("/api/aktifkan", {})
+    assert json.loads(jendela.minta("/api/status")[1])["tersambung"] is True
+    jembatan.tulis_masalah("Penghubung ini tidak dikenal server atau akses sudah dicabut. Pasangkan lagi (pairing).")
+    s = json.loads(jendela.minta("/api/status")[1])
+    assert s["tersambung"] is False and "dicabut dari situs" in s["masalah"]            # tidak lagi mengaku tersambung
+    jendela.aktivasi.write_text(json.dumps({"server": "https://sahabatsekolah.id", "kode": "WXYZ2345", "rahasia": "r2"}))
+    assert json.loads(jendela.minta("/api/aktifkan", {})[1])["ok"]                      # paket baru menggantikan token lama yang dicabut
+    s = json.loads(jendela.minta("/api/status")[1])
+    assert s["tersambung"] is True and s["masalah"] == ""
+    jembatan.tulis_masalah("lama")
+    jembatan.tulis_status([])                                                           # latar menyala lagi: catatan lama diabaikan
+    assert json.loads(jendela.minta("/api/status")[1])["masalah"] == ""
+
+
+def test_penyambung_latar_mencatat_sebab_berhenti(tmp_path, monkeypatch):
+    import asyncio
+    from penghubung import inti, jembatan
+    monkeypatch.setenv("SAHABAT_PENGHUBUNG_DIR", str(tmp_path / "d"))
+
+    async def sesi(*a, **k):
+        raise inti.Berhenti("Penghubung ini tidak dikenal server atau akses sudah dicabut. Pasangkan lagi (pairing).")
+    monkeypatch.setattr(inti, "_sesi", sesi)
+    konfig = {"server": "https://x.id", "token": "t", "kamera": [], "sensor": []}
+    with pytest.raises(inti.Berhenti):
+        asyncio.run(inti.jalankan(konfig, muat_ulang=lambda: konfig, log=lambda t: None))
+    assert "dicabut" in jembatan.baca_masalah()

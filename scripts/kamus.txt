@@ -802,3 +802,4 @@ Kamera Anda ||| Your camera ||| 您的摄像头 ||| กล้องของค�
 #P ^(\d+) menit$ ||| $1 min ||| $1 分钟 ||| $1 นาที
 #P ^(\d+) detik$ ||| $1 sec ||| $1 秒 ||| $1 วินาที
 #P ^(\d+ jam \d+ menit|\d+ menit|\d+ detik) \((\d+)%\)$ ||| $1 ($2%) ||| $1（$2%） ||| $1 ($2%)
+Belum ada Penyambung di akun ini (atau aksesnya sudah dicabut). Unduh program Penyambung lewat tombol Menu, pasang di komputer sekolah, lalu kembali ke sini. ||| There is no Connector on this account (or its access was revoked). Download the Connector from the Menu button, install it on the school computer, then come back here. ||| 此账户下没有连接器（或其访问权限已被撤销）。请通过“菜单”按钮下载连接器，安装到学校电脑上，然后回到这里。 ||| ไม่มีตัวเชื่อมต่อในบัญชีนี้ (หรือสิทธิ์ถูกเพิกถอนแล้ว) ดาวน์โหลดตัวเชื่อมต่อจากปุ่มเมนู ติดตั้งบนคอมพิวเตอร์ของโรงเรียน แล้วกลับมาที่นี่

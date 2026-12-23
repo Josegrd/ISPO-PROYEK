@@ -694,7 +694,8 @@
 "Model mendeteksi calon kekerasan": "Our model flagged possible violence",
 "Ada kerumunan": "A crowd formed",
 "Beberapa orang bergerak": "Several people moving",
-"Kamera Anda": "Your camera"
+"Kamera Anda": "Your camera",
+"Belum ada Penyambung di akun ini (atau aksesnya sudah dicabut). Unduh program Penyambung lewat tombol Menu, pasang di komputer sekolah, lalu kembali ke sini.": "There is no Connector on this account (or its access was revoked). Download the Connector from the Menu button, install it on the school computer, then come back here."
 },
 "pola": [
 [

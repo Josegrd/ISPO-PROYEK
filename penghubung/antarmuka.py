@@ -75,10 +75,24 @@ class Panel:
             return ""
 
     # ---- API
+    def _masalah(self) -> str:
+        """Sebab Penyambung latar berhenti selamanya (mis. akses dicabut dari situs), atau "". Dibuang bila latar ternyata menyala lagi."""
+        if jembatan.baca_status()["hidup"]:
+            jembatan.hapus_masalah()
+            return ""
+        pesan = jembatan.baca_masalah()
+        if not pesan:
+            return ""
+        if "dicabut" in pesan or "tidak dikenal" in pesan:
+            return ("Akses komputer ini sudah dicabut dari situs. Unduh ulang program Penyambung dari situs Sahabat Sekolah "
+                    "(tombol Kamera, lalu Unduh program Penyambung), lalu buka Mulai Penyambung lagi.")
+        return "Penyambung dihentikan: " + pesan
+
     def status(self) -> dict:
         self.denyut = self._jam()
         d = inti.muat()
-        return {"ok": True, "tersambung": bool(d.get("token")), "server": d.get("server") or "", "ada_aktivasi": self.aktivasi.exists(),
+        masalah = self._masalah()
+        return {"ok": True, "tersambung": bool(d.get("token")) and not masalah, "masalah": masalah, "server": d.get("server") or "", "ada_aktivasi": self.aktivasi.exists(),
                 "kamera": [{"nomor": k["id"], "nama": k["nama"], "audio": bool(k.get("audio"))} for k in d.get("kamera", [])],
                 "otomatis": self._status_otomatis().startswith("Terpasang dan sedang menyala"),
                 "latar": jembatan.baca_status()["hidup"]}              # Penyambung latar menulis status tiap detik selama tersambung ke situs
@@ -86,12 +100,13 @@ class Panel:
     def aktifkan(self) -> dict:
         """Tersambung ke akun sekolah dari berkas aktivasi (tanpa kode), lalu memasang penyalaan otomatis."""
         with self._kunci:
-            if inti.muat().get("token"):
+            if inti.muat().get("token") and not self._masalah():
                 return {"ok": True, "pesan": "Sudah tersambung."}
             try:
-                inti.aktifkan_dari_berkas(self.aktivasi)
+                inti.aktifkan_dari_berkas(self.aktivasi)                  # token lama yang sudah dicabut diganti oleh yang baru
             except PenghubungError as exc:
                 return {"ok": False, "pesan": str(exc)}
+            jembatan.hapus_masalah()
             return {"ok": True, "pesan": "Tersambung ke akun sekolah.", **self.nyalakan_otomatis()}
 
     def nyalakan_otomatis(self) -> dict:

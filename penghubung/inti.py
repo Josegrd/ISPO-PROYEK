@@ -647,7 +647,12 @@ async def jalankan(konfig: dict, buka_sumber=SumberKamera, henti: asyncio.Event 
             try:
                 await _sesi(konfig, sumber, henti, log, buka_audio, sensors, pantau=muat_ulang)
                 gagal = 0
-            except Berhenti:
+            except Berhenti as exc:
+                try:
+                    from . import jembatan
+                    jembatan.tulis_masalah(str(exc))                                    # jendela Penyambung menampilkan sebabnya
+                except Exception:                                                       # noqa: BLE001
+                    pass
                 raise
             except MuatUlang:
                 tutup_semua(sumber, sensors)
