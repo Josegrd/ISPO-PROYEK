@@ -12,6 +12,7 @@ from __future__ import annotations
 import csv
 import hmac
 import io
+import os
 import re
 import shutil
 import time
@@ -794,6 +795,28 @@ def create_app(toko: Toko, kode_daftar: str | None = None, percaya_proxy: bool =
             return _err("Grup tidak ditemukan.", 404)
         catat(request, p, "grup_hapus", f"grup {grup_id}")
         return ringkas_super()
+
+    @app.get("/api/penyambung.zip")
+    async def penyambung_zip(request: Request):
+        """Paket Penyambung (Windows) siap pasang: ekstrak, klik dua kali. Alamat situs ini sudah tertanam. Hanya admin sekolah."""
+        p, galat = admin_dari(request)
+        if galat:
+            return galat
+        if not batas.boleh(f"penyambung:{p['id']}", 10, 600):
+            return _err("Terlalu banyak unduhan. Coba lagi nanti.", 429)
+        from . import penyambung
+        server = os.environ.get("SAHABAT_CLOUD_URL_PUBLIK", "").strip().rstrip("/")
+        if not server:
+            skema = request.headers.get("x-forwarded-proto", "") if percaya_proxy else ""
+            server = f"{skema or request.url.scheme}://{request.headers.get('host', '')}"
+        try:
+            kode, rahasia = toko.pairing_langsung(p["sekolah_id"], "Penyambung " + time.strftime("%d-%m-%Y"))
+            isi = await run_in_threadpool(penyambung.bangun_zip, server, {"kode": kode, "rahasia": rahasia})
+        except (ValueError, OSError):
+            return _err("Paket Penyambung tidak bisa dibuat di server ini.", 503)
+        catat(request, p, "penyambung_unduh")
+        return Response(isi, media_type="application/zip", headers={"Content-Disposition": f'attachment; filename="{penyambung.nama_berkas()}"',
+                                                                     "Cache-Control": "no-store"})
 
     # ---------------------------------------------------------------- superadmin: pengguna, akun, log, analitik
     @app.get("/api/super/pengguna")

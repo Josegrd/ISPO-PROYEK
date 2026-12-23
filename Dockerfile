@@ -80,6 +80,8 @@ ADD --chmod=644 --checksum=sha256:0ba9fbfa01b5270c96627c4ef784da859931e02f04419c
     https://github.com/opencv/opencv_zoo/raw/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/face_recognition_sface/face_recognition_sface_2021dec.onnx /app/models/wajah/face_recognition_sface_2021dec.onnx
 COPY kata-kasar*.txt ./
 COPY sahabat ./sahabat
+COPY penghubung ./penghubung
+COPY requirements-penghubung.txt ./
 COPY cloud ./cloud
 COPY --from=firmware /opt/sahabat-firmware /opt/sahabat-firmware
 COPY models/fall_model.joblib models/violence_model.joblib ./models/

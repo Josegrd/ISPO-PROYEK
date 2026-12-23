@@ -23,6 +23,7 @@ from typing import Callable
 SANDI_MIN = 10
 SESI_S = 12 * 3600
 PAIRING_S = 600
+PAIRING_AKTIVASI_S = 24 * 3600          # aktivasi dari paket unduhan: berlaku sehari, sekali pakai (sempat dipasang pelan-pelan)
 KODE_HURUF = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"      # tanpa 0/O/1/I supaya mudah dibaca dari layar
 KODE_PANJANG = 8
 JENIS = ("jatuh", "kekerasan", "kerumunan", "kata_kasar", "suara_darurat", "terlewat")
@@ -368,6 +369,18 @@ class Toko:
             self._db.execute("DELETE FROM pairing WHERE kedaluwarsa < ?", (self._now(),))
             self._db.execute("INSERT INTO pairing (kode_hash, rahasia_hash, kedaluwarsa, nama_perangkat) VALUES (?,?,?,?)",
                              (_sha(kode), _sha(rahasia), self._now() + PAIRING_S, nama))
+        return kode, rahasia
+
+    def pairing_langsung(self, sekolah_id: int, nama_perangkat="") -> tuple[str, str]:
+        """Aktivasi sekali pakai yang SUDAH terikat ke satu sekolah (dibuat admin saat mengunduh paket Penyambung): (kode, rahasia).
+        Penyambung menukarnya dengan token lewat pairing_cek tanpa ada yang mengetik kode. Berlaku PAIRING_AKTIVASI_S, sekali pakai."""
+        nama = _bersih_teks(nama_perangkat, "Nama perangkat", 60)
+        kode = "".join(secrets.choice(KODE_HURUF) for _ in range(KODE_PANJANG))
+        rahasia = secrets.token_urlsafe(24)
+        with self._lock:
+            self._db.execute("DELETE FROM pairing WHERE kedaluwarsa < ?", (self._now(),))
+            self._db.execute("INSERT INTO pairing (kode_hash, rahasia_hash, kedaluwarsa, sekolah_id, nama_perangkat) VALUES (?,?,?,?,?)",
+                             (_sha(kode), _sha(rahasia), self._now() + PAIRING_AKTIVASI_S, sekolah_id, nama))
         return kode, rahasia
 
     @staticmethod

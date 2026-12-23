@@ -1,0 +1,200 @@
+"""Paket Penyambung yang diunduh dari situs: isi ZIP, aktivasi sekali pakai (tanpa mengetik kode), perintah `aktifkan`, dan jendela lokal."""
+import argparse
+import io
+import json
+import subprocess
+import sys
+import urllib.error
+import urllib.request
+import zipfile
+
+import pytest
+from fastapi.testclient import TestClient
+
+from cloud import penyambung
+from cloud.app import create_app
+from cloud.store import PAIRING_AKTIVASI_S, Toko
+from penghubung import __main__ as pm
+from penghubung import antarmuka
+from penghubung.inti import PenghubungError
+
+SANDI = "sandi-panjang-123"
+FOLDER = penyambung.FOLDER + "/"
+
+
+@pytest.fixture()
+def dunia(tmp_path):
+    jam = [1_000_000.0]
+    t = Toko(tmp_path / "c.db", clock=lambda: jam[0])
+    t.daftar_sekolah("SMP 1", "admin1@x.id", SANDI)
+    t.kelola.tambah_pengguna(1, "guru@x.id", "Guru", SANDI, "guru")
+    c = TestClient(create_app(t, kode_daftar="k"))
+    masuk = lambda e: {"authorization": "Bearer " + c.post("/api/masuk", json={"email": e, "sandi": SANDI}).json()["token"]}   # noqa: E731
+    return t, c, masuk, jam
+
+
+def isi_zip(data: bytes) -> zipfile.ZipFile:
+    return zipfile.ZipFile(io.BytesIO(data))
+
+
+def test_zip_berisi_pemicu_kode_dan_alamat_situs_tanpa_rahasia_lain():
+    z = isi_zip(penyambung.bangun_zip("https://sahabatsekolah.id/", {"kode": "ABCD2345", "rahasia": "r4hasia"}))
+    nama = set(z.namelist())
+    for wajib in ("BACA DULU.txt", "Mulai Penyambung.bat", "Hentikan Penyambung.bat", "siapkan.ps1", "app/server.txt", "app/aktivasi.json",
+                  "app/requirements-penghubung.txt", "app/penghubung/__main__.py", "app/penghubung/antarmuka.py", "app/penghubung/antarmuka.html",
+                  "app/penghubung/logo.png", "app/sahabat/kamera.py", "app/sahabat/merek.py"):
+        assert FOLDER + wajib in nama, wajib
+    assert z.read(FOLDER + "app/server.txt").decode().strip() == "https://sahabatsekolah.id"
+    assert json.loads(z.read(FOLDER + "app/aktivasi.json")) == {"server": "https://sahabatsekolah.id", "kode": "ABCD2345", "rahasia": "r4hasia"}
+    assert not any(n.endswith((".env", ".db", ".joblib", ".pt")) or "secrets" in n or "undangan" in n for n in nama)
+    bat = z.read(FOLDER + "Mulai Penyambung.bat")
+    assert b"\r\n" in bat and b"\n" not in bat.replace(b"\r\n", b"") and b"penghubung antarmuka" in bat and b"pythonw.exe" in bat
+    assert b"pasang --server" not in bat                                                      # tidak ada lagi langkah mengetik kode
+    for n in nama:
+        if n.endswith(".py"):
+            compile(z.read(n).decode("utf-8"), n, "exec")                                  # semua kode di paket valid
+
+
+def test_zip_tanpa_aktivasi_dan_alamat_tidak_sah():
+    assert FOLDER + "app/aktivasi.json" not in isi_zip(penyambung.bangun_zip("https://x.id")).namelist()
+    for buruk in ("sahabatsekolah.id", "https://x.id/ & calc", 'https://x"id', "https://x.id/a%20b", "ftp://x.id"):
+        with pytest.raises(ValueError):
+            penyambung.bangun_zip(buruk)
+
+
+def test_modul_di_paket_cukup_untuk_menjalankan_penyambung(tmp_path):
+    pytest.importorskip("cv2")
+    pytest.importorskip("numpy")
+    pytest.importorskip("websockets")
+    isi_zip(penyambung.bangun_zip("https://x.id")).extractall(tmp_path)
+    app = tmp_path / penyambung.FOLDER / "app"
+    kode = "import penghubung.__main__, penghubung.otomatis, penghubung.inti, penghubung.antarmuka; print('ok')"
+    r = subprocess.run([sys.executable, "-c", kode], cwd=str(app), capture_output=True, text=True, env={"PATH": "", "SAHABAT_PENGHUBUNG_DIR": str(tmp_path / "d")})
+    assert r.stdout.strip() == "ok", r.stderr[-400:]
+
+
+def test_unduhan_hanya_admin_dan_aktivasi_langsung_tersambung(dunia):
+    t, c, masuk, jam = dunia
+    assert c.get("/api/penyambung.zip").status_code == 401
+    assert c.get("/api/penyambung.zip", headers=masuk("guru@x.id")).status_code == 403
+    r = c.get("/api/penyambung.zip", headers=masuk("admin1@x.id"))
+    assert r.status_code == 200 and r.headers["content-type"] == "application/zip" and "Penyambung-Sahabat-Sekolah.zip" in r.headers["content-disposition"]
+    akt = json.loads(isi_zip(r.content).read(FOLDER + "app/aktivasi.json"))
+    # Penyambung menukar aktivasi dengan token tanpa ada yang mengetik kode
+    hasil = c.post("/api/pairing/cek", json={"kode": akt["kode"], "rahasia": akt["rahasia"]}).json()
+    assert hasil["status"] == "siap" and hasil["sekolah"] == "SMP 1" and hasil["token"]
+    assert t.perangkat_dari_token(hasil["token"])["sekolah_id"] == 1
+    assert c.post("/api/pairing/cek", json={"kode": akt["kode"], "rahasia": akt["rahasia"]}).status_code == 403       # sekali pakai
+
+
+def test_aktivasi_kedaluwarsa_dan_rahasia_salah_ditolak(dunia):
+    t, c, masuk, jam = dunia
+    akt = json.loads(isi_zip(c.get("/api/penyambung.zip", headers=masuk("admin1@x.id")).content).read(FOLDER + "app/aktivasi.json"))
+    assert c.post("/api/pairing/cek", json={"kode": akt["kode"], "rahasia": "salah"}).status_code == 403
+    jam[0] += PAIRING_AKTIVASI_S + 1
+    assert c.post("/api/pairing/cek", json={"kode": akt["kode"], "rahasia": akt["rahasia"]}).json()["status"] == "kedaluwarsa"
+
+
+def test_perintah_aktifkan_menyimpan_token_dan_menghapus_berkas(tmp_path, monkeypatch):
+    monkeypatch.setenv("SAHABAT_PENGHUBUNG_DIR", str(tmp_path / "data"))
+    berkas = tmp_path / "aktivasi.json"
+    berkas.write_text(json.dumps({"server": "https://sahabatsekolah.id", "kode": "ABCD2345", "rahasia": "r"}))
+    dipanggil = {}
+    monkeypatch.setattr(pm.inti, "pairing_tunggu", lambda server, kode, rahasia, **kw: dipanggil.update(server=server, kode=kode) or "token-rahasia")
+    assert pm.perintah_aktifkan(argparse.Namespace(berkas=str(berkas)), tampil=lambda *_: None) == 0
+    assert dipanggil == {"server": "https://sahabatsekolah.id", "kode": "ABCD2345"} and not berkas.exists()
+    assert pm.inti.muat()["token"] == "token-rahasia" and pm.inti.muat()["server"] == "https://sahabatsekolah.id"
+
+
+def test_perintah_aktifkan_tanpa_berkas_memberi_petunjuk_jelas(tmp_path):
+    with pytest.raises(PenghubungError, match="Unduh ulang"):
+        pm.perintah_aktifkan(argparse.Namespace(berkas=str(tmp_path / "tidak-ada.json")))
+
+
+# ---- jendela Penyambung (halaman lokal) ----
+class Jendela:
+    def __init__(self, tmp_path, monkeypatch, uji_ok=True):
+        monkeypatch.setenv("SAHABAT_PENGHUBUNG_DIR", str(tmp_path / "data"))
+        self.aktivasi = tmp_path / "aktivasi.json"
+        self.aktivasi.write_text(json.dumps({"server": "https://sahabatsekolah.id", "kode": "ABCD2345", "rahasia": "r"}))
+        monkeypatch.setattr(pm.inti, "pairing_tunggu", lambda *a, **k: "token-rahasia")
+        self.oto = type("O", (), {"pasang": lambda s: "ok", "status": lambda s: "Terpasang dan sedang menyala."})()
+        self.diuji = []
+        uji = lambda stream: (self.diuji.append(stream.url), {"ok": uji_ok, "pesan": "Tersambung: 640×360, 10 fps" if uji_ok else "Kata sandi salah", "cuplikan": "QUJD"})[1]   # noqa: E731
+        self.panel = antarmuka.Panel(uji=uji, cari_onvif=lambda detik: [{"host": "192.168.1.64", "nama": "Kamera ONVIF", "xaddr": "http://192.168.1.64/onvif/device_service"}],
+                                     pindai=lambda: ["192.168.1.64", "192.168.1.70"], aktivasi=self.aktivasi, otomatis_mod=self.oto)
+        self.token = "tok-rahasia"
+        self.server = antarmuka.mulai_server(self.panel, self.token, 18765)
+        import threading
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.port = self.server.server_address[1]
+
+    def minta(self, jalur, badan=None, token=True, host=None):
+        req = urllib.request.Request(f"http://127.0.0.1:{self.port}{jalur}", data=None if badan is None else json.dumps(badan).encode(),
+                                     headers={"Host": host or f"127.0.0.1:{self.port}", **({"X-Panel": self.token} if token else {})}, method="GET" if badan is None else "POST")
+        try:
+            with urllib.request.urlopen(req, timeout=5) as r:
+                return r.status, r.read()
+        except urllib.error.HTTPError as e:
+            return e.code, e.read()
+
+    def tutup(self):
+        self.server.shutdown()
+        self.server.server_close()
+
+
+@pytest.fixture()
+def jendela(tmp_path, monkeypatch):
+    j = Jendela(tmp_path, monkeypatch)
+    yield j
+    j.tutup()
+
+
+def test_jendela_menolak_tanpa_token_dan_host_asing(jendela):
+    assert jendela.minta("/api/status", token=False)[0] == 404
+    assert jendela.minta("/api/cari", {}, token=False)[0] == 403
+    assert jendela.minta("/api/status", host="jahat.example.com")[0] == 403                    # DNS rebinding
+    assert jendela.minta("/api/cari", {}, host="jahat.example.com")[0] == 403
+    kode, isi = jendela.minta("/", host=f"localhost:{jendela.port}")
+    assert kode == 200 and b"tok-rahasia" in isi and b"__TOKEN__" not in isi and "Penyambung".encode() in isi
+    assert jendela.minta("/api/tes", b"x".decode())[0] in (200, 400)
+
+
+def test_jendela_alur_lengkap_sambung_cari_tambah_tes_hapus(jendela):
+    status = json.loads(jendela.minta("/api/status")[1])
+    assert status["tersambung"] is False and status["ada_aktivasi"] is True and status["kamera"] == []
+    assert json.loads(jendela.minta("/api/aktifkan", {})[1])["ok"] is True and not jendela.aktivasi.exists()
+    status = json.loads(jendela.minta("/api/status")[1])
+    assert status["tersambung"] is True and status["otomatis"] is True
+    cari = json.loads(jendela.minta("/api/cari", {})[1])
+    assert [t["host"] for t in cari["temuan"]] == ["192.168.1.64", "192.168.1.70"] and any(m["id"] == "hikvision" for m in cari["merek"])
+    assert cari["temuan"][0]["onvif"]
+    tambah = json.loads(jendela.minta("/api/tambah", {"nama": "Lorong", "host": "192.168.1.64", "merek": "hikvision", "channel": "1-2",
+                                                       "pengguna": "sahabat", "sandi": "rahasia123"})[1])
+    assert tambah["ok"] and tambah["ditambah"] == 2 and tambah["cuplikan"] == "QUJD"
+    assert jendela.diuji[0].startswith("rtsp://sahabat:rahasia123@192.168.1.64:554/")
+    status = json.loads(jendela.minta("/api/status")[1])
+    assert [k["nama"] for k in status["kamera"]] == ["Lorong 1", "Lorong 2"]
+    assert "rahasia123" not in json.dumps(status)                                              # sandi tidak pernah dikirim balik
+    tes = json.loads(jendela.minta("/api/tes", {"nomor": status["kamera"][0]["nomor"]})[1])
+    assert tes["ok"] and "rahasia123" not in json.dumps(tes)
+    assert json.loads(jendela.minta("/api/hapus", {"nomor": status["kamera"][0]["nomor"]})[1])["ok"] is True
+    assert len(json.loads(jendela.minta("/api/status")[1])["kamera"]) == 1
+
+
+def test_jendela_validasi_dan_kamera_yang_gagal(tmp_path, monkeypatch):
+    j = Jendela(tmp_path, monkeypatch, uji_ok=False)
+    try:
+        j.minta("/api/aktifkan", {})
+        kosong = json.loads(j.minta("/api/tambah", {"nama": "", "host": "192.168.1.64", "merek": "hikvision"})[1])
+        assert kosong["ok"] is False and "nama" in kosong["pesan"].lower()
+        assert json.loads(j.minta("/api/tambah", {"nama": "A", "host": "bukan alamat; rm -rf", "merek": "hikvision"})[1])["ok"] is False
+        assert json.loads(j.minta("/api/tambah", {"nama": "A", "host": "192.168.1.64", "merek": ""})[1])["pesan"].startswith("Pilih merek")
+        gagal = json.loads(j.minta("/api/tambah", {"nama": "A", "host": "192.168.1.64", "merek": "hikvision", "pengguna": "u", "sandi": "salah"})[1])
+        assert gagal["ok"] is False and gagal["bisa_paksa"] is True and "salah" not in gagal["pesan"].replace("Kata sandi salah", "")
+        assert json.loads(j.minta("/api/status")[1])["kamera"] == []                           # gagal uji: tidak tersimpan
+        paksa = json.loads(j.minta("/api/tambah", {"nama": "A", "host": "192.168.1.64", "merek": "hikvision", "pengguna": "u", "sandi": "s", "paksa": True})[1])
+        assert paksa["ok"] is True and len(json.loads(j.minta("/api/status")[1])["kamera"]) == 1
+        assert j.minta("/api/keluar", {})[0] == 200 and j.panel.selesai.is_set()
+    finally:
+        j.tutup()
