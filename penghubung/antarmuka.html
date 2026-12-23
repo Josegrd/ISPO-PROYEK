@@ -99,6 +99,8 @@
     <p class="rinci" id="t3">Belum ada kamera. Cari kamera di langkah 2.</p>
     <ul id="daftar"></ul>
     <div class="pesan" id="p3" role="status"></div>
+    <p class="rinci" id="latar"></p>
+    <div class="baris"><button type="button" id="b-mulai-ulang" hidden>Nyalakan ulang Penyambung</button></div>
   </section>
 
   <section class="kartu mati" id="k4">
@@ -149,6 +151,10 @@
     $("b-cari").disabled = !s.tersambung || sedangCari; $("b-manual").disabled = !s.tersambung;
     $("k2").classList.toggle("selesai", s.kamera.length > 0); $("k3").classList.toggle("selesai", s.kamera.length > 0);
     $("t3").textContent = s.kamera.length ? `${s.kamera.length} kamera terpasang. Gambarnya sudah dikirim ke situs Sahabat Sekolah.` : "Belum ada kamera. Cari kamera di langkah 2.";
+    const perlu = s.tersambung && !s.latar;
+    $("latar").textContent = !s.tersambung ? "" : (s.latar ? "✓ Penyambung menyala dan sudah tersambung ke situs Sahabat Sekolah." :
+      "Penyambung belum tersambung ke situs, jadi di situs statusnya \"belum tersambung\" dan pencarian kamera dari situs belum bisa jalan. Klik tombol di bawah.");
+    $("b-mulai-ulang").hidden = !perlu;
     $("otomatis").textContent = s.otomatis ? "✓ Penyambung menyala sendiri setiap komputer dinyalakan." : (s.tersambung ? "Penyalaan otomatis belum aktif; akan dipasang saat Anda menambah kamera." : "");
     const ul = $("daftar"), tanda = JSON.stringify(s.kamera);
     if (ul.dataset.tanda !== tanda) { ul.dataset.tanda = tanda; ul.textContent = "";     // dibangun ulang hanya bila daftarnya berubah (hasil "Lihat gambar" tidak hilang)
@@ -211,6 +217,11 @@
   $("b-sensor-tambah").addEventListener("click", async () => {
     const q = await api("/api/sensor/tambah", { nama: $("s-nama").value, port: $("s-port").value });
     pesan("p4", q.pesan, q.ok); if (q.ok) $("s-nama").value = ""; sensorTanda = ""; muatSensor();
+  });
+  $("b-mulai-ulang").addEventListener("click", async () => {
+    const b = $("b-mulai-ulang"); b.disabled = true;
+    const r = await api("/api/mulai-ulang", {}); pesan("p3", r.pesan, r.ok);
+    setTimeout(() => { b.disabled = false; }, 10000);
   });
   $("b-sensor-cari").addEventListener("click", () => { sensorTanda = ""; pesan("p4", "", undefined); muatSensor(); });
 

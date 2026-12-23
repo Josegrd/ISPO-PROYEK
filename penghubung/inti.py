@@ -546,10 +546,13 @@ async def _sesi(konfig: dict, sumber: dict, henti: asyncio.Event, log, buka_audi
                         tugas_k = asyncio.create_task(kalibrasi_lokal(minta["id"], minta["detik"]))
                         pekerjaan.add(tugas_k)
                         tugas_k.add_done_callback(pekerjaan.discard)
-                    terbaru = {(x["id"], x["port"]) for x in pantau().get("sensor", [])}
+                    baru = pantau()
+                    terbaru = {(x["id"], x["port"]) for x in baru.get("sensor", [])}
                     sekarang = {(sid, getattr(sn, "port", "")) for sid, sn in sensors.items()}
-                    if terbaru != sekarang and not any(k.get("sedang") for k in kalibrasi.values()):
-                        minta_muat_ulang.set()
+                    kamera_baru = {(k["id"], k.get("url")) for k in baru.get("kamera", [])}
+                    kamera_kini = {(k["id"], k.get("url")) for k in konfig.get("kamera", [])}
+                    if (terbaru != sekarang or kamera_baru != kamera_kini) and not any(k.get("sedang") for k in kalibrasi.values()):
+                        minta_muat_ulang.set()                                     # kamera atau papan ditambah/dihapus dari jendela: sambung ulang
                 except Exception:                                                  # noqa: BLE001 - jembatan ke jendela tidak boleh mengganggu pengiriman
                     pass
                 await asyncio.sleep(1.0)

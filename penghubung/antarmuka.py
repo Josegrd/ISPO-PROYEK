@@ -72,7 +72,8 @@ class Panel:
         d = inti.muat()
         return {"ok": True, "tersambung": bool(d.get("token")), "server": d.get("server") or "", "ada_aktivasi": self.aktivasi.exists(),
                 "kamera": [{"nomor": k["id"], "nama": k["nama"], "audio": bool(k.get("audio"))} for k in d.get("kamera", [])],
-                "otomatis": self._status_otomatis().startswith("Terpasang dan sedang menyala")}
+                "otomatis": self._status_otomatis().startswith("Terpasang dan sedang menyala"),
+                "latar": jembatan.baca_status()["hidup"]}              # Penyambung latar menulis status tiap detik selama tersambung ke situs
 
     def aktifkan(self) -> dict:
         """Tersambung ke akun sekolah dari berkas aktivasi (tanpa kode), lalu memasang penyalaan otomatis."""
@@ -220,6 +221,16 @@ class Panel:
         jembatan.minta_kalibrasi(nomor)
         return {"ok": True, "pesan": f"Kalibrasi dimulai ({jembatan.KALIBRASI_BAWAAN_S} detik). Keluar dari ruangan atau duduk tanpa bergerak."}
 
+    def mulai_ulang(self) -> dict:
+        """Menyalakan lagi Penyambung di latar belakang (memasang ulang penyalaan otomatis, yang juga langsung menjalankannya)."""
+        if not inti.muat().get("token"):
+            return {"ok": False, "pesan": "Belum tersambung ke akun sekolah."}
+        try:
+            self._oto.pasang()
+        except Exception as exc:                            # noqa: BLE001
+            return {"ok": False, "pesan": f"Belum berhasil menyalakan Penyambung ({exc.__class__.__name__}). Tutup lalu buka lagi \"Mulai Penyambung\"."}
+        return {"ok": True, "pesan": "Penyambung dinyalakan ulang. Tunggu sekitar 15 detik sampai status berubah menjadi tersambung."}
+
     def keluar(self) -> dict:
         self.selesai.set()
         return {"ok": True}
@@ -230,7 +241,7 @@ def buat_penangan(panel: Panel, token: str):
                   "/api/tes": lambda p, d: p.tes(d.get("nomor")), "/api/hapus": lambda p, d: p.hapus(d.get("nomor")),
                   "/api/sensor": lambda p, d: p.sensor(), "/api/sensor/tambah": lambda p, d: p.sensor_tambah(d),
                   "/api/sensor/hapus": lambda p, d: p.sensor_hapus(d.get("nomor")), "/api/sensor/kalibrasi": lambda p, d: p.sensor_kalibrasi(d.get("nomor")),
-                  "/api/keluar": lambda p, d: p.keluar()}
+                  "/api/mulai-ulang": lambda p, d: p.mulai_ulang(), "/api/keluar": lambda p, d: p.keluar()}
 
     class Penangan(BaseHTTPRequestHandler):
         server_version = "Penyambung"

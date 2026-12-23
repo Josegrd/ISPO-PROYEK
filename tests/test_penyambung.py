@@ -276,3 +276,17 @@ def test_jendela_sensor_usb_tambah_kalibrasi_hapus(jendela, monkeypatch):
     assert json.loads(jendela.minta("/api/sensor/hapus", {"nomor": 0})[1])["ok"]
     assert json.loads(jendela.minta("/api/sensor", {})[1])["sensor"] == []
     assert jendela.minta("/api/sensor", {}, token=False)[0] in (403, 404)
+
+
+def test_jendela_status_latar_dan_nyalakan_ulang(jendela):
+    from penghubung import jembatan
+    assert not json.loads(jendela.minta("/api/mulai-ulang", {})[1])["ok"]         # belum tersambung ke akun
+    jendela.minta("/api/aktifkan", {})
+    assert json.loads(jendela.minta("/api/status")[1])["latar"] is False          # Penyambung latar belum menulis status
+    jembatan.tulis_status([])
+    assert json.loads(jendela.minta("/api/status")[1])["latar"] is True           # menulis status = menyala dan tersambung ke situs
+    dipasang = []
+    jendela.oto.pasang = lambda: dipasang.append(1)
+    assert json.loads(jendela.minta("/api/mulai-ulang", {})[1])["ok"] and dipasang == [1]
+    jendela.oto.pasang = lambda: (_ for _ in ()).throw(RuntimeError("gagal"))
+    assert not json.loads(jendela.minta("/api/mulai-ulang", {})[1])["ok"]
