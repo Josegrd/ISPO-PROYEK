@@ -1,19 +1,18 @@
-// Panel superadmin: semua akun, pembuatan akun, ganti kata sandi, grup (akun dalam satu grup dipantau sebagai satu sistem), dan AI penentu
-// (penyedia, cara AI dipakai per akun, dan kecocokan model kita dengan AI).
+// Panel superadmin: menu samping (dibuka-tutup dengan tombol hamburger) berisi Ringkasan (analitik), Aktivitas (log), Akun sekolah, Pengguna,
+// Grup, Pemeriksa, Belajar otomatis, dan Data wajah. Superadmin bisa semuanya; hak ini hanya bisa diberikan dari baris perintah di server.
 // Tombolnya hanya muncul untuk superadmin; server tetap memeriksa hak di setiap permintaan. Semua teks dari server lewat textContent.
 (() => {
   "use strict";
   const $ = (id) => document.getElementById(id);
+  const UI = window.SahabatUI, node = UI.node;
   let token = null, data = { akun: [], grup: [], ai: null };
-  const MODE_AI = [["penuh", "AI memutuskan + memindai saat ramai"], ["ragu", "AI hanya memeriksa alarm model kita"],
-                   ["catat", "Model kita memutuskan, AI mencatat"]];
-
-  function node(tag, teks, kelas) {
-    const e = document.createElement(tag);
-    if (teks !== undefined) e.textContent = teks;
-    if (kelas) e.className = kelas;
-    return e;
-  }
+  const MODE = [["penuh", "Pemeriksa memutuskan dan memindai saat ramai"], ["ragu", "Pemeriksa hanya memeriksa alarm model kita"],
+                ["catat", "Model kita memutuskan, pemeriksa mencatat"]];
+  const BAGIAN = [["aktivitas", "Aktivitas"], ["akun", "Akun sekolah"], ["pengguna", "Pengguna"], ["grup", "Grup"],
+                  ["pemeriksa", "Pemeriksa"], ["belajar", "Belajar otomatis"], ["wajah", "Data wajah"]];
+  const KUNCI_NAV = "sahabat_super_nav";
+  const layarKecil = window.matchMedia("(max-width: 900px)");
+  let bagian = "aktivitas", aktivitas = null, pengelola = null;
 
   async function api(url, body) {
     const r = await fetch(url, { method: body ? "POST" : "GET", headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
@@ -23,7 +22,10 @@
     return { status: r.status, data: d };
   }
 
-  function pesan(teks, gagal) { const p = $("su-pesan"); p.textContent = teks || ""; p.dataset.gagal = gagal ? "1" : ""; }
+  function pesan(teks, gagal) {
+    const p = $("su-pesan"); p.textContent = teks || ""; p.dataset.gagal = gagal ? "1" : ""; p.hidden = !teks;
+    if (teks) { clearTimeout(pesan.t); if (!gagal) pesan.t = setTimeout(() => { p.hidden = true; p.textContent = ""; }, 6000); }
+  }
 
   function pilihGrup(nilai, kosong) {
     const s = node("select");
@@ -38,6 +40,7 @@
     data = { akun: d.akun || [], grup: d.grup || [], ai: d.ai || null };
     gambar();
     isiPilihanAkun();
+    if (aktivitas) aktivitas.isiAkun();
     return true;
   }
 
@@ -53,40 +56,97 @@
     return false;
   }
 
+  // ---- menu samping ----
+  function atasNav(buka) {
+    $("su-badan").dataset.nav = buka ? "buka" : "tutup";
+    $("su-menu").setAttribute("aria-expanded", buka ? "true" : "false");
+    if (!layarKecil.matches) { try { localStorage.setItem(KUNCI_NAV, buka ? "1" : "0"); } catch (e) { /* tanpa penyimpanan */ } }
+  }
+  function navBuka() { return $("su-badan").dataset.nav === "buka"; }
+  function navAwal() {
+    if (layarKecil.matches) return false;
+    try { return localStorage.getItem(KUNCI_NAV) !== "0"; } catch (e) { return true; }
+  }
+
+  function bangunNav() {
+    const nav = $("su-nav"); nav.textContent = "";
+    for (const [id, nama] of BAGIAN) {
+      const b = node("button", nama); b.type = "button"; b.dataset.bagian = id; b.className = "su-nav-btn";
+      b.addEventListener("click", () => { pilihBagian(id); if (layarKecil.matches) atasNav(false); });
+      nav.append(b);
+    }
+  }
+
+  function pilihBagian(id) {
+    bagian = id;
+    for (const b of $("su-nav").children) b.setAttribute("aria-current", b.dataset.bagian === id ? "page" : "false");
+    for (const s of document.querySelectorAll("#dlg-super [data-isi]")) s.hidden = s.dataset.isi !== id;
+    $("su-judul-bagian").textContent = (BAGIAN.find((x) => x[0] === id) || [])[1] || "";
+    pesan("");
+    if (id === "aktivitas" && aktivitas) aktivitas.tampil();
+    if (id === "pengguna" && pengelola) pengelola.muat();
+    if (id === "belajar") muatBelajar();
+    $("su-isi").scrollTop = 0;
+  }
+
+  // ---- akun sekolah ----
   function gambar() {
     const ul = $("su-akun"); ul.textContent = "";
+    $("su-akun-ringkas").textContent = `${data.akun.length} akun sekolah · ${data.akun.filter((a) => !a.aktif).length} nonaktif`;
     for (const a of data.akun) {
-      const li = node("li");
-      li.append(node("div", a.nama + (a.super ? " (superadmin)" : ""), "judul"));
-      li.append(node("div", `${a.email || "-"} · ${a.kamera_aktif} kamera menyala` + (a.grup ? ` · grup ${a.grup}` : ""), "rinci"));
-      const baris = node("div", undefined, "baris");
+      const li = node("li", undefined, "pg-kartu" + (a.aktif ? "" : " mati"));
+      const atas = node("div", undefined, "pg-atas");
+      atas.append(node("span", a.nama, "judul"));
+      if (a.super) atas.append(node("span", "Superadmin", "lencana superadmin"));
+      if (!a.aktif) atas.append(node("span", "Nonaktif", "lencana nonaktif"));
+      li.append(atas);
+      li.append(node("div", `${a.email || "-"}`, "rinci"));
+      li.append(node("div", `${a.jumlah_pengguna} pengguna · ${a.kamera_aktif} kamera menyala` + (a.grup ? ` · grup ${a.grup}` : "") +
+        ` · masuk terakhir ${a.login_terakhir ? UI.sejak(a.login_terakhir) : "belum pernah"}`, "rinci"));
+      const baris = node("div", undefined, "baris su-aksi");
       const s = pilihGrup(a.grup_id, "Tanpa grup (berdiri sendiri)");
       s.setAttribute("aria-label", "Grup untuk " + a.nama);
       s.addEventListener("change", () => kirim(`/api/super/akun/${a.id}/grup`, { grup_id: s.value ? Number(s.value) : null },
                                                s.value ? `${a.nama} masuk grup.` : `${a.nama} keluar dari grup.`));
-      const b = node("button", "Ganti kata sandi"); b.type = "button";
-      b.addEventListener("click", async () => {
-        const sandi = window.prompt(`Kata sandi baru untuk ${a.nama} (minimal 10 karakter). Semua perangkat akun itu harus masuk ulang.`);
+      const m = node("select");
+      for (const [nilai, teks] of MODE) m.append(new Option(teks, nilai));
+      m.value = a.ai_mode || "penuh"; m.setAttribute("aria-label", "Cara pemeriksa dipakai untuk " + a.nama);
+      m.addEventListener("change", () => kirim(`/api/super/akun/${a.id}/ai`, { mode: m.value }, `Cara pemeriksa untuk ${a.nama} diganti.`));
+      baris.append(s, m);
+      const b2 = node("div", undefined, "baris su-aksi");
+      const tombol = (teks, fn, kelas) => { const x = node("button", teks); x.type = "button"; if (kelas) x.className = kelas; x.addEventListener("click", fn); b2.append(x); };
+      tombol("Ganti nama", async () => {
+        const nama = await UI.minta({ judul: "Ganti nama akun", label: "Nama akun", nilai: a.nama });
+        if (nama && nama !== a.nama) await kirim(`/api/super/akun/${a.id}/ubah`, { nama }, "Nama akun diganti.");
+      });
+      tombol("Kata sandi semua pengguna", async () => {
+        const sandi = await UI.minta({ judul: "Kata sandi baru", teks: `Mengganti kata sandi SEMUA pengguna di ${a.nama}. Semua perangkat akun itu harus masuk ulang. Untuk satu orang saja, pakai menu Pengguna.`, label: "Kata sandi (minimal 10 karakter)", tipe: "password" });
         if (sandi) await kirim(`/api/super/akun/${a.id}/sandi`, { sandi }, `Kata sandi ${a.nama} diganti.`);
       });
-      const m = node("select");
-      for (const [nilai, teks] of MODE_AI) m.append(new Option(teks, nilai));
-      m.value = a.ai_mode || "penuh"; m.setAttribute("aria-label", "Cara AI dipakai untuk " + a.nama);
-      m.addEventListener("change", () => kirim(`/api/super/akun/${a.id}/ai`, { mode: m.value }, `Cara AI untuk ${a.nama} diganti.`));
-      baris.append(s, m, b); li.append(baris);
-      if (!a.ai_aktif) li.append(node("div", "AI belum dinyalakan admin akun ini (Pengaturan: Simpan klip dan AI).", "rinci"));
+      tombol(a.aktif ? "Nonaktifkan" : "Aktifkan", async () => {
+        if (a.aktif && !(await UI.konfirmasi({ judul: "Nonaktifkan akun?", teks: `Semua pengguna ${a.nama} langsung keluar, penghubung CCTV diputus, dan tidak ada yang bisa masuk sampai diaktifkan lagi. Datanya tetap ada.`, tombol: "Nonaktifkan", bahaya: true }))) return;
+        await kirim(`/api/super/akun/${a.id}/ubah`, { aktif: !a.aktif }, a.aktif ? `${a.nama} dinonaktifkan.` : `${a.nama} diaktifkan.`);
+      });
+      if (!a.super) {
+        tombol("Hapus akun", async () => {
+          const ketik = await UI.minta({ judul: "Hapus akun sekolah?", teks: `Menghapus PERMANEN ${a.nama}: semua pengguna, perangkat, kejadian, klip, dan data wajahnya. Tidak bisa dibatalkan. Ketik nama akun persis untuk melanjutkan.`, label: "Nama akun", placeholder: a.nama, tombol: "Hapus permanen", bahaya: true });
+          if (ketik !== null) await kirim(`/api/super/akun/${a.id}/hapus`, { konfirmasi: ketik }, `${a.nama} dihapus.`);
+        }, "bahaya");
+      }
+      li.append(baris, b2);
+      if (!a.ai_aktif) li.append(node("div", "Pemeriksa kedua belum dinyalakan admin akun ini (Pengaturan: Simpan rekaman dan pemeriksa kedua).", "rinci"));
       ul.append(li);
     }
     const ug = $("su-grup"); ug.textContent = "";
     if (!data.grup.length) ug.append(node("li", "Belum ada grup.", "rinci"));
     for (const g of data.grup) {
-      const li = node("li");
+      const li = node("li", undefined, "pg-kartu");
       li.append(node("div", g.nama, "judul"));
       const anggota = data.akun.filter((a) => a.grup_id === g.id).map((a) => a.nama);
       li.append(node("div", anggota.length ? "Anggota: " + anggota.join(", ") : "Belum ada anggota", "rinci"));
-      const b = node("button", "Hapus grup"); b.type = "button";
+      const b = node("button", "Hapus grup"); b.type = "button"; b.className = "bahaya";
       b.addEventListener("click", async () => {
-        if (window.confirm(`Hapus grup ${g.nama}? Anggotanya kembali berdiri sendiri; data tiap akun tidak terhapus.`)) await kirim(`/api/super/grup/${g.id}/hapus`, {}, "Grup dihapus.");
+        if (await UI.konfirmasi({ judul: "Hapus grup?", teks: `Hapus grup ${g.nama}? Anggotanya kembali berdiri sendiri; data tiap akun tidak terhapus.`, tombol: "Hapus grup", bahaya: true })) await kirim(`/api/super/grup/${g.id}/hapus`, {}, "Grup dihapus.");
       });
       li.append(b); ug.append(li);
     }
@@ -103,10 +163,10 @@
   function gambarAi() {
     const box = $("su-ai"); box.textContent = "";
     const ai = data.ai;
-    if (!ai || !ai.tersedia) { box.append(node("p", "Belum ada kunci AI di server: isi SAHABAT_AI_KEY (SumoPod) dan/atau SAHABAT_OPENAI_KEY di .env.", "rinci")); return; }
+    if (!ai || !ai.tersedia) { box.append(node("p", "Kunci layanan pemeriksa belum dipasang di server. Isi kuncinya di berkas .env di server (lihat cloud/DEPLOY.md).", "rinci")); return; }
     const ul = node("ul");
     for (const p of ai.penyedia) {
-      const li = node("li");
+      const li = node("li", undefined, "pg-kartu");
       li.append(node("div", `${p.nama} · ${p.model_cepat}` + (p.model_kuat && p.model_kuat !== p.model_cepat ? ` (konfirmasi: ${p.model_kuat})` : "") +
         (p.model_suara ? ` · mendengar: ${p.model_suara}` : ""), "judul"));
       li.append(node("div", (p.istirahat_s ? `Istirahat ${p.istirahat_s} dtk karena galat beruntun · ` : "Siap · ") +
@@ -118,9 +178,9 @@
     for (const [judul, r] of [["24 jam terakhir", ai.hari], ["7 hari terakhir", ai.pekan]]) {
       const p = node("p", undefined, "rinci");
       p.append(node("b", judul + ": "));
-      p.append(document.createTextNode(r.jumlah ? `${r.jumlah} penilaian AI · kecocokan model kita dengan AI ${persen(r.cocok, r.tegas)} ` +
+      p.append(document.createTextNode(r.jumlah ? `${r.jumlah} penilaian pemeriksa · kecocokan model kita dengan pemeriksa ${persen(r.cocok, r.tegas)} ` +
         `(dari ${r.tegas} jawaban tegas) · terlewat model kita ${r.ai_saja} · alarm keliru model kita ${r.kita_saja} · ` +
-        `token ${r.token_masuk + r.token_keluar}` : "belum ada penilaian AI."));
+        `token ${r.token_masuk + r.token_keluar}` : "belum ada penilaian pemeriksa."));
       const suara = Object.entries(r.suara || {});
       if (suara.length) p.append(document.createTextNode(" · suara: " + suara.map(([k, n]) => `${LABEL_SUARA[k] || k} ${n}`).join(", ")));
       const kerumunan = Object.entries(r.kerumunan || {});
@@ -135,7 +195,7 @@
   const NAMA_TOLOK = { rlvs: "RLVS", airtlab: "AIRTLab", bus: "Bus", ut: "UT-Interaction" };
   const STATUS_BELAJAR = { lolos: "Lolos gerbang", tidak_lolos: "Tidak lolos gerbang", kurang_data: "Belum cukup data", galat: "Gagal" };
 
-  function waktuLokal(detik) { return detik ? new Date(detik * 1000).toLocaleString("id-ID") : "-"; }
+  function waktuLokal(detik) { return detik ? new Date(detik * 1000).toLocaleString(window.SahabatI18n ? window.SahabatI18n.lokal() : "id-ID") : "-"; }
 
   function barisGerbang(g) {
     const out = [];
@@ -160,11 +220,11 @@
     box.append(node("p", d.berjalan ? "Latih sedang berjalan …" :
       `Latih terakhir: ${s.selesai ? waktuLokal(s.selesai) + " · " + (s.pesan || STATUS_BELAJAR[s.status] || s.status || "-") : "belum pernah"}` +
       ` · latih berikutnya ${waktuLokal(d.berikutnya)}`, "rinci"));
-    if (s.data) box.append(node("p", `Data: ${s.data.kejadian || 0} penilaian AI yang yakin · latih ${s.data.latih || 0} (${s.data.latih_kekerasan || 0} kekerasan) · ` +
+    if (s.data) box.append(node("p", `Data: ${s.data.kejadian || 0} penilaian pemeriksa yang yakin · latih ${s.data.latih || 0} (${s.data.latih_kekerasan || 0} kekerasan) · ` +
       `uji ${s.data.uji || 0} (${s.data.uji_kekerasan || 0} kekerasan)`, "rinci"));
     const ul = node("ul");
     for (const v of d.versi || []) {
-      const li = node("li");
+      const li = node("li", undefined, "pg-kartu");
       const aktif = d.aktif && d.aktif.versi === v.versi;
       const asal = v.sumber === "belajar" ? (v.lolos ? "hasil belajar, lolos gerbang" : "hasil belajar, tidak lolos") :
                    v.sumber === "bawaan" ? "model bawaan image" : "model sebelumnya";
@@ -175,7 +235,7 @@
         const b = node("button", "Pasang versi ini");
         b.type = "button";
         b.addEventListener("click", async () => {
-          if (!confirm(`Pasang model versi ${v.versi}? Semua kamera yang menyala langsung memakai model ini. Model sekarang tetap tersimpan dan bisa dikembalikan.`)) return;
+          if (!(await UI.konfirmasi({ judul: `Pasang model versi ${v.versi}?`, teks: "Semua kamera yang menyala langsung memakai model ini. Model sekarang tetap tersimpan dan bisa dikembalikan.", tombol: "Pasang" }))) return;
           b.disabled = true;
           const h = await api("/api/super/belajar/pasang", { versi: v.versi });
           pesan(h.status === 200 && h.data.ok ? `Versi ${h.data.versi} terpasang (${h.data.kamera} kamera berjalan ikut berganti).` : (h.data.error || "Gagal memasang."), !(h.status === 200 && h.data.ok));
@@ -190,12 +250,12 @@
 
   async function latihSekarang() {
     const r = await api("/api/super/belajar/latih", {});
-    pesan(r.status === 200 && r.data.ok ? "Latih dimulai di latar (bisa 10-20 menit). Buka panel ini lagi nanti untuk melihat hasilnya." : (r.data.error || "Gagal."), !(r.status === 200 && r.data.ok));
+    pesan(r.status === 200 && r.data.ok ? "Latih dimulai di latar (bisa 10-20 menit). Buka menu ini lagi nanti untuk melihat hasilnya." : (r.data.error || "Gagal."), !(r.status === 200 && r.data.ok));
     muatBelajar();
   }
 
   async function kembaliModel() {
-    if (!confirm("Kembalikan ke model yang terpasang sebelumnya? Semua kamera yang menyala langsung memakainya.")) return;
+    if (!(await UI.konfirmasi({ judul: "Kembalikan model sebelumnya?", teks: "Semua kamera yang menyala langsung memakainya.", tombol: "Kembalikan" }))) return;
     const r = await api("/api/super/belajar/kembali", {});
     pesan(r.status === 200 && r.data.ok ? `Dikembalikan ke versi ${r.data.versi}.` : (r.data.error || "Gagal."), !(r.status === 200 && r.data.ok));
     muatBelajar();
@@ -209,7 +269,7 @@
   }
 
   async function buatGrup() {
-    if (await kirim("/api/super/grup", { nama: $("su-grup-nama").value }, "Grup dibuat. Masukkan akun lewat pilihan grup di daftar akun.")) $("su-grup-nama").value = "";
+    if (await kirim("/api/super/grup", { nama: $("su-grup-nama").value }, "Grup dibuat. Masukkan akun lewat pilihan grup di menu Akun sekolah.")) $("su-grup-nama").value = "";
   }
 
   // ---- data wajah -----------------------------------------------------------------------------------
@@ -254,7 +314,7 @@
     $("su-wj-status").textContent = r.data.tersedia ? `${r.data.orang.length} orang terdaftar di akun ini.`
       : "Model wajah belum terpasang di server: data bisa dilihat, tetapi foto baru belum bisa didaftarkan dan wajah belum dikenali.";
     for (const o of r.data.orang) {
-      const li = node("li", undefined, "su-wajah");
+      const li = node("li", undefined, "su-wajah pg-kartu");
       const foto = node("span", undefined, "foto");
       for (let n = 1; n <= o.foto; n++) {
         const img = node("img"); img.alt = `Foto ${n} ${o.nama}`; img.width = 48; img.height = 48;
@@ -264,9 +324,9 @@
       }
       li.append(foto, node("div", o.nama + (o.kelas ? ` (${o.kelas})` : ""), "judul"),
                 node("div", `${o.foto} foto` + (o.live ? ` · ${o.live} tambahan dari kamera` : "") + (o.foto ? "" : " · belum bisa dikenali"), "rinci"));
-      const h = node("button", "Hapus"); h.type = "button";
+      const h = node("button", "Hapus"); h.type = "button"; h.className = "bahaya";
       h.addEventListener("click", async () => {
-        if (!confirm(`Hapus data wajah ${o.nama}? Foto dan ciri wajahnya dihapus permanen.`)) return;
+        if (!(await UI.konfirmasi({ judul: "Hapus data wajah?", teks: `Foto dan ciri wajah ${o.nama} dihapus permanen.`, tombol: "Hapus", bahaya: true }))) return;
         const x = await api(`/api/super/wajah/${o.id}/hapus`, {});
         pesan(x.data.ok ? `Data wajah ${o.nama} dihapus.` : (x.data.error || "Gagal menghapus."), !x.data.ok);
         muatWajah();
@@ -303,10 +363,29 @@
     } finally { tombol.disabled = false; }
   }
 
+  // ---- buka dan tutup ----
+  function buka() {
+    pesan("");
+    const d = $("dlg-super");
+    if (!d.open) d.showModal();
+    atasNav(navAwal());
+    muat().then(() => pilihBagian(bagian));
+    pilihBagian(bagian);
+  }
+
   function terimaSaya(d) { token = d.token; $("btn-super").hidden = !d.super; }
   document.addEventListener("sahabat-saya", (ev) => terimaSaya(ev.detail));
   if (window.SahabatSaya) terimaSaya(window.SahabatSaya);           // halaman sudah masuk sebelum skrip ini dimuat
-  $("btn-super").addEventListener("click", () => { pesan(""); const d = $("dlg-super"); if (!d.open) d.showModal(); muat(); muatBelajar(); });
+
+  bangunNav();
+  aktivitas = window.SahabatAnalitik.aktivitas($("su-aktivitas"), api, pesan, () => token, () => data.akun);
+  pengelola = window.SahabatPengguna.pasang({ kontainer: $("su-pengguna"), token: () => token, dasar: "/api/super/pengguna", semuaAkun: true,
+                                              akun: () => data.akun, pesan, bukaAktivitas: (email) => { pilihBagian("aktivitas"); aktivitas.cari(email); } });
+  $("btn-super").addEventListener("click", buka);
+  layarKecil.addEventListener("change", () => { if ($("dlg-super").open) atasNav(navAwal()); });      // layar diputar atau jendela diubah ukurannya
+  $("su-menu").addEventListener("click", () => atasNav(!navBuka()));
+  $("su-scrim").addEventListener("click", () => atasNav(false));
+  $("dlg-super").addEventListener("keydown", (e) => { if (e.key === "Escape" && layarKecil.matches && navBuka()) { e.preventDefault(); e.stopPropagation(); atasNav(false); } });
   $("su-belajar-latih").addEventListener("click", latihSekarang);
   $("su-belajar-kembali").addEventListener("click", kembaliModel);
   $("su-buat").addEventListener("click", buatAkun);

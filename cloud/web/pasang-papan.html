@@ -8,12 +8,14 @@
   <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
   <link rel="stylesheet" href="/static/style.css">
   <link rel="stylesheet" href="/static/pasang-papan.css">
+  <link rel="stylesheet" href="/static/kelola.css">
   <link rel="stylesheet" href="/static/tema.css">
 </head>
 <body class="halaman-statis">
+  <div id="pilih-bahasa"><select class="pilih-bahasa" aria-label="Bahasa"></select></div>
   <main id="pasang">
     <h1>Pasang papan sensor WiFi</h1>
-    <p class="catatan"><a href="/">&larr; Kembali ke SAHABAT</a></p>
+    <p class="catatan"><a href="/">&larr; Kembali ke <strong class="merek">Sahabat Sekolah</strong></a></p>
 
     <section id="syarat" class="kartu">
       <h2>Sebelum mulai</h2>
@@ -42,6 +44,8 @@
       <pre id="log" aria-label="Catatan pemasangan" hidden></pre>
     </form>
   </main>
+  <script defer src="/static/ui.js"></script>
+  <script defer src="/static/i18n.js"></script>
   <script type="module" src="/static/pasang-papan.js"></script>
 </body>
 </html>

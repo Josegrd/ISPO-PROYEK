@@ -3,19 +3,23 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>SAHABAT Sekolah</title>
+  <title>Sahabat Sekolah</title>
   <link rel="icon" type="image/png" href="/static/favicon.png">
   <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
   <link rel="stylesheet" href="/static/style.css">
   <link rel="stylesheet" href="/lokal/riwayat.css">
+  <link rel="stylesheet" href="/static/kelola.css">
   <link rel="stylesheet" href="/static/tema.css">
 </head>
 <body data-bar="kamera_terputus" data-layar="masuk">
 
+  <!-- Pilihan bahasa (tampil di layar masuk dan sambutan; setelah masuk ada di Akun saya) -->
+  <div id="pilih-bahasa"><select class="pilih-bahasa" aria-label="Bahasa"></select></div>
+
   <!-- Layar masuk -->
   <main id="masuk">
     <form id="form-masuk" autocomplete="on">
-      <h1>SAHABAT Sekolah</h1>
+      <h1>Sahabat Sekolah</h1>
       <p class="sub">Deteksi jatuh dan indikasi kekerasan di kelas</p>
       <label>Email <input id="email" type="email" autocomplete="username" required></label>
       <label>Kata sandi <input id="sandi" type="password" autocomplete="current-password" required></label>
@@ -26,7 +30,8 @@
 
   <!-- Layar sambutan: tampil dulu setelah masuk, sama seperti layar awal di aplikasi lokal -->
   <main id="sambutan" hidden>
-    <h1>SAHABAT Sekolah</h1>
+    <h1>Sahabat Sekolah</h1>
+    <p id="sambutan-salam" class="salam"><span>Halo,</span> <strong id="sambutan-nama">Sahabat</strong></p>
     <p id="sambutan-sekolah" class="nama-sekolah"></p>
     <p>Peringatan dini jatuh dan indikasi kekerasan fisik. Setiap peringatan harus diperiksa guru.</p>
     <button id="sambutan-mulai" type="button">Mulai</button>
@@ -42,28 +47,30 @@
     <button id="grid-kembali" type="button" hidden>Semua kamera</button>
 
     <div id="mulai-kartu">
-      <h2 id="nama-sekolah">SAHABAT Sekolah</h2>
+      <h2 id="nama-sekolah">Sahabat Sekolah</h2>
       <p>Pilih kamera yang mau dipakai: kamera di perangkat ini, atau kamera CCTV sekolah.</p>
       <label class="setuju"><input type="checkbox" id="setuju-rekam"> Semua orang yang terlihat kamera (dan terdengar suaranya, kalau fitur Kata kasar menyala) sudah tahu dan setuju.</label>
       <div class="baris">
         <button id="mulai" type="button" disabled>Mulai kamera</button>
         <button id="pilih-sumber" type="button">Pilih kamera atau CCTV…</button>
       </div>
-      <p class="catatan">Gambar dikirim lewat internet untuk diperiksa. Suara hanya didengarkan kalau fitur Kata kasar menyala. Kalau AI menyala, potongan suara pendek bisa dikirim ke AI saat terdengar kata kasar, minta tolong, atau bunyi keras. Rekaman kejadian hanya disimpan kalau sekolah mengizinkan, dan wajahnya tidak ditutup karena dipakai sebagai bukti. Matikan kamera kalau tidak dipakai.</p>
+      <p class="catatan">Gambar dikirim lewat internet untuk diperiksa. Suara hanya didengarkan kalau fitur Kata kasar menyala. Kalau pemeriksa menyala, potongan suara pendek bisa dikirim ke pemeriksa saat terdengar kata kasar, minta tolong, atau bunyi keras. Rekaman kejadian hanya disimpan kalau sekolah mengizinkan, dan wajahnya tidak ditutup karena dipakai sebagai bukti. Matikan kamera kalau tidak dipakai.</p>
     </div>
 
     <div id="atas">
     <div id="top-row">
-      <img id="logo-kecil" src="/static/logo.png" alt="Logo SAHABAT Sekolah">
+      <img id="logo-kecil" src="/static/logo.png" alt="Logo Sahabat Sekolah">
       <div id="chip"><span id="dot">●</span> <span id="fps">0</span> FPS · <span id="people">0</span> orang</div>
-      <span id="ai-chip" hidden title="Status AI">AI</span>
+      <span id="ai-chip" hidden title="Status pemeriksa">Pemeriksa</span>
       <button id="btn-kamera" type="button">Kamera</button>
       <button id="history" type="button" hidden>Riwayat <span id="history-count" hidden>0</span></button>
       <button id="btn-kata" type="button" data-status="mati" title="Peringatan kata kasar dari mikrofon perangkat ini">Kata kasar: MATI</button>
       <span id="meter" hidden title="Level suara dari mikrofon" aria-hidden="true"><i id="meter-isi"></i></span>
       <button id="btn-zona" type="button" hidden>Zona dan posisi</button>
       <button id="btn-atur" type="button" hidden>Pengaturan</button>
-      <button id="ai" type="button" hidden>AI</button>
+      <button id="btn-pengguna" type="button" hidden>Pengguna</button>
+      <button id="btn-akun" type="button">Akun saya</button>
+      <button id="ai" type="button" hidden>Pemeriksa</button>
       <button id="btn-henti" type="button" hidden>Hentikan kamera</button>
       <button id="btn-super" type="button" hidden>Superadmin</button>
       <button id="btn-keluar" type="button">Keluar</button>
@@ -186,7 +193,7 @@
         <p id="history-pola"></p>
       </div>
       <div class="history-view">
-        <p class="insp-note">SAHABAT membantu melihat ulang. Keputusan tetap di tangan guru.</p>
+        <p class="insp-note"><strong class="merek">Sahabat Sekolah</strong> membantu melihat ulang. Keputusan tetap di tangan guru.</p>
         <p id="history-caption">Pilih kejadian untuk memutar klip buktinya.</p>
         <div id="insp" hidden>
           <div class="insp-stage"><canvas id="insp-canvas" aria-label="Klip bukti kejadian"></canvas></div>
@@ -253,7 +260,7 @@
         <legend>Sensor WiFi terkait</legend>
         <div id="zona-sensor"></div>
         <label><input id="zona-hemat" type="checkbox"> Hemat saat sepi: dinilai pelan (2 kali per detik) bila sensor tenang dan tidak ada orang selama 30 detik</label>
-        <p class="catatan">Saat sensor merasakan gerak, AI memindai kamera ini walau hanya ada satu orang. Kamera kembali dinilai penuh begitu ada gerak
+        <p class="catatan">Saat sensor merasakan gerak, pemeriksa memindai kamera ini walau hanya ada satu orang. Kamera kembali dinilai penuh begitu ada gerak
           atau orang terlihat. Sensor yang belum dikalibrasi, putus, atau tanpa data membuat kamera selalu dinilai penuh.</p>
         <div class="baris"><button id="zona-simpan-sensor" type="button">Simpan sensor</button></div>
       </fieldset>
@@ -270,20 +277,20 @@
     </div>
   </dialog>
 
-  <!-- AI: markup yang sama dengan aplikasi lokal, skrip dan gaya lokal (ai.js); di cloud caranya diatur superadmin -->
+  <!-- pemeriksa: markup yang sama dengan aplikasi lokal, skrip dan gaya lokal (ai.js); di cloud caranya diatur superadmin -->
   <dialog id="ai-dialog" aria-labelledby="ai-title">
     <div class="history-head">
-      <h2 id="ai-title">AI</h2>
+      <h2 id="ai-title">Pemeriksa</h2>
       <button id="ai-close" type="button">Tutup</button>
     </div>
     <div class="ai-body">
       <p id="ai-status" data-on="0">Memuat…</p>
       <p id="ai-detail"></p>
       <div id="ai-help" hidden>
-        <p><b>Cara menyalakan.</b> Admin sekolah: Pengaturan, nyalakan Simpan klip lalu Aktifkan AI (butuh persetujuan orang tua). Server juga harus punya kunci AI (chip AI di baris atas menunjukkan bila belum).</p>
+        <p><b>Cara menyalakan.</b> Admin sekolah: Pengaturan, nyalakan Simpan klip lalu Aktifkan pemeriksa kedua (butuh persetujuan orang tua). Server juga harus punya kunci layanan pemeriksa (chip pemeriksa di baris atas menunjukkan bila belum).</p>
         <p>Yang dikirim: beberapa gambar dengan kepala dipikselkan, teks ucapan, dan potongan suara pendek (paling lama 10 detik) saat ada pemicu.</p>
       </div>
-      <p>Di versi cloud cara AI dipakai diatur superadmin. Bila AI yang memutuskan, alarm dari model kita menunggu jawaban AI beberapa detik dan hanya dibatalkan bila AI yakin itu bukan kekerasan; bila AI gagal, terlambat, atau ragu, alarm tetap berbunyi. AI juga memeriksa kamera saat ada beberapa orang bergerak, dan bisa membunyikan alarm yang terlewat oleh model kita.</p>
+      <p>Di versi cloud cara pemeriksa dipakai diatur superadmin. Bila pemeriksa yang memutuskan, alarm dari model kita menunggu jawaban pemeriksa beberapa detik dan hanya dibatalkan bila pemeriksa yakin itu bukan kekerasan; bila pemeriksa gagal, terlambat, atau ragu, alarm tetap berbunyi. Pemeriksa juga memeriksa kamera saat ada beberapa orang bergerak, dan bisa membunyikan alarm yang terlewat oleh model kita.</p>
       <div id="ai-mode-box" hidden>
         <input type="radio" id="ai-mode-anotasi" name="ai-mode" value="anotasi" checked>
         <input type="radio" id="ai-mode-redam" name="ai-mode" value="redam">
@@ -293,7 +300,7 @@
       <div id="ai-silang"></div>
       <h3>Pendapat terbaru</h3>
       <ul id="ai-list"></ul>
-      <p id="ai-empty" hidden>Belum ada pendapat AI.</p>
+      <p id="ai-empty" hidden>Belum ada pendapat pemeriksa.</p>
     </div>
   </dialog>
 
@@ -301,18 +308,24 @@
   <dialog id="dlg-atur" aria-labelledby="dlg-atur-judul">
     <div class="dlg-kepala"><h2 id="dlg-atur-judul">Pengaturan sekolah</h2><button type="button" class="tutup" data-tutup="dlg-atur">Tutup</button></div>
     <div class="dlg-isi">
-      <label><input type="checkbox" id="atur-klip"> Simpan rekaman kejadian sebagai bukti (wajah tidak ditutup; rekaman suara kata kasar dan pendapat AI ikut menyala)</label>
+      <label><input type="checkbox" id="atur-klip"> Simpan rekaman kejadian sebagai bukti (wajah tidak ditutup; rekaman suara kata kasar dan pendapat pemeriksa ikut menyala)</label>
       <label><input type="checkbox" id="atur-alarm"> Alarm kembali normal otomatis setelah 5 detik <span class="catatan">(bila tidak dicentang, alarm ditahan sampai guru klik "Sudah diperiksa" atau menekan Spasi)</span></label>
       <label><input type="checkbox" id="atur-suara"> Rekam suara beberapa detik di sekitar kata kasar (terdengar saat klip diputar ulang)</label>
       <label>Hapus klip setelah <input id="atur-hari" type="number" min="1" max="365" value="30"> hari</label>
-      <label class="setuju"><input type="checkbox" id="atur-ortu"> Orang tua siswa sudah menyetujui (wajib untuk menyimpan klip dengan wajah terlihat, merekam suara di sekitar kata kasar, dan mengirim gambar berkepala terpikselkan, teks ucapan, dan potongan suara pendek ke penyedia AI).</label>
+      <label class="setuju"><input type="checkbox" id="atur-ortu"> Orang tua siswa sudah menyetujui (wajib untuk menyimpan klip dengan wajah terlihat, merekam suara di sekitar kata kasar, dan mengirim gambar berkepala terpikselkan, teks ucapan, dan potongan suara pendek ke layanan analisis).</label>
       <div class="baris"><button id="atur-simpan" type="button">Simpan pengaturan</button></div>
       <p id="atur-pesan" role="status"></p>
-      <h3>AI (opsional)</h3>
-      <p class="catatan">Beberapa gambar dari kamera dikirim ke penyedia AI pihak ketiga untuk dinilai: saat model kita mendeteksi kekerasan, saat ada beberapa orang bergerak, dan saat 4 orang atau lebih berkumpul berdekatan. Kepala semua orang di gambar dipikselkan lebih dulu, dan gambar yang kepalanya tidak bisa dipastikan tidak dikirim. Cara AI dipakai diatur superadmin: AI bisa ikut memutuskan alarm (bila AI gagal atau ragu, alarm tetap berbunyi). Jawaban AI disimpan bersama kerangka tubuh (tanpa gambar) untuk melatih model kita. AI juga <em>mendengar</em> potongan suara pendek (paling lama 10 detik) saat terdengar kata kasar, kata minta tolong, atau bunyi keras mendadak, dan membaca teks percakapan tiap 15 detik untuk mencari ejekan, ancaman, atau pengucilan. Teks ucapan dan jawaban AI disimpan untuk melatih model kita; suaranya tidak. Butuh Simpan klip aktif.</p>
-      <label><input type="checkbox" id="ai-aktif"> Aktifkan AI</label>
-      <label class="setuju"><input type="checkbox" id="ai-ortu"> Orang tua siswa sudah menyetujui gambar (kepala terpikselkan), teks ucapan, dan potongan suara pendek dikirim ke penyedia AI.</label>
-      <div class="baris"><button id="ai-simpan" type="button">Simpan pengaturan AI</button></div>
+      <h3>Bahasa dan zona waktu sekolah</h3>
+      <p class="catatan">Menentukan bahasa pesan WhatsApp, jam di pesan itu, bahasa ucapan yang didengar, dan daftar kata kasar yang dipakai. Bahasa tampilan dipilih tiap pengguna sendiri.</p>
+      <label>Bahasa sekolah <select id="atur-bahasa"><option value="id">Bahasa Indonesia</option><option value="en">English</option><option value="zh">中文</option><option value="th">ไทย</option></select></label>
+      <label>Zona waktu <select id="atur-zona"></select></label>
+      <div class="baris"><button id="atur-regional-simpan" type="button">Simpan bahasa dan zona waktu</button></div>
+      <p id="atur-regional-pesan" role="status"></p>
+      <h3>Pemeriksa kedua (opsional)</h3>
+      <p class="catatan">Beberapa gambar dari kamera dikirim ke mitra pemrosesan sistem kami untuk dinilai: saat model kita mendeteksi kekerasan, saat ada beberapa orang bergerak, dan saat 4 orang atau lebih berkumpul berdekatan. Kepala semua orang di gambar dipikselkan lebih dulu, dan gambar yang kepalanya tidak bisa dipastikan tidak dikirim. Cara pemeriksa dipakai diatur superadmin: pemeriksa bisa ikut memutuskan alarm (bila pemeriksa gagal atau ragu, alarm tetap berbunyi). Jawaban pemeriksa disimpan bersama kerangka tubuh (tanpa gambar) untuk melatih model kita. Pemeriksa juga <em>mendengar</em> potongan suara pendek (paling lama 10 detik) saat terdengar kata kasar, kata minta tolong, atau bunyi keras mendadak, dan membaca teks percakapan tiap 15 detik untuk mencari ejekan, ancaman, atau pengucilan. Teks ucapan dan jawaban pemeriksa disimpan untuk melatih model kita; suaranya tidak. Butuh Simpan klip aktif.</p>
+      <label><input type="checkbox" id="ai-aktif"> Aktifkan pemeriksa kedua</label>
+      <label class="setuju"><input type="checkbox" id="ai-ortu"> Orang tua siswa sudah menyetujui gambar (kepala terpikselkan), teks ucapan, dan potongan suara pendek dikirim ke mitra pemrosesan sistem kami.</label>
+      <div class="baris"><button id="ai-simpan" type="button">Simpan pengaturan pemeriksa</button></div>
       <p id="ai-pesan" role="status"></p>
       <h3>Notifikasi WhatsApp</h3>
       <p class="catatan">Otomatis saat ada alarm jatuh, indikasi kekerasan (bully), kata kasar atau bullying verbal, suara darurat (teriakan, tangisan, minta tolong), atau kerumunan mencurigakan, pesan singkat dikirim ke nomor guru ini lewat Fonnte (jenis kejadian, kamera atau sumber suara, waktu, dan nama siswa yang wajahnya dikenali bila data wajah diisi superadmin: tanpa gambar, tanpa kata yang diucapkan). Satu pesan per kamera dan jenis tiap menit (kata kasar tiap 2 menit).</p>
@@ -325,49 +338,108 @@
     </div>
   </dialog>
 
-  <!-- Panel superadmin: akun, grup -->
-  <dialog id="dlg-super" aria-labelledby="dlg-super-judul">
-    <div class="dlg-kepala"><h2 id="dlg-super-judul">Superadmin</h2><button type="button" class="tutup" data-tutup="dlg-super">Tutup</button></div>
-    <div class="dlg-isi">
-      <p id="su-pesan" role="status"></p>
-      <h3>AI penentu</h3>
-      <p class="catatan">Selama model kita belajar, AI yang memutuskan alarm. Tiap jawaban AI disimpan sebagai bahan latih (kerangka tubuh dan label, tanpa gambar). Cara AI dipakai diatur per akun di daftar Akun; AI hanya berjalan di akun yang admin-nya menyalakan AI dan Simpan klip.</p>
-      <div id="su-ai"></div>
-      <h3>Belajar di latar</h3>
-      <p class="catatan">Tiap malam pukul 02.00 WIB server melatih ulang penilai kekerasan dari jawaban AI yang yakin. Data 7 hari terakhir tidak ikut dilatih, dipakai untuk menguji. Model baru hanya bisa dipasang bila lolos gerbang: di tiap uji lama, kekerasan yang terdeteksi tidak boleh turun dan alarm keliru tidak boleh naik, dan di data sekolah harus lebih cocok dengan AI. Tidak ada yang terpasang sendiri.</p>
-      <div id="su-belajar"></div>
-      <div class="baris"><button id="su-belajar-latih" type="button">Latih sekarang</button><button id="su-belajar-kembali" type="button">Kembalikan model sebelumnya</button></div>
-      <h3>Grup</h3>
-      <p class="catatan">Akun dalam satu grup dipantau sebagai satu sistem: kamera dan Riwayat semua anggota tampil di halaman tiap anggota, dan notifikasi WhatsApp dikirim ke nomor semua anggota. Akun tanpa grup tetap terpisah.</p>
-      <ul id="su-grup"></ul>
-      <div class="baris"><label>Nama grup baru <input id="su-grup-nama" type="text" maxlength="60" autocomplete="off"></label><button id="su-grup-buat" type="button">Buat grup</button></div>
-      <h3>Akun</h3>
-      <ul id="su-akun"></ul>
-      <h3>Buat akun baru</h3>
-      <div class="baris su-form">
-        <label>Nama akun <input id="su-baru-nama" type="text" maxlength="80" autocomplete="off" placeholder="Kamera Kelas 7A"></label>
-        <label>Email <input id="su-baru-email" type="email" autocomplete="off"></label>
-        <label>Kata sandi <input id="su-baru-sandi" type="password" minlength="10" autocomplete="new-password"></label>
-        <label>Grup <span id="su-baru-grup-tempat"></span></label>
+  <!-- Panel superadmin: menu samping (tombol hamburger) berisi ringkasan, aktivitas, akun, pengguna, grup, pemeriksa, belajar, wajah -->
+  <dialog id="dlg-super" class="dlg-besar" aria-labelledby="dlg-super-judul">
+    <div class="su-kepala">
+      <button type="button" id="su-menu" class="ikon-menu" aria-label="Buka atau tutup menu" aria-controls="su-nav" aria-expanded="true"><span></span><span></span><span></span></button>
+      <h2 id="dlg-super-judul">Superadmin</h2>
+      <span id="su-judul-bagian" class="su-bagian"></span>
+      <button type="button" class="tutup" data-tutup="dlg-super">Tutup</button>
+    </div>
+    <div class="su-badan" id="su-badan" data-nav="buka">
+      <nav id="su-nav" aria-label="Menu superadmin"></nav>
+      <div id="su-scrim" class="su-scrim"></div>
+      <div class="su-isi dlg-isi" id="su-isi">
+        <p id="su-pesan" role="status" hidden></p>
+
+        <section data-isi="aktivitas"><div id="su-aktivitas"></div></section>
+
+        <section data-isi="akun" hidden>
+          <p id="su-akun-ringkas" class="catatan"></p>
+          <ul id="su-akun" class="pg-daftar"></ul>
+          <h3>Buat akun baru</h3>
+          <p class="catatan">Akun baru berisi satu admin sekolah. Guru dan admin tambahan dibuat di menu Pengguna atau oleh admin sekolahnya sendiri.</p>
+          <div class="baris su-form">
+            <label>Nama akun <input id="su-baru-nama" type="text" maxlength="80" autocomplete="off" placeholder="Kamera Kelas 7A"></label>
+            <label>Email admin <input id="su-baru-email" type="email" autocomplete="off"></label>
+            <label>Kata sandi <input id="su-baru-sandi" type="password" minlength="10" autocomplete="new-password"></label>
+            <label>Grup <span id="su-baru-grup-tempat"></span></label>
+          </div>
+          <div class="baris"><button id="su-buat" type="button" class="utama">Buat akun</button></div>
+        </section>
+
+        <section data-isi="pengguna" hidden>
+          <p class="catatan">Tiga tingkat: superadmin, admin sekolah, dan guru. Admin sekolah mengatur semua di sekolahnya (termasuk akun admin dan guru). Guru hanya membuka: melihat kamera dan Riwayat serta memeriksa alarm.</p>
+          <div id="su-pengguna"></div>
+        </section>
+
+        <section data-isi="grup" hidden>
+          <p class="catatan">Akun dalam satu grup dipantau sebagai satu sistem: kamera dan Riwayat semua anggota tampil di halaman tiap anggota, dan notifikasi WhatsApp dikirim ke nomor semua anggota. Akun tanpa grup tetap terpisah. Grup bukan tingkat hak akses; hak akses hanya superadmin, admin sekolah, dan guru.</p>
+          <ul id="su-grup" class="pg-daftar"></ul>
+          <div class="baris"><label>Nama grup baru <input id="su-grup-nama" type="text" maxlength="60" autocomplete="off"></label><button id="su-grup-buat" type="button" class="utama">Buat grup</button></div>
+        </section>
+
+        <section data-isi="pemeriksa" hidden>
+          <p class="catatan">Selama model kita belajar, pemeriksa kedua yang ikut memutuskan alarm. Tiap jawabannya disimpan sebagai bahan latih (kerangka tubuh dan label, tanpa gambar). Cara pemeriksa dipakai diatur per akun di menu Akun sekolah; pemeriksa hanya berjalan di akun yang admin-nya menyalakan pemeriksa kedua dan Simpan rekaman.</p>
+          <div id="su-ai"></div>
+        </section>
+
+        <section data-isi="belajar" hidden>
+          <p class="catatan">Tiap malam pukul 02.00 WIB server melatih ulang penilai kekerasan dari jawaban pemeriksa yang yakin. Data 7 hari terakhir tidak ikut dilatih, dipakai untuk menguji. Model baru hanya bisa dipasang bila lolos gerbang: di tiap uji lama, kekerasan yang terdeteksi tidak boleh turun dan alarm keliru tidak boleh naik, dan di data sekolah harus lebih cocok dengan pemeriksa. Tidak ada yang terpasang sendiri.</p>
+          <div id="su-belajar"></div>
+          <div class="baris"><button id="su-belajar-latih" type="button">Latih sekarang</button><button id="su-belajar-kembali" type="button">Kembalikan model sebelumnya</button></div>
+        </section>
+
+        <section data-isi="wajah" hidden>
+          <p class="catatan">Nama siswa yang wajahnya terdaftar tampil saat guru mengeklik orang di kamera yang diperbesar, di Riwayat, dan di pesan WhatsApp kejadian. Wajah dikenali di server sendiri (tidak dikirim ke layanan lain). Data wajah satu akun dipakai juga oleh anggota lain satu grup. Bila wajah kurang jelas atau mirip orang lain, tertulis "tidak dikenal" (salah nama lebih buruk daripada tidak dikenal).</p>
+          <p id="su-wj-status" class="rinci"></p>
+          <div class="baris"><label>Akun <select id="su-wj-akun"></select></label></div>
+          <ul id="su-wj-daftar" class="pg-daftar"></ul>
+          <h3>Daftarkan wajah baru</h3>
+          <div class="baris su-form">
+            <label>Nama <input id="su-wj-nama" type="text" maxlength="80" autocomplete="off"></label>
+            <label>Kelas <input id="su-wj-kelas" type="text" maxlength="30" autocomplete="off" placeholder="7A"></label>
+            <label>Jumlah foto <select id="su-wj-jumlah"><option value="1">1 foto</option><option value="3" selected>3 foto (lebih akurat)</option></select></label>
+          </div>
+          <p class="catatan">Foto wajah menghadap kamera, terang, satu orang. Untuk 3 foto: depan, agak ke kiri, agak ke kanan. Dengan 1 foto sistem membuat variasi buatan (lebih gelap, buram, kecil seperti CCTV), tetapi tetap kurang akurat dibanding 3 foto.</p>
+          <div class="baris" id="su-wj-berkas"></div>
+          <label class="setuju"><input type="checkbox" id="su-wj-setuju"> Orang tua/wali siswa ini sudah menyetujui foto wajahnya dipakai untuk pengenalan wajah.</label>
+          <div class="baris"><button id="su-wj-daftarkan" type="button" class="utama">Daftarkan wajah</button></div>
+        </section>
       </div>
-      <div class="baris"><button id="su-buat" type="button">Buat akun</button></div>
-      <h3>Data wajah</h3>
-      <p class="catatan">Nama siswa yang wajahnya terdaftar tampil saat guru mengeklik orang di kamera yang diperbesar, di Riwayat, dan di pesan WhatsApp kejadian. Wajah dikenali di server sendiri (tidak dikirim ke AI). Data wajah satu akun dipakai juga oleh anggota lain satu grup. Bila wajah kurang jelas atau mirip orang lain, tertulis "tidak dikenal" (salah nama lebih buruk daripada tidak dikenal).</p>
-      <p id="su-wj-status" class="rinci"></p>
-      <div class="baris"><label>Akun <select id="su-wj-akun"></select></label></div>
-      <ul id="su-wj-daftar"></ul>
-      <div class="baris su-form">
-        <label>Nama <input id="su-wj-nama" type="text" maxlength="80" autocomplete="off"></label>
-        <label>Kelas <input id="su-wj-kelas" type="text" maxlength="30" autocomplete="off" placeholder="7A"></label>
-        <label>Jumlah foto <select id="su-wj-jumlah"><option value="1">1 foto</option><option value="3" selected>3 foto (lebih akurat)</option></select></label>
-      </div>
-      <p class="catatan">Foto wajah menghadap kamera, terang, satu orang. Untuk 3 foto: depan, agak ke kiri, agak ke kanan. Dengan 1 foto sistem membuat variasi buatan (lebih gelap, buram, kecil seperti CCTV), tetapi tetap kurang akurat dibanding 3 foto.</p>
-      <div class="baris" id="su-wj-berkas"></div>
-      <label class="setuju"><input type="checkbox" id="su-wj-setuju"> Orang tua/wali siswa ini sudah menyetujui foto wajahnya dipakai untuk pengenalan wajah.</label>
-      <div class="baris"><button id="su-wj-daftarkan" type="button">Daftarkan wajah</button></div>
     </div>
   </dialog>
 
+  <!-- Pengguna sekolah (admin sekolah): tambah, ubah, nonaktifkan, dan hapus akun admin dan guru di sekolah ini -->
+  <dialog id="dlg-pengguna" class="dlg-besar dlg-sedang" aria-labelledby="dlg-pengguna-judul">
+    <div class="dlg-kepala"><h2 id="dlg-pengguna-judul">Pengguna sekolah</h2><button type="button" class="tutup" data-tutup="dlg-pengguna">Tutup</button></div>
+    <div class="dlg-isi">
+      <p id="pg-pesan" role="status"></p>
+      <div id="pg-isi"></div>
+    </div>
+  </dialog>
+
+  <!-- Akun saya (semua pengguna): ganti kata sandi sendiri -->
+  <dialog id="dlg-akun" class="dlg-sedang" aria-labelledby="dlg-akun-judul">
+    <div class="dlg-kepala"><h2 id="dlg-akun-judul">Akun saya</h2><button type="button" class="tutup" data-tutup="dlg-akun">Tutup</button></div>
+    <div class="dlg-isi">
+      <div id="ak-info" class="pg-kartu"></div>
+      <p id="ak-hak" class="catatan"></p>
+      <h3>Bahasa</h3>
+      <label><span class="catatan">Bahasa</span> <select class="pilih-bahasa" aria-label="Bahasa"></select></label>
+      <h3>Ganti kata sandi</h3>
+      <form id="ak-form" autocomplete="off">
+        <label>Kata sandi sekarang <input id="ak-lama" type="password" autocomplete="current-password" required></label>
+        <label>Kata sandi baru (minimal 10 karakter) <input id="ak-baru" type="password" minlength="10" autocomplete="new-password" required></label>
+        <label>Ulangi kata sandi baru <input id="ak-ulang" type="password" minlength="10" autocomplete="new-password" required></label>
+        <div class="baris"><button type="submit" class="utama">Simpan kata sandi</button></div>
+      </form>
+      <p id="ak-pesan" role="status"></p>
+      <p class="catatan">Setelah diganti, perangkat lain yang memakai akun ini harus masuk ulang.</p>
+    </div>
+  </dialog>
+
+  <script src="/static/ui.js"></script>
   <script src="/lokal/inspeksi-hitung.js"></script>
   <script src="/lokal/inspeksi.js"></script>
   <script src="/lokal/history.js"></script>
@@ -376,6 +448,9 @@
   <script src="/static/app.js"></script>
   <script src="/static/kamera-cctv.js"></script>
   <script src="/static/zona.js"></script>
+  <script src="/static/pengguna.js"></script>
+  <script src="/static/analitik.js"></script>
   <script src="/static/super.js"></script>
+  <script src="/static/i18n.js"></script>
 </body>
 </html>

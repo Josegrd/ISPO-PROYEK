@@ -65,10 +65,13 @@
     const grup = (saya.data.grup_anggota || []).map((g) => g.nama);
     $("nama-sekolah").textContent = saya.data.sekolah + (grup.length ? " + " + grup.join(", ") : "");
     $("sambutan-sekolah").textContent = saya.data.sekolah;
+    $("sambutan-nama").textContent = saya.data.nama || "Sahabat";          // pengguna tanpa nama dipanggil "Sahabat"
     $("nama-sekolah").title = grup.length ? "Satu grup: kamera dan Riwayat akun-akun ini dipantau bersama" : "";
-    window.SahabatSaya = { token, super: !!saya.data.super };          // juga untuk skrip yang dimuat sesudah peristiwa ini
+    window.SahabatSaya = { token, super: !!saya.data.super, email: saya.data.email, nama: saya.data.nama || "", tingkat: saya.data.tingkat,
+                           sekolah: saya.data.sekolah };          // juga untuk skrip yang dimuat sesudah peristiwa ini
     document.dispatchEvent(new CustomEvent("sahabat-saya", { detail: window.SahabatSaya }));
     $("btn-atur").hidden = !admin;
+    $("btn-pengguna").hidden = !(admin || saya.data.super);           // admin sekolah dan superadmin mengelola pengguna; guru hanya membuka
     layar("sambutan");                                   // setelah masuk, sambutan dulu; kamera baru tampil setelah Mulai
     hubungkanPantau();
     muatRingkasRiwayat(); clearInterval(timerRiwayat); timerRiwayat = setInterval(muatRingkasRiwayat, 20000);
@@ -76,17 +79,17 @@
     perbaruiTampilan();
   }
 
-  // Penanda status AI di baris atas: aktif / mati / butuh klip / belum dipasang di server, beserta sisa kuota hari ini.
+  // Penanda status pemeriksa di baris atas: aktif / mati / butuh klip / belum dipasang di server, beserta sisa kuota hari ini.
   async function perbaruiAi() {
     const chip = $("ai-chip");
     const r = await api("/api/sekolah");
     if (r.status !== 200) { chip.hidden = true; return; }
     const d = r.data; let teks, status;
     window.SahabatRuViewUrl = d.ruview_url || "";                // tombol dasbor RuView (admin dan relay menyala); kosong = tersembunyi
-    if (!d.ai_tersedia) { teks = "AI: belum tersedia"; status = "mati"; }
-    else if (!d.unggah_klip) { teks = "AI: mati (nyalakan dulu Simpan rekaman)"; status = "mati"; }
-    else if (!d.ai_aktif) { teks = "AI: dimatikan admin"; status = "mati"; }
-    else { teks = "AI: aktif" + (d.ai_kuota ? " · sisa " + d.ai_kuota.sisa + " dari " + d.ai_kuota.maks + " hari ini" : ""); status = d.ai_kuota && d.ai_kuota.sisa === 0 ? "habis" : "hidup"; }
+    if (!d.ai_tersedia) { teks = "Pemeriksa: belum tersedia"; status = "mati"; }
+    else if (!d.unggah_klip) { teks = "Pemeriksa: mati (nyalakan dulu Simpan rekaman)"; status = "mati"; }
+    else if (!d.ai_aktif) { teks = "Pemeriksa: dimatikan admin"; status = "mati"; }
+    else { teks = "Pemeriksa: aktif" + (d.ai_kuota ? " · sisa " + d.ai_kuota.sisa + " dari " + d.ai_kuota.maks + " hari ini" : ""); status = d.ai_kuota && d.ai_kuota.sisa === 0 ? "habis" : "hidup"; }
     chip.textContent = teks; chip.dataset.status = status; chip.hidden = false;
   }
 
@@ -857,11 +860,27 @@
     document.dispatchEvent(new CustomEvent("sahabat-cctv", { detail: { cctv: { kamera: [...unik].map(([id, nama]) => ({ id, nama })) }, enlarged: null } }));
   }
 
+  // Zona waktu sekolah: daftar zona umum (nama IANA); zona lain yang sudah tersimpan tetap muncul.
+  const ZONA_UMUM = ["Asia/Jakarta", "Asia/Pontianak", "Asia/Makassar", "Asia/Jayapura", "Asia/Bangkok", "Asia/Shanghai", "Asia/Hong_Kong", "Asia/Taipei",
+    "Asia/Singapore", "Asia/Kuala_Lumpur", "Asia/Manila", "Asia/Ho_Chi_Minh", "Asia/Tokyo", "Asia/Seoul", "Asia/Kolkata", "Asia/Dubai",
+    "Europe/London", "Europe/Paris", "Europe/Berlin", "America/New_York", "America/Chicago", "America/Los_Angeles", "Australia/Sydney", "Pacific/Auckland", "UTC"];
+  function isiZona(pilih) {
+    const s = $("atur-zona"); s.textContent = "";
+    const daftar = ZONA_UMUM.includes(pilih) || !pilih ? ZONA_UMUM : [pilih, ...ZONA_UMUM];
+    for (const z of daftar) s.append(new Option(z.replace(/_/g, " "), z));
+    s.value = pilih || "Asia/Jakarta";
+  }
+  async function simpanRegional() {
+    const r = await api("/api/sekolah/regional", { bahasa: $("atur-bahasa").value, zona_waktu: $("atur-zona").value });
+    $("atur-regional-pesan").textContent = r.status === 200 ? "Bahasa dan zona waktu disimpan. Berlaku untuk pesan WhatsApp dan sesi kamera berikutnya." : (r.data.error || "Gagal menyimpan.");
+  }
+
   async function bukaAtur() {
     const r = await api("/api/sekolah");
     if (r.status === 200) { $("atur-klip").checked = !!r.data.unggah_klip; $("atur-suara").checked = !!r.data.rekam_suara; $("atur-alarm").checked = !!r.data.alarm_otomatis; $("atur-hari").value = r.data.retensi_hari;
       $("ai-aktif").checked = !!r.data.ai_aktif; $("ai-ortu").checked = false; $("ai-aktif").disabled = !r.data.ai_tersedia;
-      $("ai-pesan").textContent = r.data.ai_tersedia ? "" : "Kunci AI belum dipasang di server, jadi fitur ini belum bisa dinyalakan."; }
+      isiZona(r.data.zona_waktu); $("atur-bahasa").value = r.data.bahasa || "id"; $("atur-regional-pesan").textContent = "";
+      $("ai-pesan").textContent = r.data.ai_tersedia ? "" : "Kunci layanan pemeriksa belum dipasang di server, jadi fitur ini belum bisa dinyalakan."; }
     $("atur-pesan").textContent = ""; $("wa-pesan").textContent = "";
     const w = await api("/api/sekolah/wa");
     if (w.status === 200) {
@@ -873,7 +892,7 @@
 
   async function simpanAi() {
     const r = await api("/api/sekolah/ai", { aktif: $("ai-aktif").checked, setuju_orang_tua: $("ai-ortu").checked });
-    $("ai-pesan").textContent = r.status === 200 ? (r.data.ai_aktif ? "AI aktif." : "AI dimatikan.") : (r.data.error || "Gagal menyimpan.");
+    $("ai-pesan").textContent = r.status === 200 ? (r.data.ai_aktif ? "Pemeriksa aktif." : "Pemeriksa dimatikan.") : (r.data.error || "Gagal menyimpan.");
     if (r.status === 200) { $("ai-ortu").checked = false; $("ai-aktif").checked = !!r.data.ai_aktif; if (!$("atur-klip").checked && r.data.ai_aktif) $("atur-klip").checked = true; }
     else if ($("ai-aktif").checked) $("ai-aktif").checked = false;
     perbaruiAi();
@@ -896,7 +915,7 @@
       : r.data.terkirim ? "Pesan tes terkirim. Periksa WhatsApp Anda." : "Belum terkirim: " + (r.data.keterangan || "alasan tidak diketahui");
   }
 
-  // Mencentang Simpan klip = persetujuan orang tua untuk wajah terlihat, suara kata kasar, dan AI: pilihan bawaannya ikut berubah
+  // Mencentang Simpan klip = persetujuan orang tua untuk wajah terlihat, suara kata kasar, dan pemeriksa: pilihan bawaannya ikut berubah
   // (admin masih bisa mengubahnya sebelum menyimpan).
   $("atur-klip").addEventListener("change", () => {
     $("atur-suara").checked = $("atur-klip").checked;
@@ -966,6 +985,7 @@
   $("ai-chip").addEventListener("click", () => $("ai").click());          // ai.js lokal memasang pembukaan dialog pada tombol #ai
   $("atur-simpan").addEventListener("click", simpanAtur);
   $("ai-simpan").addEventListener("click", simpanAi);
+  $("atur-regional-simpan").addEventListener("click", simpanRegional);
   $("wa-simpan").addEventListener("click", simpanWa);
   $("wa-tes").addEventListener("click", tesWa);
   $("btn-pairing").addEventListener("click", hubungkanPenghubung);

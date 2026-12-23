@@ -29,7 +29,7 @@ make log               # tunggu sampai tidak ada galat, lalu buka situsnya
   `SAHABAT_CLOUD_URL_PUBLIK=https://ispo.osaosi.id` (tautan di pesan WhatsApp). Kosong = fitur itu mati; layanan tetap jalan.
 - Tenaga: bawaan layanan memakai paling banyak 6 CPU dan 10 GB RAM (cocok untuk VPS 8 CPU / 16 GB; sisanya untuk Caddy dan
   proyek lain). Ubah dengan `SAHABAT_CPUS` dan `SAHABAT_MEM` di `.env`.
-- Superadmin pertama (sekali saja): `make buat-superadmin EMAIL=... NAMA="Pusat SAHABAT"`.
+- Superadmin pertama (sekali saja): `make buat-superadmin EMAIL=... NAMA="Pusat Sahabat Sekolah"`.
 
 ## Jalur cepat dengan Docker (disarankan)
 Menghindari urusan `apt`, `venv`, dan paket sistem di VPS. Prasyarat: Docker Engine dengan plugin Compose di VPS
@@ -178,10 +178,26 @@ curl -s https://ispo.osaosi.id/api/daftar -H 'Content-Type: application/json' \
   -d '{"sekolah":"SMP N 29 Semarang","email":"anda@contoh.id","sandi":"<sandi panjang>","undangan":"<isi berkas undangan>"}'
 ```
 
+## Tingkat hak, pengelolaan pengguna, log, dan analitik
+Hanya tiga tingkat hak (grup akun BUKAN tingkat hak):
+- **Superadmin**: semuanya, di semua akun. Hanya bisa diberikan dari baris perintah di server (`make superadmin` / `make buat-superadmin`).
+- **Admin sekolah** (peran `admin`): mengatur semua di sekolahnya, termasuk menambah, mengubah, menonaktifkan, dan menghapus akun admin dan guru
+  (tombol **Pengguna**), pengaturan, perangkat, dan notifikasi. Sekolah wajib punya minimal satu admin aktif.
+- **Guru** (peran `guru`): hanya membuka: melihat kamera dan Riwayat serta memeriksa alarm. Tidak bisa mengubah pengaturan, perangkat, atau pengguna.
+Semua pengguna bisa mengganti kata sandinya sendiri lewat tombol **Akun saya**.
+
+Panel **Superadmin** (menu samping, dibuka-tutup dengan tombol hamburger): Ringkasan (analitik dengan rentang waktu, perbandingan periode lalu,
+tren, jam tersibuk, peta panas, peringkat akun, perangkat, IP, sedang aktif), Aktivitas (log siapa melakukan apa dan dari mana, bisa disaring
+dan diunduh CSV), Akun sekolah (ubah nama, nonaktifkan, hapus dengan mengetik nama akun), Pengguna, Grup, Pemeriksa, Belajar otomatis, Data wajah.
+- Basis data lama diperbarui otomatis saat layanan menyala (kolom dan tabel baru ditambahkan); tidak perlu migrasi manual. Lakukan `make cadang` dulu.
+- Log aktivitas disimpan 90 hari lalu dibuang sendiri. Yang dicatat: masuk, gagal masuk, keluar, dan perubahan pengaturan atau pengguna beserta alamat IP
+  dan jenis perangkat. Kata sandi dan token tidak pernah dicatat.
+- Menonaktifkan pengguna atau akun langsung mengeluarkan semua sesinya; menghapus akun menghapus permanen pengguna, perangkat, kejadian, klip, dan data wajahnya.
+
 ## Superadmin, grup akun, dan banyak kamera
 
 - **Superadmin pertama** (sekali saja; kata sandi ditanyakan dan tidak tampil di layar):
-  `make buat-superadmin EMAIL=pusat@contoh.id NAMA="Pusat SAHABAT"`. Akun yang sudah ada dijadikan superadmin dengan
+  `make buat-superadmin EMAIL=pusat@contoh.id NAMA="Pusat Sahabat Sekolah"`. Akun yang sudah ada dijadikan superadmin dengan
   `make superadmin EMAIL=anda@contoh.id`. Tanpa Docker: `python -m cloud.admin buat-superadmin EMAIL NAMA` / `superadmin EMAIL` /
   `bukan-superadmin EMAIL` (dengan `SAHABAT_CLOUD_DB` menunjuk ke basis data).
 - Setelah masuk, superadmin melihat tombol **Superadmin**: membuat akun, mengganti kata sandi akun, membuat grup, dan memasukkan akun ke grup.
@@ -411,3 +427,15 @@ Halaman `/pasang-papan` (tombol di dialog Kamera, bagian Sensor WiFi, hanya admi
 di dalam image (`/opt/sahabat-firmware`), diunduh saat `docker build` dari rilis resmi dengan checksum yang dipin: build gagal bila berkas berubah. Server hanya menyajikan berkas yang cocok dengan
 `SHA256SUMS.txt`, dan browser memeriksanya lagi sebelum menulis. Kata sandi WiFi tidak melewati server. Untuk menjalankan tanpa Docker: `SAHABAT_FIRMWARE_DIR=data/esp32`.
 Permissions-Policy situs mengizinkan `serial=(self)`. Perlu HTTPS (sudah, lewat Caddy).
+
+## Bahasa, zona waktu, dan kata kasar per negara
+- Bahasa tampilan dipilih tiap pengguna (bendera di layar masuk, atau **Akun saya**): Indonesia (bawaan), English, 中文, ไทย. Kamusnya satu sumber:
+  `scripts/kamus.txt`; ubah lalu jalankan `python3 scripts/buat_kamus.py`.
+- **Bahasa dan zona waktu sekolah** (Pengaturan sekolah, atau superadmin per akun) menentukan: bahasa pesan WhatsApp, jam di pesan itu, bahasa
+  ucapan yang dikenali Whisper, dan daftar kata kasar yang dipakai: `kata-kasar.txt` (Indonesia), `kata-kasar-en.txt`, `kata-kasar-zh.txt`,
+  `kata-kasar-th.txt`. Mandarin dan Thai dicocokkan sebagai potongan teks (tanpa spasi), jadi jangan menambahkan kata yang juga bagian dari kata biasa.
+  Whisper `base` mengenal keempat bahasa, tetapi Mandarin dan Thai jauh lebih akurat dengan `SAHABAT_WHISPER_MODEL=small`. Aplikasi lokal:
+  atur `SAHABAT_BAHASA=en` (atau zh, th) sebelum menyalakannya.
+- Nomor WhatsApp luar negeri ditulis dengan awalan `+` dan kode negara (mis. `+66812345678`); pengiriman lewat Fonnte untuk nomor luar negeri
+  bergantung pada paket Fonnte Anda.
+- Analitik dan log memakai zona waktu browser pemirsa.
