@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Penyambung Sahabat Sekolah</title>
+<style>
+  :root { --ink: #1d2b53; --ink2: #4a5578; --kertas: #fff9ec; --putih: #fff; --tan: #e8dcc0; --kuning: #ffd23f; --muda: #fff0a8; --langit: #d6ecff; --mint: #8fe3b4; --koral: #ff8f8f; --merah: #c1121f; --biru: #2f6fe0; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", system-ui, -apple-system, sans-serif; color: var(--ink); background: var(--langit); line-height: 1.5; }
+  header { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 18px clamp(14px, 4vw, 40px); background: var(--kertas); border-bottom: 3px solid var(--ink); }
+  header img { width: 64px; height: 64px; object-fit: contain; }
+  header h1 { margin: 0; font-size: clamp(20px, 3vw, 28px); font-weight: 800; }
+  header p { margin: 0; color: var(--ink2); }
+  .chip { margin-left: auto; padding: 8px 16px; border: 2px solid var(--ink); border-radius: 999px; background: var(--putih); font-weight: 800; box-shadow: 0 3px 0 var(--ink); }
+  .chip[data-ok="1"] { background: var(--mint); }
+  .chip[data-ok="0"] { background: var(--muda); }
+  main { max-width: 900px; margin: 0 auto; padding: 20px clamp(14px, 4vw, 24px) 60px; }
+  .kartu { background: var(--kertas); border: 3px solid var(--ink); border-radius: 22px; box-shadow: 0 6px 0 var(--ink); padding: 20px 22px; margin: 18px 0; }
+  .kartu.mati { opacity: 0.55; }
+  h2 { margin: 0 0 6px; font-size: 22px; display: flex; align-items: center; gap: 12px; }
+  .no { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--kuning); border: 2px solid var(--ink); font-weight: 800; flex: none; }
+  .kartu.selesai .no { background: var(--mint); }
+  p { margin: 6px 0; }
+  .rinci { color: var(--ink2); font-size: 15px; }
+  button { font: inherit; font-weight: 800; padding: 12px 22px; min-height: 48px; border: 2px solid var(--ink); border-radius: 14px; background: var(--putih); color: var(--ink); box-shadow: 0 3px 0 var(--ink); cursor: pointer; }
+  button:hover:not(:disabled) { background: var(--muda); }
+  button:active:not(:disabled) { box-shadow: 0 1px 0 var(--ink); transform: translateY(2px); }
+  button:disabled { opacity: 0.5; cursor: wait; }
+  button.utama { background: var(--kuning); border-width: 3px; font-size: 18px; }
+  button.bahaya { background: #ffe3e3; color: var(--merah); }
+  .baris { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0 0; align-items: center; }
+  label { display: block; font-weight: 700; margin: 12px 0 0; }
+  input, select { display: block; width: 100%; margin-top: 4px; padding: 11px 14px; font: inherit; font-weight: 500; color: var(--ink); background: var(--putih); border: 2px solid var(--ink); border-radius: 14px; }
+  input:focus-visible, select:focus-visible, button:focus-visible { outline: 3px solid var(--biru); outline-offset: 2px; }
+  .sandi { position: relative; }
+  .sandi input { padding-right: 56px; }
+  .sandi button { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); min-height: 36px; padding: 0 10px; box-shadow: none; border: 0; background: transparent; }
+  ul { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 12px; }
+  li.item { background: var(--putih); border: 2px solid var(--tan); border-radius: 16px; padding: 14px 16px; }
+  li.item .judul { font-weight: 800; font-size: 18px; }
+  .kolom { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+  .pesan { margin-top: 10px; padding: 10px 14px; border-radius: 12px; border: 2px solid var(--ink); background: var(--muda); font-weight: 600; }
+  .pesan[data-ok="1"] { background: #dff7e8; }
+  .pesan[data-ok="0"] { background: #ffe3e3; }
+  .pesan:empty { display: none; }
+  img.cuplikan { display: block; max-width: 100%; margin-top: 10px; border-radius: 12px; border: 2px solid var(--ink); }
+  .putar { display: inline-block; width: 18px; height: 18px; border: 3px solid var(--ink); border-top-color: transparent; border-radius: 50%; animation: p 0.8s linear infinite; vertical-align: -3px; margin-right: 8px; }
+  @keyframes p { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .putar { animation: none; } }
+  footer { text-align: center; color: var(--ink2); margin-top: 24px; }
+  [hidden] { display: none !important; }
+  @media (max-width: 560px) { button { width: 100%; } .chip { margin-left: 0; } }
+</style>
+</head>
+<body>
+<header>
+  <img src="/logo.png" alt="" onerror="this.remove()">
+  <div><h1>Penyambung <b>Sahabat Sekolah</b></h1><p>Menghubungkan kamera CCTV sekolah ke situs Sahabat Sekolah</p></div>
+  <div class="chip" id="chip" data-ok="0">Memeriksa…</div>
+</header>
+<main>
+  <section class="kartu" id="k1">
+    <h2><span class="no">1</span> Tersambung ke akun sekolah</h2>
+    <p id="t1" class="rinci">Memeriksa…</p>
+    <div class="baris"><button id="b-aktifkan" class="utama" type="button" hidden>Sambungkan sekarang</button></div>
+    <div class="pesan" id="p1" role="status"></div>
+  </section>
+
+  <section class="kartu mati" id="k2">
+    <h2><span class="no">2</span> Cari kamera CCTV</h2>
+    <p class="rinci">Pastikan CCTV atau alat rekamnya menyala dan terhubung ke jaringan sekolah yang sama dengan komputer ini.</p>
+    <div class="baris">
+      <button id="b-cari" class="utama" type="button" disabled>Cari kamera</button>
+      <button id="b-manual" type="button" disabled>Tambah dengan alamat kamera</button>
+    </div>
+    <div class="pesan" id="p2" role="status"></div>
+    <ul id="temuan"></ul>
+
+    <form id="form" hidden autocomplete="off">
+      <h3 id="form-judul" style="margin:18px 0 0">Sambungkan kamera</h3>
+      <div class="kolom">
+        <label>Nama kamera <input id="f-nama" maxlength="40" placeholder="misalnya Lorong lantai 1" required></label>
+        <label>Alamat kamera <input id="f-host" placeholder="misalnya 192.168.1.64" required></label>
+        <label>Merek <select id="f-merek"></select></label>
+        <label id="f-kanal-bungkus">Nomor kamera di alat rekam <input id="f-kanal" value="1" inputmode="numeric" placeholder="1 atau 1-4"></label>
+        <label>Nama pengguna kamera <input id="f-pengguna" placeholder="admin" autocomplete="off"></label>
+        <label>Kata sandi kamera <span class="sandi"><input id="f-sandi" type="password" autocomplete="new-password"><button type="button" id="f-mata" aria-label="Tampilkan kata sandi">Lihat</button></span></label>
+      </div>
+      <p class="rinci">Kata sandi hanya disimpan di komputer ini dan tidak dikirim ke internet.</p>
+      <div class="baris"><button class="utama" id="f-simpan" type="submit">Coba sambungkan dan simpan</button><button type="button" id="f-batal">Batal</button><button type="button" id="f-paksa" class="bahaya" hidden>Tetap simpan</button></div>
+      <div class="pesan" id="pf" role="status"></div>
+      <div id="f-gambar"></div>
+    </form>
+  </section>
+
+  <section class="kartu mati" id="k3">
+    <h2><span class="no">3</span> Kamera yang terpasang</h2>
+    <p class="rinci" id="t3">Belum ada kamera. Cari kamera di langkah 2.</p>
+    <ul id="daftar"></ul>
+    <div class="pesan" id="p3" role="status"></div>
+  </section>
+
+  <footer>
+    <p id="otomatis">&nbsp;</p>
+    <div class="baris" style="justify-content:center"><button type="button" id="b-keluar">Tutup jendela ini</button></div>
+    <p class="rinci">Menutup jendela ini tidak menghentikan Penyambung. Ia terus berjalan di latar belakang dan menyala sendiri saat komputer dinyalakan.</p>
+  </footer>
+</main>
+<script>
+(() => {
+  "use strict";
+  const T = "__TOKEN__";
+  const $ = (id) => document.getElementById(id);
+  let status = { tersambung: false, kamera: [] }, merek = [], sedangCari = false, dicoba = { aktifkan: false, cari: false }, asal = null;
+
+  const api = async (jalur, badan) => {
+    const r = await fetch(jalur, { method: badan === undefined ? "GET" : "POST", headers: { "X-Panel": T, "Content-Type": "application/json" }, body: badan === undefined ? undefined : JSON.stringify(badan) });
+    try { return await r.json(); } catch (e) { return { ok: false, pesan: "Tidak ada jawaban dari program. Coba lagi." }; }
+  };
+  const el = (tag, teks, kelas) => { const e = document.createElement(tag); if (teks !== undefined) e.textContent = teks; if (kelas) e.className = kelas; return e; };
+  const pesan = (id, teks, ok) => { const p = $(id); p.textContent = teks || ""; p.dataset.ok = ok === undefined ? "" : (ok ? "1" : "0"); };
+  const tunggu = (teks) => { const s = el("span"); s.append(el("span", "", "putar"), document.createTextNode(teks)); return s; };
+
+  function gambar() {
+    const s = status, chip = $("chip");
+    chip.textContent = s.tersambung ? "Tersambung ke situs" : "Belum tersambung";
+    chip.dataset.ok = s.tersambung ? "1" : "0";
+    $("k1").classList.toggle("selesai", s.tersambung);
+    $("t1").textContent = s.tersambung ? "Komputer ini sudah tersambung ke akun sekolah Anda di " + s.server.replace(/^https?:\/\//, "") + "." :
+      (s.ada_aktivasi ? "Sedang menyambungkan ke akun sekolah Anda…" : "Belum tersambung. Unduh ulang paket Penyambung dari situs Sahabat Sekolah (tombol Kamera, lalu Unduh program Penyambung).");
+    $("b-aktifkan").hidden = s.tersambung || !s.ada_aktivasi;
+    for (const id of ["k2", "k3"]) $(id).classList.toggle("mati", !s.tersambung);
+    $("b-cari").disabled = !s.tersambung || sedangCari; $("b-manual").disabled = !s.tersambung;
+    $("k2").classList.toggle("selesai", s.kamera.length > 0); $("k3").classList.toggle("selesai", s.kamera.length > 0);
+    $("t3").textContent = s.kamera.length ? `${s.kamera.length} kamera terpasang. Gambarnya sudah dikirim ke situs Sahabat Sekolah.` : "Belum ada kamera. Cari kamera di langkah 2.";
+    $("otomatis").textContent = s.otomatis ? "✓ Penyambung menyala sendiri setiap komputer dinyalakan." : (s.tersambung ? "Penyalaan otomatis belum aktif; akan dipasang saat Anda menambah kamera." : "");
+    const ul = $("daftar"), tanda = JSON.stringify(s.kamera);
+    if (ul.dataset.tanda !== tanda) { ul.dataset.tanda = tanda; ul.textContent = "";     // dibangun ulang hanya bila daftarnya berubah (hasil "Lihat gambar" tidak hilang)
+    for (const k of s.kamera) {
+      const li = el("li", undefined, "item");
+      li.append(el("div", k.nama, "judul"), el("div", `Kamera nomor ${k.nomor}` + (k.audio ? " · dengan suara" : ""), "rinci"));
+      const baris = el("div", undefined, "baris"), tes = el("button", "Lihat gambar"), hapus = el("button", "Hapus", "bahaya");
+      tes.type = hapus.type = "button";
+      const hasil = el("div");
+      tes.addEventListener("click", async () => {
+        tes.disabled = true; hasil.textContent = ""; hasil.append(tunggu("Mencoba kamera…"));
+        const r = await api("/api/tes", { nomor: k.nomor });
+        hasil.textContent = ""; const p = el("div", r.pesan, "pesan"); p.dataset.ok = r.ok ? "1" : "0"; hasil.append(p);
+        if (r.cuplikan) { const i = el("img", undefined, "cuplikan"); i.alt = "Gambar dari kamera " + k.nama; i.src = "data:image/jpeg;base64," + r.cuplikan; hasil.append(i); }
+        tes.disabled = false;
+      });
+      hapus.addEventListener("click", async () => {
+        if (!confirm(`Hapus kamera "${k.nama}" dari Penyambung ini?`)) return;
+        const r = await api("/api/hapus", { nomor: k.nomor }); pesan("p3", r.pesan, r.ok); muat();
+      });
+      baris.append(tes, hapus); li.append(baris, hasil); ul.append(li);
+    }
+    }
+  }
+
+  async function muat() { status = await api("/api/status"); gambar(); await otomatisJalan(); }
+
+  async function otomatisJalan() {
+    if (!status.tersambung && status.ada_aktivasi && !dicoba.aktifkan) { dicoba.aktifkan = true; await aktifkan(); }
+    else if (status.tersambung && !status.kamera.length && !dicoba.cari) { dicoba.cari = true; await cari(); }
+  }
+
+  async function aktifkan() {
+    $("b-aktifkan").disabled = true; $("p1").textContent = ""; $("p1").append(tunggu("Menyambungkan ke akun sekolah…")); $("p1").dataset.ok = "";
+    const r = await api("/api/aktifkan", {});
+    pesan("p1", r.pesan + (r.peringatan ? " " + r.peringatan : ""), r.ok);
+    $("b-aktifkan").disabled = false; await muat();
+  }
+
+  async function cari() {
+    sedangCari = true; $("b-cari").disabled = true; $("temuan").textContent = "";
+    $("p2").textContent = ""; $("p2").append(tunggu("Mencari kamera di jaringan sekolah… (sekitar 15 detik)")); $("p2").dataset.ok = "";
+    const r = await api("/api/cari", {});
+    sedangCari = false; $("b-cari").disabled = !status.tersambung;
+    if (!r.ok) { pesan("p2", r.pesan || "Pencarian gagal.", false); return; }
+    merek = r.merek; isiMerek();
+    pesan("p2", r.temuan.length ? `Ketemu ${r.temuan.length} perangkat. Klik "Sambungkan" pada kamera yang benar.` :
+      "Kamera tidak ketemu otomatis. Klik \"Tambah dengan alamat kamera\" bila Anda tahu alamat IP-nya.", r.temuan.length > 0);
+    const dipakai = new Set(status.kamera.map((k) => k.nama));
+    for (const d of r.temuan) {
+      const li = el("li", undefined, "item"), b = el("button", "Sambungkan", "utama");
+      li.append(el("div", d.host, "judul"), el("div", d.nama || "Kamera atau alat rekam", "rinci")); b.type = "button";
+      b.addEventListener("click", () => bukaForm(d)); li.append(el("div", undefined, "baris")); li.lastChild.append(b); $("temuan").append(li);
+    }
+  }
+
+  function isiMerek() {
+    const s = $("f-merek"); s.textContent = "";
+    s.append(new Option("Pilih merek…", ""), new Option("Tidak tahu merek (coba otomatis)", "onvif"));
+    for (const m of merek) s.append(new Option(m.nama, m.id));
+    aturKanal();
+  }
+  function aturKanal() { const m = merek.find((x) => x.id === $("f-merek").value); $("f-kanal-bungkus").hidden = !(m && m.channel); }
+
+  function bukaForm(d) {
+    asal = d || null;
+    $("form").hidden = false; $("f-paksa").hidden = true; pesan("pf", ""); $("f-gambar").textContent = "";
+    $("f-host").value = d ? d.host : ""; $("f-host").readOnly = !!d;
+    $("form-judul").textContent = d ? `Sambungkan kamera ${d.host}` : "Tambah kamera dengan alamat";
+    if (d && d.onvif) $("f-merek").value = "onvif";
+    $("f-sandi").value = ""; aturKanal(); $("f-nama").focus(); $("form").scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+
+  async function simpan(paksa) {
+    const tombol = $("f-simpan"); tombol.disabled = true; $("f-gambar").textContent = ""; $("pf").textContent = ""; $("pf").append(tunggu("Mencoba kamera… (sampai 15 detik)")); $("pf").dataset.ok = "";
+    const r = await api("/api/tambah", { nama: $("f-nama").value, host: $("f-host").value, merek: $("f-merek").value, channel: $("f-kanal").value,
+      pengguna: $("f-pengguna").value, sandi: $("f-sandi").value, onvif: asal ? asal.onvif : "", paksa: !!paksa });
+    tombol.disabled = false; pesan("pf", r.pesan, r.ok); $("f-paksa").hidden = !r.bisa_paksa;
+    if (r.cuplikan) { const i = el("img", undefined, "cuplikan"); i.alt = "Gambar dari kamera"; i.src = "data:image/jpeg;base64," + r.cuplikan; $("f-gambar").append(i); }
+    if (r.ok) {
+      $("f-sandi").value = ""; dicoba.cari = true;
+      const o = await api("/api/aktifkan", {});                         // menjamin penyalaan otomatis terpasang
+      setTimeout(() => { $("form").hidden = true; muat(); }, 2500);
+    }
+  }
+
+  $("b-aktifkan").addEventListener("click", aktifkan);
+  $("b-cari").addEventListener("click", cari);
+  $("b-manual").addEventListener("click", () => { if (!merek.length) cari().then(() => bukaForm(null)); else bukaForm(null); });
+  $("f-merek").addEventListener("change", aturKanal);
+  $("f-batal").addEventListener("click", () => { $("form").hidden = true; });
+  $("form").addEventListener("submit", (e) => { e.preventDefault(); simpan(false); });
+  $("f-paksa").addEventListener("click", () => simpan(true));
+  $("f-mata").addEventListener("click", () => { const s = $("f-sandi"); const lihat = s.type === "password"; s.type = lihat ? "text" : "password"; $("f-mata").textContent = lihat ? "Sembunyikan" : "Lihat"; });
+  $("b-keluar").addEventListener("click", async () => { await api("/api/keluar", {}); document.body.textContent = "Jendela ditutup. Penyambung tetap berjalan di latar belakang. Anda boleh menutup tab ini."; document.body.style.padding = "40px"; });
+
+  muat(); setInterval(muat, 3000);
+})();
+</script>
+</body>
+</html>

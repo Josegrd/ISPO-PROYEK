@@ -1,0 +1,269 @@
+"""Jendela Penyambung yang ramah: halaman kecil di browser komputer sekolah (alamat lokal 127.0.0.1), bukan terminal.
+
+Admin sekolah melihat status sambungan, mencari kamera otomatis, mengisi sandi kamera, mencoba gambar, dan menghapus kamera dengan tombol.
+Yang dipakai ulang: pencarian ONVIF/RTSP, uji sambungan, dan konfigurasi Penyambung yang sama dengan perintah terminal.
+
+Keamanan: hanya mendengar di 127.0.0.1; setiap permintaan butuh token acak sesi (ada di halaman) dan header Host lokal (menolak DNS rebinding);
+isi permintaan dibatasi; sandi kamera tidak pernah dikirim balik ke halaman (alamat selalu disamarkan); berhenti sendiri bila halaman ditutup.
+"""
+from __future__ import annotations
+
+import hmac
+import ipaddress
+import json
+import re
+import secrets
+import threading
+import time
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+from . import inti, otomatis
+from .inti import PenghubungError
+
+HALAMAN = Path(__file__).with_name("antarmuka.html")
+LOGO = Path(__file__).with_name("logo.png")
+AKAR = Path(__file__).resolve().parent.parent
+PORT_AWAL = 8765
+MAKS_ISI = 16 * 1024
+DIAM_BERHENTI_S = 180.0                      # tanpa denyut dari halaman selama ini: berhenti sendiri (halaman sudah ditutup)
+_HOST = re.compile(r"^(127\.0\.0\.1|localhost)(:\d+)?$")
+
+
+def _host_sah(teks: str) -> bool:
+    if not isinstance(teks, str) or not 1 <= len(teks) <= 253 or any(c in teks for c in " \t/\\@'\"<>"):
+        return False
+    try:
+        ipaddress.ip_address(teks)
+        return True
+    except ValueError:
+        return bool(re.fullmatch(r"[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?", teks))
+
+
+class Panel:
+    """Logika panel tanpa HTTP (mudah diuji). Semua fungsi luar bisa diganti lewat argumen."""
+
+    def __init__(self, uji=None, cari_onvif=None, pindai=None, aktivasi: Path | None = None, otomatis_mod=otomatis, jam=time.monotonic) -> None:
+        self._uji, self._cari_onvif, self._pindai = uji, cari_onvif, pindai
+        self.aktivasi = Path(aktivasi) if aktivasi else AKAR / "aktivasi.json"
+        self._oto = otomatis_mod
+        self._jam = jam
+        self.denyut = jam()
+        self.selesai = threading.Event()
+        self._kunci = threading.Lock()
+
+    # ---- bantuan
+    def _fungsi_uji(self):
+        if self._uji is None:
+            from sahabat.cctv_uji import uji_sambungan
+            self._uji = uji_sambungan
+        return self._uji
+
+    def _status_otomatis(self) -> str:
+        try:
+            return self._oto.status()
+        except Exception:                                   # noqa: BLE001 - status penyalaan otomatis tidak boleh merusak halaman
+            return ""
+
+    # ---- API
+    def status(self) -> dict:
+        self.denyut = self._jam()
+        d = inti.muat()
+        return {"ok": True, "tersambung": bool(d.get("token")), "server": d.get("server") or "", "ada_aktivasi": self.aktivasi.exists(),
+                "kamera": [{"nomor": k["id"], "nama": k["nama"], "audio": bool(k.get("audio"))} for k in d.get("kamera", [])],
+                "otomatis": self._status_otomatis().startswith("Terpasang dan sedang menyala")}
+
+    def aktifkan(self) -> dict:
+        """Tersambung ke akun sekolah dari berkas aktivasi (tanpa kode), lalu memasang penyalaan otomatis."""
+        with self._kunci:
+            if inti.muat().get("token"):
+                return {"ok": True, "pesan": "Sudah tersambung."}
+            try:
+                inti.aktifkan_dari_berkas(self.aktivasi)
+            except PenghubungError as exc:
+                return {"ok": False, "pesan": str(exc)}
+            return {"ok": True, "pesan": "Tersambung ke akun sekolah.", **self.nyalakan_otomatis()}
+
+    def nyalakan_otomatis(self) -> dict:
+        try:
+            self._oto.pasang()
+            return {"otomatis": True}
+        except Exception as exc:                            # noqa: BLE001
+            return {"otomatis": False, "peringatan": f"Penyalaan otomatis belum terpasang: {exc.__class__.__name__}"}
+
+    def cari(self) -> dict:
+        """Kamera di jaringan sekolah: ONVIF dulu, lalu semua alamat yang berbicara RTSP (kamera/DVR yang tidak mendukung ONVIF)."""
+        if self._cari_onvif is None:
+            from sahabat.onvif import discover
+            self._cari_onvif = discover
+        if self._pindai is None:
+            from .perintah import pindai_rtsp
+            self._pindai = pindai_rtsp
+        temuan: dict[str, dict] = {}
+        for d in self._cari_onvif(3.0) or []:
+            temuan[d["host"]] = {"host": d["host"], "nama": d.get("nama") or "", "onvif": d.get("xaddr") or ""}
+        for host in self._pindai() or []:
+            temuan.setdefault(host, {"host": host, "nama": "", "onvif": ""})
+        urut = sorted(temuan.values(), key=lambda x: tuple(int(p) for p in x["host"].split(".")) if re.fullmatch(r"[\d.]+", x["host"]) else (999,))
+        from sahabat.merek import MEREK
+        return {"ok": True, "temuan": urut, "merek": [{"id": k, "nama": v["nama"], "channel": bool(v["channel"])} for k, v in MEREK.items()]}
+
+    def tambah(self, d: dict) -> dict:
+        from sahabat.kamera import Stream
+        from sahabat.merek import MEREK, alamat_merek, pasang_login, samarkan
+        nama = str(d.get("nama") or "").strip()[:40]
+        host = str(d.get("host") or "").strip()
+        merek = str(d.get("merek") or "")
+        pengguna, sandi = str(d.get("pengguna") or "")[:64], str(d.get("sandi") or "")[:128]
+        if not nama:
+            return {"ok": False, "pesan": "Isi nama kamera (misalnya Lorong lantai 1)."}
+        if not _host_sah(host):
+            return {"ok": False, "pesan": "Alamat kamera belum benar. Contoh: 192.168.1.64"}
+        try:
+            if merek == "onvif" or (merek not in MEREK and d.get("onvif")):
+                from sahabat.onvif import stream_uri
+                xaddr = str(d.get("onvif") or f"http://{host}/onvif/device_service")
+                daftar = [(nama, pasang_login(stream_uri(xaddr, pengguna, sandi, substream=True, channel=1), pengguna, sandi))]
+            elif merek in MEREK:
+                kanal = inti.rentang_channel(str(d.get("channel") or "1")) if MEREK[merek]["channel"] else [1]
+                port = int(d.get("port") or MEREK[merek]["port"])
+                daftar = [(f"{nama} {ch}" if len(kanal) > 1 else nama, alamat_merek(merek, host, port, ch, True, pengguna, sandi)) for ch in kanal]
+            else:
+                return {"ok": False, "pesan": "Pilih merek kamera."}
+        except Exception as exc:                            # noqa: BLE001 - alamat atau login ditolak: jawab ramah, bukan galat 500
+            return {"ok": False, "pesan": samarkan(f"Kamera tidak mau diajak bicara: {exc}")}
+        hasil = self._fungsi_uji()(Stream(daftar[0][1], None))
+        if not hasil.get("ok") and not d.get("paksa"):
+            return {"ok": False, "pesan": samarkan(hasil.get("pesan", "Belum tersambung.")), "bisa_paksa": True}
+        with self._kunci:
+            data = inti.muat()
+            try:
+                for n, url in daftar:
+                    inti.tambah_kamera(data, n, url)
+            except PenghubungError as exc:
+                return {"ok": False, "pesan": str(exc)}
+            inti.simpan(data)
+        return {"ok": True, "pesan": hasil.get("pesan", "Ditambahkan."), "cuplikan": hasil.get("cuplikan", ""), "ditambah": len(daftar)}
+
+    def tes(self, nomor) -> dict:
+        from sahabat.kamera import Stream
+        from sahabat.merek import samarkan
+        k = next((k for k in inti.muat().get("kamera", []) if k["id"] == nomor), None)
+        if k is None:
+            return {"ok": False, "pesan": "Kamera tidak ditemukan."}
+        hasil = self._fungsi_uji()(Stream(k["url"], None))
+        return {"ok": bool(hasil.get("ok")), "pesan": samarkan(hasil.get("pesan", "")), "cuplikan": hasil.get("cuplikan", "")}
+
+    def hapus(self, nomor) -> dict:
+        with self._kunci:
+            data = inti.muat()
+            ada = inti.hapus_kamera(data, nomor)
+            if ada:
+                inti.simpan(data)
+        return {"ok": ada, "pesan": "Kamera dihapus." if ada else "Kamera tidak ditemukan."}
+
+    def keluar(self) -> dict:
+        self.selesai.set()
+        return {"ok": True}
+
+
+def buat_penangan(panel: Panel, token: str):
+    jalur_post = {"/api/aktifkan": lambda p, d: p.aktifkan(), "/api/cari": lambda p, d: p.cari(), "/api/tambah": lambda p, d: p.tambah(d),
+                  "/api/tes": lambda p, d: p.tes(d.get("nomor")), "/api/hapus": lambda p, d: p.hapus(d.get("nomor")),
+                  "/api/keluar": lambda p, d: p.keluar()}
+
+    class Penangan(BaseHTTPRequestHandler):
+        server_version = "Penyambung"
+
+        def log_message(self, *a):                              # sunyi: tidak ada log permintaan (bisa memuat alamat kamera)
+            pass
+
+        def _boleh(self) -> bool:
+            return bool(_HOST.match(self.headers.get("Host", "")))
+
+        def _kirim(self, kode: int, isi: bytes, jenis: str) -> None:
+            self.send_response(kode)
+            self.send_header("Content-Type", jenis)
+            self.send_header("Content-Length", str(len(isi)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.send_header("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'")
+            self.end_headers()
+            self.wfile.write(isi)
+
+        def _json(self, kode: int, d: dict) -> None:
+            self._kirim(kode, json.dumps(d, ensure_ascii=False).encode(), "application/json; charset=utf-8")
+
+        def do_GET(self):
+            if not self._boleh():
+                return self._json(403, {"ok": False, "pesan": "Ditolak."})
+            if self.path == "/":
+                halaman = HALAMAN.read_text(encoding="utf-8").replace("__TOKEN__", token)
+                return self._kirim(200, halaman.encode(), "text/html; charset=utf-8")
+            if self.path == "/logo.png" and LOGO.exists():
+                return self._kirim(200, LOGO.read_bytes(), "image/png")
+            if self.path == "/api/status" and hmac.compare_digest(self.headers.get("X-Panel", ""), token):
+                return self._json(200, panel.status())
+            return self._json(404, {"ok": False, "pesan": "Tidak ada."})
+
+        def do_POST(self):
+            if not self._boleh() or not hmac.compare_digest(self.headers.get("X-Panel", ""), token):
+                return self._json(403, {"ok": False, "pesan": "Ditolak."})
+            fn = jalur_post.get(self.path)
+            if fn is None:
+                return self._json(404, {"ok": False, "pesan": "Tidak ada."})
+            try:
+                n = int(self.headers.get("Content-Length", "0"))
+                if not 0 <= n <= MAKS_ISI:
+                    return self._json(413, {"ok": False, "pesan": "Terlalu besar."})
+                d = json.loads(self.rfile.read(n) or b"{}")
+                d = d if isinstance(d, dict) else {}
+            except (ValueError, OSError):
+                return self._json(400, {"ok": False, "pesan": "Permintaan tidak valid."})
+            try:
+                self._json(200, fn(panel, d))
+            except PenghubungError as exc:
+                self._json(200, {"ok": False, "pesan": str(exc)})
+            except Exception as exc:                            # noqa: BLE001 - satu tombol gagal tidak boleh mematikan panel
+                self._json(200, {"ok": False, "pesan": f"Terjadi masalah ({exc.__class__.__name__}). Coba lagi."})
+
+    return Penangan
+
+
+def mulai_server(panel: Panel, token: str, port_awal: int = PORT_AWAL):
+    """ThreadingHTTPServer yang sudah mendengar di 127.0.0.1 (port pertama yang kosong), atau None."""
+    for port in range(port_awal, port_awal + 20):
+        try:
+            server = ThreadingHTTPServer(("127.0.0.1", port), buat_penangan(panel, token))
+        except OSError:
+            continue
+        server.daemon_threads = True
+        return server
+    return None
+
+
+def jalankan(buka_browser: bool = True, tampil=print, panel: Panel | None = None, port_awal: int = PORT_AWAL) -> int:
+    panel = panel or Panel()
+    token = secrets.token_urlsafe(24)
+    server = mulai_server(panel, token, port_awal)
+    if server is None:
+        tampil("Tidak ada port yang kosong untuk membuka jendela Penyambung.")
+        return 1
+    alamat = f"http://127.0.0.1:{server.server_address[1]}/"
+    threading.Thread(target=server.serve_forever, name="panel-penyambung", daemon=True).start()
+    tampil(f"Jendela Penyambung: {alamat}")
+    if buka_browser:
+        try:
+            webbrowser.open(alamat)
+        except Exception:                                       # noqa: BLE001
+            pass
+    mulai = panel._jam()
+    while not panel.selesai.wait(5.0):
+        sekarang = panel._jam()                                 # halaman tidak pernah dibuka, atau sudah ditutup (tanpa denyut): berhenti sendiri
+        if sekarang - panel.denyut > DIAM_BERHENTI_S and sekarang - mulai > DIAM_BERHENTI_S:
+            break
+    server.shutdown()
+    server.server_close()
+    return 0

@@ -247,6 +247,27 @@ def pairing_tunggu(server: str, kode: str, rahasia: str, jeda_s: float = 3.0, ba
     raise PenghubungError("Waktu menunggu habis. Jalankan pairing lagi.")
 
 
+def aktifkan_dari_berkas(berkas: Path, tampil=lambda teks: None, sleep=time.sleep, now=time.monotonic) -> str:
+    """Tersambung ke akun sekolah memakai berkas aktivasi sekali pakai dari paket unduhan (tanpa mengetik kode). Mengembalikan alamat server.
+    Berkas dihapus sesudah dipakai: tidak ada rahasia tersisa di komputer."""
+    import json
+    try:
+        isi = json.loads(Path(berkas).read_text(encoding="utf-8"))
+        server, kode, rahasia = isi["server"], isi["kode"], isi["rahasia"]
+    except (OSError, ValueError, KeyError, TypeError):
+        raise PenghubungError("Berkas aktivasi tidak ditemukan atau rusak. Unduh ulang paket Penyambung dari situs.") from None
+    server = server_sah(server)
+    token = pairing_tunggu(server, kode, rahasia, batas_s=60.0, sleep=sleep, now=now, tampil=tampil)
+    data = muat()
+    data["server"], data["token"] = server, token
+    simpan(data)
+    try:
+        Path(berkas).unlink()
+    except OSError:
+        pass
+    return server
+
+
 # ---------------------------------------------------------------------------------------------------- sumber gambar dan pengiriman
 class SumberKamera:
     """Satu kamera: pembukaan RTSP/HTTP dengan penyambungan ulang otomatis memakai pembaca bawaan aplikasi lokal."""

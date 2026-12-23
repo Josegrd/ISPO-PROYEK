@@ -55,6 +55,20 @@ def perintah_pasang(args, tampil=print, sleep=time.sleep, now=time.monotonic) ->
     return 0
 
 
+def perintah_aktifkan(args, tampil=print, sleep=time.sleep, now=time.monotonic) -> int:
+    """Tersambung ke akun sekolah memakai berkas aktivasi sekali pakai dari paket unduhan (tanpa mengetik kode)."""
+    berkas = Path(args.berkas) if args.berkas else Path(__file__).resolve().parent.parent / "aktivasi.json"
+    inti.aktifkan_dari_berkas(berkas, tampil=tampil, sleep=sleep, now=now)
+    tampil("Tersambung ke akun sekolah.")
+    return 0
+
+
+def perintah_antarmuka(args, tampil=print) -> int:
+    """Jendela Penyambung yang ramah (halaman di browser komputer ini): sambung otomatis, cari kamera, tes, dan hapus."""
+    from . import antarmuka
+    return antarmuka.jalankan(buka_browser=not args.tanpa_browser, tampil=tampil)
+
+
 def _kandidat(args) -> list[tuple[str, str]]:
     """Daftar (nama, alamat) yang akan ditambahkan, dari alamat lengkap, ONVIF, atau preset merek (termasuk banyak channel NVR)."""
     if args.url:
@@ -327,6 +341,8 @@ def buat_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="penghubung", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="perintah", required=True)
     a = sub.add_parser("pasang"); a.add_argument("--server", required=True); a.add_argument("--nama", default="Penghubung SAHABAT")
+    a = sub.add_parser("aktifkan"); a.add_argument("--berkas", default=None)
+    a = sub.add_parser("antarmuka"); a.add_argument("--tanpa-browser", action="store_true")
     a = sub.add_parser("cari"); a.add_argument("--detik", type=float, default=3.0)
     a = sub.add_parser("tambah")
     a.add_argument("--nama", required=True)
@@ -349,7 +365,7 @@ def buat_parser() -> argparse.ArgumentParser:
     return p
 
 
-PERINTAH = {"pasang": perintah_pasang, "cari": perintah_cari, "tambah": perintah_tambah, "daftar": perintah_daftar,
+PERINTAH = {"pasang": perintah_pasang, "aktifkan": perintah_aktifkan, "antarmuka": perintah_antarmuka, "cari": perintah_cari, "tambah": perintah_tambah, "daftar": perintah_daftar,
             "hapus": perintah_hapus, "uji": perintah_uji, "uji-audio": perintah_uji_audio, "sensor": perintah_sensor, "jalan": perintah_jalan,
             "otomatis": lambda args: print(getattr(otomatis, args.aksi)()) or 0}
 
