@@ -1,4 +1,4 @@
-"""Belajar di latar: melatih ulang penilai kekerasan dari label AI yang terkumpul, lalu menilainya dengan gerbang.
+"""Belajar di latar: melatih ulang penilai kekerasan dari label pemeriksa yang terkumpul, lalu menilainya dengan gerbang.
 
     python -m cloud.belajar --data /data          (dijalankan server tiap malam sebagai proses terpisah)
 
@@ -6,12 +6,12 @@ Bahan:
 - Bekal latih (dibuat sekali di laptop oleh `latih.bekal`): baris latih persis model terpasang dan tolok ukur lama
   (RLVS uji, AIRTLab uji, bus uji, UT) dalam bentuk putar-ulang. Dimuat hanya bila SHA-256-nya cocok dengan yang
   dicatat di sini, karena berkas joblib adalah pickle.
-- Bahan latih sekolah (cloud/data_latih.py): urutan kerangka di sekitar tiap penilaian AI beserta labelnya.
+- Bahan latih sekolah (cloud/data_latih.py): urutan kerangka di sekitar tiap penilaian pemeriksa beserta labelnya.
 
 Kejadian 7 hari terakhir disisihkan untuk menilai; yang lebih lama dipakai melatih. Model baru disimpan sebagai versi
 (sahabat.paket_model) dan TIDAK dipasang: superadmin yang memasang, dan hanya bila gerbang lolos:
 - tiap tolok ukur lama: kekerasan yang terdeteksi tidak turun dan alarm keliru tidak naik dibanding model terpasang;
-- data sekolah yang disisihkan: kecocokan dengan AI naik (alarm keliru turun tanpa kekerasan terlewat bertambah, atau
+- data sekolah yang disisihkan: kecocokan dengan pemeriksa naik (alarm keliru turun tanpa kekerasan terlewat bertambah, atau
   kekerasan terdeteksi naik tanpa alarm keliru bertambah).
 Semua penilaian memakai History, pasangan, penyaring gerak, dan AlarmManager yang sama dengan aplikasi.
 """
@@ -128,7 +128,7 @@ def alarm_klip(k: Klip, p: np.ndarray, cfg) -> bool:
 def metrik(model, klips: list[Klip], cfg, puncak: bool = False) -> dict:
     """tp/pos: klip kekerasan yang beralarm; fp/neg: klip biasa yang beralarm. `puncak`: klip pendek bahan latih sekolah
     (3-4 dtk, terlalu pendek untuk konfirmasi alarm) dinilai dari skor puncak yang melewati ambang aplikasi, sama dengan
-    "kecocokan model kita dengan AI" di panel."""
+    "kecocokan model kita dengan pemeriksa" di panel."""
     probs = saring_gerak(klips, peluang(model, klips), cfg)
     if puncak:
         kena = [bool(len(p)) and float(np.max(p)) >= cfg.violence_threshold for p in probs]
@@ -186,7 +186,7 @@ def frames_dari_pose(pose: list[dict]) -> tuple[list, tuple[int, int]]:
 
 
 def baca_kejadian(folder: Path) -> list[dict]:
-    """Penilaian AI yang layak jadi label kekerasan: yakin, bukan dari suara, dan punya kerangka."""
+    """Penilaian pemeriksa yang layak jadi label kekerasan: yakin, bukan dari suara, dan punya kerangka."""
     out = []
     for berkas in sorted(Path(folder).glob("*/*.jsonl.gz")):
         try:
@@ -272,7 +272,7 @@ def gerbang(lama: dict, baru: dict, uji_lama: dict, uji_baru: dict) -> tuple[boo
     lebih_baik = ((uji_baru["fp"] < uji_lama["fp"] and uji_baru["tp"] >= uji_lama["tp"])
                   or (uji_baru["tp"] > uji_lama["tp"] and uji_baru["fp"] <= uji_lama["fp"]))
     if not lebih_baik:
-        alasan.append(f"data sekolah: tidak lebih cocok dengan AI (kena {uji_lama['tp']}->{uji_baru['tp']}, "
+        alasan.append(f"data sekolah: tidak lebih cocok dengan pemeriksa (kena {uji_lama['tp']}->{uji_baru['tp']}, "
                       f"alarm keliru {uji_lama['fp']}->{uji_baru['fp']})")
     return not alasan, alasan
 

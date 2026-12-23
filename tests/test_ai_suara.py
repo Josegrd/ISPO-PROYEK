@@ -110,7 +110,7 @@ def test_a_matched_word_is_judged_by_listening_and_dropped_only_when_the_ai_is_s
     assert catat[-1]["teks"] == "laptop asus baru"
     p2, *_ = buat({DENGAR: {"kejadian": "ejekan", "keyakinan": 0.8, "alasan": "menghina fisik"}})
     v2 = p2.konfirmasi(ucapan().astype(np.float32) / 32768, kasar())
-    assert v2.matches and v2.note.startswith("AI: ejekan (0.8)")
+    assert v2.matches and v2.note.startswith("Pemeriksa: ejekan (0.8)")
 
 
 def test_a_matched_word_still_sounds_when_the_ai_fails_doubts_or_only_annotates():
@@ -138,7 +138,7 @@ def test_ordinary_talk_is_read_by_the_ai_every_fifteen_seconds_and_a_threat_is_c
     p.dengar(ucapan(), bersih("aku tunggu di gerbang"))
     assert [x["model"] for x in palsu.panggilan] == ["haiku", "gemini-dengar"] and palsu.panggilan[0]["audio"] == 0
     assert "awas kamu nanti pulang sekolah" in palsu.panggilan[0]["teks"]
-    assert umum == [("BULLYING VERBAL: ancaman", "AI: ancaman (0.8) · nada mengancam", "kata_kasar")]
+    assert umum == [("BULLYING VERBAL: ancaman", "Pemeriksa: ancaman (0.8) · nada mengancam", "kata_kasar")]
     assert catat[-1]["pemicu"] == "suara_teks" and catat[-1]["ai"] == "ancaman" and len(catat[-1]["tingkat"]) == 2
 
 
@@ -162,7 +162,7 @@ def test_a_cry_for_help_is_heard_with_the_camera_and_a_visible_fight_also_sounds
     p.dengar(ucapan(), bersih("tolong lepasin"))
     c = palsu.panggilan[0]
     assert (c["model"], c["audio"], c["gambar"]) == ("gemini-dengar", 1, 2)
-    assert umum == [("SUARA DARURAT: teriakan minta tolong", "AI: minta tolong (0.9) · berteriak minta tolong sambil didorong",
+    assert umum == [("SUARA DARURAT: teriakan minta tolong", "Pemeriksa: minta tolong (0.9) · berteriak minta tolong sambil didorong",
                      "suara_darurat")]
     assert kam.alarm_masuk[0]["jenis"] == "kekerasan" and kam.alarm_masuk[0]["pemicu"] == "suara"
     assert catat[-1]["pemicu"] == "suara_darurat"
@@ -252,7 +252,7 @@ def test_an_ai_listener_alarm_sounds_on_the_cameras_next_frame_with_ai_as_its_so
     jam[0] += 0.5
     assert sesi.proses(jpeg())["bar"] == "kekerasan"
     assert riwayat.list()[0]["sumber"] == "ai"
-    rec = catat_kata_kasar(riwayat, jam[0], "", "Mikrofon", "SUARA DARURAT: jeritan", "AI: teriak (0.8)", "suara_darurat")
+    rec = catat_kata_kasar(riwayat, jam[0], "", "Mikrofon", "SUARA DARURAT: jeritan", "Pemeriksa: teriak (0.8)", "suara_darurat")
     assert rec.jenis == "suara_darurat"
     riwayat.close()
     toko.tutup()

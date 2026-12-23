@@ -1,4 +1,4 @@
-// Panel AI: status verifikasi AI, pilihan mode, pemeriksaan keselamatan peredaman (disilangperiksa dengan tanda guru), dan
+// Panel pemeriksa: status verifikasi pemeriksa, pilihan mode, pemeriksaan keselamatan peredaman (disilangperiksa dengan tanda guru), dan
 // pendapat terbaru. Teks dari model ("alasan") tidak tepercaya: hanya lewat textContent, tidak pernah innerHTML.
 (() => {
   "use strict";
@@ -19,13 +19,13 @@
   function renderSilang(r) {
     const box = $("ai-silang");
     box.textContent = "";
-    if (!r.total) { box.append(node("p", "Belum ada pendapat AI yang tercatat.")); return; }
-    box.append(node("p", `Pendapat AI: ${r.total} (kekerasan ${r.kekerasan}, bukan kekerasan ${r.bukan}, ragu ${r.ragu}, gagal ${r.galat})`
+    if (!r.total) { box.append(node("p", "Belum ada pendapat pemeriksa yang tercatat.")); return; }
+    box.append(node("p", `Pendapat pemeriksa: ${r.total} (kekerasan ${r.kekerasan}, bukan kekerasan ${r.bukan}, ragu ${r.ragu}, gagal ${r.galat})`
       + ` · diredam ${r.diredam} · terlambat ${r.waktu_habis}`));
     const s = r.silang;
-    box.append(node("p", `Kejadian BENAR (tanda guru) yang diredam AI: ${s.nyata_diredam} dari ${s.nyata}`));
+    box.append(node("p", `Kejadian BENAR (tanda guru) yang diredam pemeriksa: ${s.nyata_diredam} dari ${s.nyata}`));
     box.append(node("p", `Alarm KELIRU (tanda guru) yang berhasil diredam: ${s.keliru_teredam} dari ${s.keliru}`));
-    if (s.bahaya) box.append(node("p", "Ada kejadian benar yang diredam AI. Tinjau di Riwayat sebelum memakai mode redam.", "ai-warn"));
+    if (s.bahaya) box.append(node("p", "Ada kejadian benar yang diredam pemeriksa. Tinjau di Riwayat sebelum memakai mode redam.", "ai-warn"));
     if (s.cukup_data) {
       box.append(node("p", s.lolos_aturan
         ? "Aturan keputusan: LULUS (kejadian benar tetap berbunyi ≥ 95%, alarm keliru teredam ≥ 50%)."
@@ -44,7 +44,7 @@
       li.dataset.diredam = it.ai.diredam ? "1" : "0";
       const when = new Date(it.waktu * 1000).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
       li.append(node("div", [JENIS[it.jenis] || it.jenis, it.kamera_nama, when].filter(Boolean).join(" · "), "ai-item-title"));
-      const verdict = "AI: " + (ARTI[it.ai.kejadian] || it.ai.kejadian) + (it.ai.keyakinan ? " (" + it.ai.keyakinan + ")" : "");
+      const verdict = "Pemeriksa: " + (ARTI[it.ai.kejadian] || it.ai.kejadian) + (it.ai.keyakinan ? " (" + it.ai.keyakinan + ")" : "");
       const line = node("div", verdict, "ai-item-verdict");
       if (it.ai.diredam) line.append(node("span", "DIREDAM", "ai-badge"));
       if (it.ai.waktu_habis) line.append(node("span", "terlambat", "ai-badge ai-badge-soft"));
@@ -57,7 +57,7 @@
 
   function render(d) {
     const on = !!d.aktif;
-    $("ai-status").textContent = on ? `AI cloud AKTIF · model ${d.status.model} · mode ${d.status.mode}` : "AI cloud MATI";
+    $("ai-status").textContent = on ? `Pemeriksa AKTIF · model ${d.status.model} · mode ${d.status.mode}` : "Pemeriksa MATI";
     $("ai-status").dataset.on = on ? "1" : "0";
     $("ai-detail").textContent = on
       ? `Panggilan hari ini: ${d.status.panggilan_hari} · sedang diperiksa: ${d.status.menunggu}`
@@ -76,7 +76,7 @@
       const r = await fetch("/api/ai", { cache: "no-store" });
       render(await r.json());
     } catch (e) {
-      $("ai-status").textContent = "Tidak bisa membaca status AI.";
+      $("ai-status").textContent = "Tidak bisa membaca status pemeriksa.";
     }
   }
 

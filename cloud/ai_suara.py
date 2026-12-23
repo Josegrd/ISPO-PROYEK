@@ -1,17 +1,17 @@
-"""AI pendengar: bullying verbal dan suara darurat dinilai AI yang MENDENGAR potongan suara (Gemini lewat router, tingkat "suara").
+"""pemeriksa pendengar: bullying verbal dan suara darurat dinilai pemeriksa yang MENDENGAR potongan suara (Gemini lewat router, tingkat "suara").
 
-Pemicu murah tetap berjalan di server, dan AI hanya dipanggil saat ada pemicu:
-1. Kata terdaftar (kata-kasar.txt) dikenali Whisper -> AI mendengar ucapan itu (+ teks 30 detik terakhir). Peringatan hanya dibuang
-   bila AI yakin >= 0,7 itu BUKAN kata kasar; AI galat, ragu, atau mode "catat" = peringatan tetap diumumkan (bila ragu, bunyikan).
-2. Kata minta tolong ("tolong", "ampun", "lepasin", ...) -> AI mendengar potongan suara, ditambah gambar kamera saat itu bila ada.
-3. Bunyi keras mendadak (>= 15 dB di atas median kebisingan 10 detik terakhir, selama >= 0,3 detik) -> 2 detik kemudian AI mendengar 5 detik terakhir
-   (+ gambar). Tertawa, sorak, dan suara benda dijawab "bukan" oleh AI dan tidak diumumkan.
+Pemicu murah tetap berjalan di server, dan pemeriksa hanya dipanggil saat ada pemicu:
+1. Kata terdaftar (kata-kasar.txt) dikenali Whisper -> pemeriksa mendengar ucapan itu (+ teks 30 detik terakhir). Peringatan hanya dibuang
+   bila pemeriksa yakin >= 0,7 itu BUKAN kata kasar; pemeriksa galat, ragu, atau mode "catat" = peringatan tetap diumumkan (bila ragu, bunyikan).
+2. Kata minta tolong ("tolong", "ampun", "lepasin", ...) -> pemeriksa mendengar potongan suara, ditambah gambar kamera saat itu bila ada.
+3. Bunyi keras mendadak (>= 15 dB di atas median kebisingan 10 detik terakhir, selama >= 0,3 detik) -> 2 detik kemudian pemeriksa mendengar 5 detik terakhir
+   (+ gambar). Tertawa, sorak, dan suara benda dijawab "bukan" oleh pemeriksa dan tidak diumumkan.
 4. Percakapan biasa: tiap 15 detik (bila ada >= 4 kata baru) TEKS 30 detik terakhir dibaca model murah untuk ejekan, ancaman, dan
    pengucilan yang tidak memakai kata terdaftar. Yang dicurigai dikonfirmasi dengan mendengar suaranya.
-Pemicu 2-4 hanya pada mode AI "penuh" (diatur superadmin per akun). Semua hanya untuk akun yang menyalakan AI (butuh Simpan klip).
+Pemicu 2-4 hanya pada mode pemeriksa "penuh" (diatur superadmin per akun). Semua hanya untuk akun yang menyalakan pemeriksa (butuh Simpan klip).
 
-Yang dikirim ke AI: potongan suara asli (WAV 16 kHz, paling lama 10 detik), teks pengenal, dan gambar kamera dengan kepala dipikselkan.
-Yang disimpan (bahan latih, hanya saat AI aktif): teks pengenal 30 detik, label AI, keyakinan, dan pemicu. Suara tidak disimpan di sini
+Yang dikirim ke pemeriksa: potongan suara asli (WAV 16 kHz, paling lama 10 detik), teks pengenal, dan gambar kamera dengan kepala dipikselkan.
+Yang disimpan (bahan latih, hanya saat pemeriksa aktif): teks pengenal 30 detik, label pemeriksa, keyakinan, dan pemicu. Suara tidak disimpan di sini
 (rekaman suara di sekitar kejadian tetap diatur pilihan sekolah sendiri).
 """
 from __future__ import annotations
@@ -44,13 +44,13 @@ LABEL = {"kata_kasar": "kata kasar", "ejekan": "ejekan", "ancaman": "ancaman", "
          "minta_tolong": "teriakan minta tolong", "teriak": "jeritan", "tangis": "tangisan"}
 KATA_DARURAT = frozenset({"tolong", "toloong", "tolongg", "tulung", "ampun", "ampuun", "lepasin", "lepaskan", "help"})
 
-AMBANG_BUKAN = 0.7          # kata terdaftar dibuang hanya bila AI seyakin ini bahwa itu bukan kata kasar
-AMBANG_UMUM = 0.6           # temuan AI sendiri (tanpa kata terdaftar) diumumkan bila seyakin ini
-AMBANG_TEKS_SAJA = 0.75     # temuan dari teks saja (AI tidak bisa mendengar) harus lebih yakin
+AMBANG_BUKAN = 0.7          # kata terdaftar dibuang hanya bila pemeriksa seyakin ini bahwa itu bukan kata kasar
+AMBANG_UMUM = 0.6           # temuan pemeriksa sendiri (tanpa kata terdaftar) diumumkan bila seyakin ini
+AMBANG_TEKS_SAJA = 0.75     # temuan dari teks saja (Pemeriksa tidak bisa mendengar) harus lebih yakin
 KONTEKS_S = 30.0
 JEDA_TEKS_S = 15.0
 MIN_KATA_TEKS = 4
-JEDA_UMUM_S = 20.0          # satu jenis peringatan dari AI paling banyak sekali per 20 detik per sumber suara
+JEDA_UMUM_S = 20.0          # satu jenis peringatan dari pemeriksa paling banyak sekali per 20 detik per sumber suara
 PENYANGGA_S = 12.0
 KLIP_S = 5.0
 KLIP_MAKS_S = 10.0
@@ -145,7 +145,7 @@ class DetektorKeras:
 
 
 class Pekerja:
-    """Satu utas untuk panggilan AI pendengar. Bila masih sibuk, hanya tugas terbaru (prioritas tertinggi) yang menunggu."""
+    """Satu utas untuk panggilan pemeriksa pendengar. Bila masih sibuk, hanya tugas terbaru (prioritas tertinggi) yang menunggu."""
 
     def __init__(self) -> None:
         self._kunci = threading.Lock()
@@ -397,7 +397,7 @@ class PendengarAI:
     @staticmethod
     def _catatan(kejadian: str, yakin: float, alasan: str) -> str:
         label = {"bukan": "kemungkinan bukan bullying", "tidak_yakin": "ragu"}.get(kejadian, kejadian.replace("_", " "))
-        return (f"AI: {label} ({yakin:.1f})" + (f" · {alasan[:80]}" if alasan else ""))[:160]
+        return (f"Pemeriksa: {label} ({yakin:.1f})" + (f" · {alasan[:80]}" if alasan else ""))[:160]
 
     @staticmethod
     def _ringkas(b: Balasan, kejadian: str, yakin: float, tingkat: str) -> dict:

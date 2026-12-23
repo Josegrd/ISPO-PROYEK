@@ -102,7 +102,7 @@ def test_the_ai_can_drop_only_when_it_is_sure_it_is_not_a_swear_word():
     ragu = KonfirmasiKata(AiTiruan("bukan", AMBANG_BUKAN - 0.1), 1)(audio, vonis("kontol", teks="tolong kontol kelas"))
     assert [m.word for m in ragu.matches] == ["kontol"] and "kemungkinan bukan kasar" in ragu.note       # kurang yakin: tetap diumumkan
     kasar = KonfirmasiKata(AiTiruan("ya", 0.95), 1)(audio, vonis("asu"))
-    assert [m.word for m in kasar.matches] == ["asu"] and kasar.note.startswith("AI: kasar")
+    assert [m.word for m in kasar.matches] == ["asu"] and kasar.note.startswith("Pemeriksa: kasar")
 
 
 def test_the_ai_gets_the_one_transcript_and_the_decision_stays_local_if_it_says_nothing():

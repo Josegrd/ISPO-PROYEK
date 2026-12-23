@@ -9,10 +9,10 @@ dan keyakinan per kata hampir nol, padahal yang diucapkan kalimat biasa. Dua lap
    (tanpa penjaga: 75; aplikasi lokal lama: 65) dan salah-alarm turun dari 6 ke 3.
    PERNAH DICOBA DAN DIBUANG: mengenali ulang ucapan TANPA petunjuk dan mewajibkan kata muncul di sana. Itu menurunkan kata kasar yang
    terdeteksi dari 75 ke 29 (gema: hampir nol), karena tanpa petunjuk Whisper kecil tidak bisa mengeja kata kasar. Jangan diulang.
-2. Penilaian AI atas TEKS (bukan suara, bukan gambar), hanya bila admin sekolah menyalakan AI. Peringatan dibuang HANYA bila AI yakin
+2. Penilaian pemeriksa atas TEKS (bukan suara, bukan gambar), hanya bila admin sekolah menyalakan pemeriksa. Peringatan dibuang HANYA bila pemeriksa yakin
    (>= 0,7) ini bukan kata kasar (mis. "kontrol", "asus", "asuh"). Ragu, gagal, atau kuota habis = peringatan tetap diumumkan.
-   Di server cloud yang punya AI, lapis kedua ini digantikan AI pendengar (cloud/ai_suara.py), yang mendengar suaranya juga; kelas ini
-   tetap dipakai bila server tidak punya kunci AI (hanya penjaga salinan-petunjuk yang berlaku).
+   Di server cloud yang punya pemeriksa, lapis kedua ini digantikan pemeriksa pendengar (cloud/ai_suara.py), yang mendengar suaranya juga; kelas ini
+   tetap dipakai bila server tidak punya kunci layanan pemeriksa (hanya penjaga salinan-petunjuk yang berlaku).
 """
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ from sahabat import ai_penilai
 from sahabat.speech import Verdict
 from sahabat.words import tokens
 
-AMBANG_BUKAN = 0.7                  # AI harus yakin sebesar ini bahwa itu BUKAN kata kasar agar peringatan dibuang
+AMBANG_BUKAN = 0.7                  # pemeriksa harus yakin sebesar ini bahwa itu BUKAN kata kasar agar peringatan dibuang
 MAKS_TEKS = 300
 TIMEOUT_S = 8.0
 
@@ -90,13 +90,13 @@ class KonfirmasiKata:
             if j is not None:
                 if j.kasar == "bukan" and j.keyakinan >= AMBANG_BUKAN:
                     return Verdict((), "ai_bukan", verdict.text)
-                note = "AI: " + {"ya": "kasar", "bukan": "kemungkinan bukan kasar", "tidak_yakin": "ragu"}[j.kasar] + (
+                note = "Pemeriksa: " + {"ya": "kasar", "bukan": "kemungkinan bukan kasar", "tidak_yakin": "ragu"}[j.kasar] + (
                     f" ({j.keyakinan:.1f})" if j.keyakinan else "")
         return Verdict(verdict.matches, "", verdict.text, note)
 
 
 def tanya_kata(panggil: Callable, model: str, kunci: str, url: str, teks: str, kata: list[str]) -> JawabanKata | None:
-    """Satu pertanyaan ke AI (teks saja). None bila gagal apa pun sebabnya."""
+    """Satu pertanyaan ke pemeriksa (teks saja). None bila gagal apa pun sebabnya."""
     isi = PROMPT.format(kata=", ".join(kata), teks=teks[:MAKS_TEKS].replace('"', "'"))
     try:
         jawab, *_ = panggil(model, [{"type": "text", "text": isi}], kunci, url, TIMEOUT_S)

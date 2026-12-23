@@ -6,7 +6,7 @@
   const dialog = $("history-dialog");
   const JENIS = { jatuh: "Jatuh", kekerasan: "Indikasi kekerasan", kata_kasar: "Kata kasar / bullying verbal", suara_darurat: "Suara darurat", kerumunan: "Kerumunan mencurigakan", terlewat: "Kejadian terlewat (ditandai guru)" };
   const MODE = { full: "seluruh badan", upper: "setengah badan" };
-  const SUMBER = { model: "kamera", aturan: "kamera", keluar_gambar: "kamera (keluar gambar)", suara: "mikrofon (suara tidak direkam)", guru: "ditandai guru", ai: "AI (memeriksa kamera)" };
+  const SUMBER = { model: "kamera", aturan: "kamera", keluar_gambar: "kamera (keluar gambar)", suara: "mikrofon (suara tidak direkam)", guru: "ditandai guru", ai: "Pemeriksa (memeriksa kamera)" };
   const EKSTRA = { ruview: "RuView", suara: "suara" };
   // "aturan+ruview+suara" -> "kamera + RuView + suara"; "ruview" saja = hanya sensor WiFi, kamera tidak setuju
   function sumberLabel(s) {
@@ -18,7 +18,7 @@
   const ARTI_AI = { kekerasan: "kekerasan", bukan: "bukan kekerasan", tidak_yakin: "ragu", galat: "gagal", kerumunan: "kerumunan mencurigakan" };
   function aiLabel(ai) {
     if (!ai) return "";
-    const base = "AI: " + (ARTI_AI[ai.kejadian] || ai.kejadian) + (ai.keyakinan ? " (" + ai.keyakinan + ")" : "");
+    const base = "Pemeriksa: " + (ARTI_AI[ai.kejadian] || ai.kejadian) + (ai.keyakinan ? " (" + ai.keyakinan + ")" : "");
     return ai.diredam ? base + " · DIREDAM, alarm tidak berbunyi" : (ai.waktu_habis ? base + " · terlambat" : base);
   }
   const TANDA = { benar: "Kejadian benar", keliru: "Alarm keliru", tindak: "Perlu tindak lanjut" };

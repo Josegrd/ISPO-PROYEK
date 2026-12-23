@@ -62,8 +62,8 @@ superadmin: ## jadikan akun yang sudah ada superadmin: make superadmin EMAIL=nam
 	@test -n "$(EMAIL)" || { echo 'Pakai: make superadmin EMAIL=nama@sekolah.id'; exit 1; }
 	$(COMPOSE) exec cloud python -m cloud.admin superadmin "$(EMAIL)"
 
-buat-superadmin: ## buat akun superadmin baru: make buat-superadmin EMAIL=... NAMA="Pusat SAHABAT" (kata sandi ditanyakan)
-	@test -n "$(EMAIL)" -a -n "$(NAMA)" || { echo 'Pakai: make buat-superadmin EMAIL=... NAMA="Pusat SAHABAT"'; exit 1; }
+buat-superadmin: ## buat akun superadmin baru: make buat-superadmin EMAIL=... NAMA="Pusat Sahabat Sekolah" (kata sandi ditanyakan)
+	@test -n "$(EMAIL)" -a -n "$(NAMA)" || { echo 'Pakai: make buat-superadmin EMAIL=... NAMA="Pusat Sahabat Sekolah"'; exit 1; }
 	$(COMPOSE) exec cloud python -m cloud.admin buat-superadmin "$(EMAIL)" "$(NAMA)"
 
 bersih: ## hapus gambar yang tak terpakai (data TIDAK dihapus)

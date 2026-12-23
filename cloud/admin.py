@@ -4,7 +4,7 @@
     python -m cloud.admin bukan-superadmin EMAIL      cabut hak superadmin
     python -m cloud.admin buat-superadmin EMAIL NAMA  buat akun baru sekaligus superadmin (kata sandi ditanyakan, tidak ditampilkan)
 
-Di Docker: make superadmin EMAIL=nama@sekolah.id  (atau make buat-superadmin EMAIL=... NAMA="Pusat SAHABAT").
+Di Docker: make superadmin EMAIL=nama@sekolah.id  (atau make buat-superadmin EMAIL=... NAMA="Pusat Sahabat Sekolah").
 Basis data dari SAHABAT_CLOUD_DB (bawaan data/cloud.db).
 """
 from __future__ import annotations
