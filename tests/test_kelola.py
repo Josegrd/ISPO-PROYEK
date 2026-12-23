@@ -159,3 +159,31 @@ def test_ekspor_csv_menetralkan_sel_yang_dibaca_spreadsheet_sebagai_rumus(dunia)
     t.aktivitas.catat("akun_ubah", None, 2, "x@y.id", "=HYPERLINK(\"http://jahat\")")
     isi = c.get("/api/super/log.csv", headers=s).text
     assert "'=HYPERLINK" in isi and ",=HYPERLINK" not in isi
+
+
+def test_analitik_superadmin(dunia):
+    t, c, masuk = dunia
+    s, a1 = masuk("super@x.id"), masuk("admin1@x.id")
+    tambah_guru(c, a1)
+    d = c.get("/api/super/analitik?rentang=7h", headers=s).json()
+    assert d["ok"] and d["rentang"]["hari"] == 7 and len(d["tren"]) == 7
+    assert d["kini"]["login"] >= 2 and d["kini"]["pengguna_aktif"] >= 2
+    assert d["total"]["guru"] == 1 and d["total"]["superadmin"] == 1 and d["total"]["akun"] == 3
+    assert any(x["nama"] == "HP" for x in d["perangkat"]) and len(d["heat"]) == 7 and len(d["jam"]) == 24
+    assert {u["email"] for u in d["sedang_aktif"]} >= {"super@x.id", "admin1@x.id"}
+    assert c.get("/api/super/analitik?rentang=ngawur", headers=s).json()["rentang"]["kunci"] == "7h"      # rentang tak dikenal: bawaan
+    assert c.get("/api/super/analitik", headers=a1).status_code == 403
+
+
+def test_analitik_menghitung_kejadian_dan_akurasi(dunia):
+    t, c, masuk = dunia
+    s = masuk("super@x.id")
+    dev = t.perangkat_browser(2)
+    now = t._now()
+    for i, (jenis, tanda) in enumerate([("jatuh", "benar"), ("kekerasan", "benar"), ("kekerasan", "keliru"), ("kerumunan", "")]):
+        t.simpan_kejadian(dev, {"id": f"k{i}", "waktu": now - 60 * i, "jenis": jenis, "tanda": tanda})
+    d = c.get("/api/super/analitik?rentang=hari_ini", headers=s).json()
+    assert d["kini"]["kejadian"] == 4 and d["kini"]["benar"] == 2 and d["kini"]["keliru"] == 1 and d["kini"]["belum_diperiksa"] == 1
+    assert d["kini"]["akurasi"] == 66.7
+    assert {j["jenis"]: j["n"] for j in d["per_jenis"]} == {"kekerasan": 2, "jatuh": 1, "kerumunan": 1}
+    assert d["top_akun"][0]["nama"] == "SMP 1" and d["top_akun"][0]["kejadian"] == 4

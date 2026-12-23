@@ -903,4 +903,13 @@ def create_app(toko: Toko, kode_daftar: str | None = None, percaya_proxy: bool =
         return Response(out.getvalue(), media_type="text/csv; charset=utf-8",
                         headers={"Content-Disposition": 'attachment; filename="log-aktivitas.csv"', "Cache-Control": "no-store"})
 
+    @app.get("/api/super/analitik")
+    async def super_analitik(request: Request, rentang: str = "7h", zona: str = "Asia/Jakarta"):
+        p, galat = superadmin_dari(request)
+        if galat:
+            return galat
+        hub = getattr(app.state, "hub", None)
+        kamera = sum(len(hub.snapshot(a["id"])) for a in toko.daftar_akun()) if hub is not None else 0
+        return await run_in_threadpool(toko.aktivitas.analitik, rentang, kamera, zona)
+
     return app
