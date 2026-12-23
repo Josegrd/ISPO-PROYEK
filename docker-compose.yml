@@ -10,6 +10,8 @@ services:
     build:
       context: .
       target: ${SAHABAT_TARGET:-penuh}
+      args:
+        WHISPER_MODEL: ${SAHABAT_WHISPER_MODEL:-base}     # base atau small (lebih teliti untuk Mandarin dan Thai, ±3x lebih berat di CPU)
     image: sahabat-cloud:${SAHABAT_TARGET:-penuh}
     container_name: sahabat-cloud          # nama tetap: proxy yang sudah ada memanggilnya dengan nama ini
     restart: unless-stopped

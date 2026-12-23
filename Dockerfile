@@ -63,14 +63,16 @@ RUN HOME=/tmp YOLO_CONFIG_DIR=/tmp/yolo python -c "import cv2, numpy, torch, ope
     && ! pip show opencv-python >/dev/null 2>&1
 # Model Whisper base untuk peringatan kata kasar (±150 MB). Lapisan sendiri sebelum kode, supaya tidak diunduh ulang tiap kode berubah.
 # Diulang sampai 6 kali: koneksi VPS ke luar sering terputus. Berkas yang kurang membuat pembangunan gagal di sini, bukan saat dipakai.
+# WHISPER_MODEL=base (bawaan, ±150 MB) atau small (±460 MB, lebih teliti untuk Mandarin dan Thai); dipilih lewat SAHABAT_WHISPER_MODEL di .env.
+ARG WHISPER_MODEL=base
 RUN --mount=type=cache,target=/root/.cache/huggingface \
     for i in 1 2 3 4 5 6; do \
-      HF_HOME=/root/.cache/huggingface python -c "from faster_whisper import download_model; download_model('base', output_dir='/app/models/whisper-base')" && ok=1 && break; \
+      HF_HOME=/root/.cache/huggingface python -c "import os; from faster_whisper import download_model; n = os.environ['WHISPER_MODEL']; download_model(n, output_dir='/app/models/whisper-' + n)" && ok=1 && break; \
       echo "unduh Whisper gagal (percobaan $i dari 6), mengulang..."; sleep 10; \
     done \
     && [ "$ok" = 1 ] \
-    && test -s /app/models/whisper-base/model.bin && test -s /app/models/whisper-base/config.json \
-    && test -s /app/models/whisper-base/tokenizer.json && test -s /app/models/whisper-base/vocabulary.txt
+    && test -s /app/models/whisper-$WHISPER_MODEL/model.bin && test -s /app/models/whisper-$WHISPER_MODEL/config.json \
+    && test -s /app/models/whisper-$WHISPER_MODEL/tokenizer.json && test -s /app/models/whisper-$WHISPER_MODEL/vocabulary.txt
 # Model pengenalan wajah dari opencv/opencv_zoo (YuNet: MIT, SFace: Apache-2.0), commit dan checksum dipin; build gagal bila berkas berubah.
 ADD --chmod=644 --checksum=sha256:8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4 \
     https://github.com/opencv/opencv_zoo/raw/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/face_detection_yunet/face_detection_yunet_2023mar.onnx /app/models/wajah/face_detection_yunet_2023mar.onnx
@@ -83,6 +85,6 @@ COPY --from=firmware /opt/sahabat-firmware /opt/sahabat-firmware
 COPY models/fall_model.joblib models/violence_model.joblib ./models/
 COPY models/yolo11n-pose_416_openvino_model ./models/yolo11n-pose_416_openvino_model
 COPY models/bekal ./models/bekal
-ENV SAHABAT_CLOUD_PEMROSES=1 SAHABAT_CLOUD_MAKS_KAMERA=3 SAHABAT_CLOUD_MAKS_PER_SEKOLAH=2 SAHABAT_CLOUD_SUARA=1 SAHABAT_CLOUD_MAKS_SUARA=2
+ENV SAHABAT_WHISPER_MODEL=$WHISPER_MODEL SAHABAT_CLOUD_PEMROSES=1 SAHABAT_CLOUD_MAKS_KAMERA=3 SAHABAT_CLOUD_MAKS_PER_SEKOLAH=2 SAHABAT_CLOUD_SUARA=1 SAHABAT_CLOUD_MAKS_SUARA=2
 USER sahabat
 CMD ["python", "-m", "cloud"]

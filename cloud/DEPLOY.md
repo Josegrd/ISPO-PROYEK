@@ -434,7 +434,8 @@ Permissions-Policy situs mengizinkan `serial=(self)`. Perlu HTTPS (sudah, lewat 
 - **Bahasa dan zona waktu sekolah** (Pengaturan sekolah, atau superadmin per akun) menentukan: bahasa pesan WhatsApp, jam di pesan itu, bahasa
   ucapan yang dikenali Whisper, dan daftar kata kasar yang dipakai: `kata-kasar.txt` (Indonesia), `kata-kasar-en.txt`, `kata-kasar-zh.txt`,
   `kata-kasar-th.txt`. Mandarin dan Thai dicocokkan sebagai potongan teks (tanpa spasi), jadi jangan menambahkan kata yang juga bagian dari kata biasa.
-  Whisper `base` mengenal keempat bahasa, tetapi Mandarin dan Thai jauh lebih akurat dengan `SAHABAT_WHISPER_MODEL=small`. Aplikasi lokal:
+  Whisper `base` mengenal keempat bahasa, tetapi Mandarin dan Thai jauh lebih akurat dengan `SAHABAT_WHISPER_MODEL=small` di `.env`; modelnya
+  (±460 MB) diunduh saat image dibangun, jadi jalankan `make up-caddy` lagi setelah mengubahnya. Aplikasi lokal:
   atur `SAHABAT_BAHASA=en` (atau zh, th) sebelum menyalakannya.
 - Nomor WhatsApp luar negeri ditulis dengan awalan `+` dan kode negara (mis. `+66812345678`); pengiriman lewat Fonnte untuk nomor luar negeri
   bergantung pada paket Fonnte Anda.
