@@ -19,7 +19,7 @@ from typing import Collection, Protocol, Sequence
 import numpy as np
 
 from .config import MODELS_DIR, Config
-from .words import find_listed, tokens
+from .words import LANG_BEBAS_SPASI, find_listed_lang, tokens_lang
 
 MODEL_NAME = "base"
 MODEL_DIR = MODELS_DIR / "whisper-base"
@@ -88,16 +88,16 @@ def _skip_reason(h: Heard, cfg: Config) -> str:
     return ""
 
 
-def judge(heard: Sequence[Heard], words: Collection[str], cfg: Config, seconds: float | None = None) -> Verdict:
+def judge(heard: Sequence[Heard], words: Collection[str], cfg: Config, seconds: float | None = None, lang: str = "id") -> Verdict:
     """Kata kasar yang boleh diumumkan dari satu ucapan, setelah pengaman. Lihat spec 6.5.
 
     `seconds`: lama ucapannya, bila diketahui; dipakai untuk membuang teks yang mustahil diucapkan secepat itu.
     """
     text = " ".join(h.text for h in heard)
-    spoken = tokens(text)
+    spoken = tokens_lang(text, lang)
     if _longest_run(spoken) >= cfg.word_repeat_max:
         return Verdict((), "berulang", text)
-    if seconds is not None and len(spoken) > cfg.speech_max_words_per_s * seconds + cfg.speech_words_slack:
+    if lang not in LANG_BEBAS_SPASI and seconds is not None and len(spoken) > cfg.speech_max_words_per_s * seconds + cfg.speech_words_slack:
         return Verdict((), "terlalu_cepat", text)
 
     reasons = [_skip_reason(h, cfg) for h in heard]
@@ -108,11 +108,18 @@ def judge(heard: Sequence[Heard], words: Collection[str], cfg: Config, seconds: 
     wanted = tuple(words)
     found: dict[str, float] = {}
     for h in kept:
-        spoken = [(tok, w.prob) for w in h.words for tok in tokens(w.text)]
+        if lang in LANG_BEBAS_SPASI:                      # tanpa spasi: cari kata terdaftar di seluruh teks potongan ini
+            padat = "".join(tokens_lang(h.text, lang))
+            prob = sum(w.prob for w in h.words) / len(h.words) if h.words else math.exp(h.logprob)
+            for listed in wanted:
+                if listed and listed in padat and prob >= cfg.word_min_prob and listed not in found:
+                    found[listed] = prob
+            continue
+        spoken = [(tok, w.prob) for w in h.words for tok in tokens_lang(w.text, lang)]
         if not h.words:                                   # pengenal tidak memberi waktu per kata
-            spoken = [(tok, math.exp(h.logprob)) for tok in tokens(h.text)]
+            spoken = [(tok, math.exp(h.logprob)) for tok in tokens_lang(h.text, lang)]
         for tok, prob in spoken:
-            listed = find_listed(tok, wanted)            # "kontoli" dan "anjiiir" dihitung sebagai kata terdaftarnya
+            listed = find_listed_lang(tok, wanted, lang)  # "kontoli" dan "anjiiir" dihitung sebagai kata terdaftarnya
             if listed is not None and prob >= cfg.word_min_prob and listed not in found:
                 found[listed] = prob
     return Verdict(tuple(Match(w, p) for w, p in found.items()), "", text)
@@ -164,9 +171,9 @@ class WhisperRecognizer:
         model_cls = ShortAudioWhisper if 0 < encoder_min_s < 30 else WhisperModel
         self._model = model_cls(str(model_dir), device="cpu", compute_type="int8", cpu_threads=threads)
 
-    def transcribe(self, audio: np.ndarray, prompt: str) -> list[Heard]:
+    def transcribe(self, audio: np.ndarray, prompt: str, language: str = "id") -> list[Heard]:
         segments, _ = self._model.transcribe(
-            audio, language="id", beam_size=1, temperature=0.0, condition_on_previous_text=False,
+            audio, language=language, beam_size=1, temperature=0.0, condition_on_previous_text=False,
             initial_prompt=prompt or None, vad_filter=True, word_timestamps=True,
             no_repeat_ngram_size=self._no_repeat_ngram, repetition_penalty=self._repetition_penalty)
         return [Heard(s.text.strip(), tuple(HeardWord(w.word, float(w.probability)) for w in (s.words or ())),

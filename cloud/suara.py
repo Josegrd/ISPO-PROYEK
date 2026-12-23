@@ -116,9 +116,11 @@ class PengenalBersama:
                 self._pengenal = self._buat()
         return self
 
-    def transcribe(self, audio, prompt):
+    def transcribe(self, audio, prompt, language="id"):
         with self._pakai:
-            return self._pengenal.transcribe(audio, prompt)
+            if language == "id":
+                return self._pengenal.transcribe(audio, prompt)
+            return self._pengenal.transcribe(audio, prompt, language=language)
 
 
 TARGET_PUNCAK = 0.5                  # ucapan diperkeras sampai persentil-99 amplitudonya setara ini (−6 dBFS)
@@ -149,11 +151,11 @@ def whisper_nyata(nama: str | None = None):
         raise ValueError("SAHABAT_WHISPER_MODEL hanya boleh huruf/angka, mis. base atau small.")
 
     class PengenalJauh(WhisperRecognizer):
-        def transcribe(self, audio, prompt):
+        def transcribe(self, audio, prompt, language="id"):
             if audio.size == 0 or float(np.percentile(np.abs(audio), 99)) < LANTAI_UCAPAN:
                 return []                                       # terlalu pelan untuk ucapan: dikeraskan pun hanya derau
             segmen, _ = self._model.transcribe(
-                normalkan(audio), language="id", beam_size=LEBAR_BEAM, temperature=0.0, condition_on_previous_text=False,
+                normalkan(audio), language=language, beam_size=LEBAR_BEAM, temperature=0.0, condition_on_previous_text=False,
                 initial_prompt=prompt or None, vad_filter=True, vad_parameters={"threshold": AMBANG_VAD},
                 word_timestamps=True, no_repeat_ngram_size=self._no_repeat_ngram, repetition_penalty=self._repetition_penalty)
             return [Heard(x.text.strip(), tuple(HeardWord(w.word, float(w.probability)) for w in (x.words or ())),
@@ -213,14 +215,16 @@ def pasang_suara(app: FastAPI, toko: Toko, buat_pengenal: Callable[[], object] =
         menyalakan AI); tanpa AI hanya penjaga salinan-petunjuk yang berlaku."""
         cfg = Config()
         ai = getattr(app.state, "ai_cloud", None)
+        bahasa = toko.bahasa(sekolah_id) if sekolah_id else "id"            # bahasa ucapan dan daftar kata kasar mengikuti bahasa sekolah
+        daftar = words_path if bahasa == "id" else words_path.with_name(f"kata-kasar-{bahasa}.txt")
         if ai is None or not hasattr(ai, "pendengar"):
-            return Listener(cfg, words_path, pengenal.pastikan, sumber.buka, konfirmasi=KonfirmasiKata(ai, sekolah_id))
+            return Listener(cfg, daftar, pengenal.pastikan, sumber.buka, konfirmasi=KonfirmasiKata(ai, sekolah_id), language=bahasa)
         wadah: list[Listener] = []
         cari_kamera = getattr(app.state, "kamera_suara", None)
         p = ai.pendengar(sekolah_id, nama, kunci,
                          umumkan=lambda teks, note="", jenis="kata_kasar": bool(wadah) and wadah[0].umumkan(teks, note, jenis),
                          kamera=(lambda: cari_kamera(sekolah_id, kunci)) if cari_kamera is not None else None)
-        listener = Listener(cfg, words_path, pengenal.pastikan, sumber.buka, konfirmasi=p.konfirmasi, pendengar=p.dengar)
+        listener = Listener(cfg, daftar, pengenal.pastikan, sumber.buka, konfirmasi=p.konfirmasi, pendengar=p.dengar, language=bahasa)
         listener.tambah_penyadap(p.penyadap)
         wadah.append(listener)
         return listener

@@ -1171,8 +1171,13 @@ def build_listener(cfg: Config, clip_dir: Path | None = None, on_toggle=None) ->
         return WhisperRecognizer(MODEL_DIR, cfg.speech_threads, cfg.speech_no_repeat_ngram,
                                  cfg.speech_repetition_penalty, encoder_min_s=cfg.speech_encoder_min_s)
 
-    return Listener(cfg, WORDS_PATH, make_recognizer, open_mic,
-                    PredLog(DATA_DIR / "log", prefix="kata"), clip_dir, on_toggle)
+    import os
+    bahasa = os.environ.get("SAHABAT_BAHASA", "id").strip().lower()          # id (bawaan), en, zh, atau th: bahasa ucapan dan daftar kata kasar
+    if bahasa not in ("id", "en", "zh", "th"):
+        bahasa = "id"
+    daftar = WORDS_PATH if bahasa == "id" else WORDS_PATH.with_name(f"kata-kasar-{bahasa}.txt")
+    return Listener(cfg, daftar, make_recognizer, open_mic,
+                    PredLog(DATA_DIR / "log", prefix="kata"), clip_dir, on_toggle, language=bahasa)
 
 
 def dev_app() -> FastAPI:

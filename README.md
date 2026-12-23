@@ -335,7 +335,7 @@ ISPO-PROYEK/
 ├── Mulai SAHABAT.bat              Menjalankan aplikasi (dan persiapan pertama)
 ├── Mulai SAHABAT (rekam uji).bat  Mode uji dengan perekaman video
 ├── Mulai SAHABAT (rekam kegiatan biasa).bat  Rekam kegiatan biasa untuk alarm keliru per jam
-├── kata-kasar.txt                 Daftar kata untuk peringatan kata kasar
+├── kata-kasar.txt                 Daftar kata untuk peringatan kata kasar (Indonesia); kata-kasar-en/zh/th.txt: Inggris, Mandarin, Thai
 ├── sahabat/                       Kode aplikasi dan halaman layar guru (sahabat/web)
 ├── models/                        Model pose YOLO11n (OpenVINO) dan penilai jatuh/kekerasan
 ├── latih/                         Alat ekstraksi pose, pelatihan, dan pengukuran model

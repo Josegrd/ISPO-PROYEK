@@ -25,7 +25,7 @@ from .mic import Mic
 from .predlog import PredLog
 from .speech import Recognizer, Verdict, judge
 from .utterance import Segmenter
-from .words import build_prompt, censor, load_words
+from .words import BAHASA_KATA, build_prompt, censor, load_words
 
 STATUS_LABEL: dict[str, str] = {
     "hidup": "Kata kasar: HIDUP",
@@ -57,14 +57,15 @@ class Listener:
                  clip_dir: Path | None = None, on_toggle: Callable[[bool], None] | None = None,
                  clock: Callable[[], float] = time.monotonic, wall: Callable[[], float] = time.time,
                  retry_s: float = 2.0, konfirmasi: Callable[[np.ndarray, Verdict], Verdict] | None = None,
-                 pendengar: Callable[[np.ndarray, Verdict], None] | None = None) -> None:
+                 pendengar: Callable[[np.ndarray, Verdict], None] | None = None, language: str = "id") -> None:
         self.cfg = cfg
+        self.language = language if language in BAHASA_KATA else "id"       # bahasa ucapan dan daftar kata kasar (id, en, zh, th)
         self._konfirmasi = konfirmasi          # pemeriksa kedua atas ucapan yang memuat kata kasar; None = langsung diumumkan
-        self._pendengar = pendengar            # menerima SETIAP ucapan yang dikenali (int16 + putusan), mis. AI pendengar di cloud
+        self._pendengar = pendengar            # menerima SETIAP ucapan yang dikenali (int16 + putusan), mis. pemeriksa pendengar di cloud
         self._notice_note = ""
         self._notice_jenis = "kata_kasar"
-        self.words = load_words(words_path)
-        self.prompt = build_prompt(self.words, cfg.words_prompt_limit)
+        self.words = load_words(words_path, self.language)
+        self.prompt = build_prompt(self.words, cfg.words_prompt_limit, self.language)
         self.log = log
         self.clip_dir = Path(clip_dir) if clip_dir is not None else None   # hanya diisi di mode rekam uji
         self.retry_s = retry_s
@@ -103,7 +104,7 @@ class Listener:
                                self._notice_jenis)
 
     def umumkan(self, teks: str, note: str = "", jenis: str = "kata_kasar") -> bool:
-        """Peringatan yang diputuskan pihak lain (AI pendengar), mis. ejekan tanpa kata terdaftar atau teriakan minta tolong.
+        """Peringatan yang diputuskan pihak lain (pemeriksa pendengar), mis. ejekan tanpa kata terdaftar atau teriakan minta tolong.
         Diabaikan bila pendengar dimatikan. True bila diumumkan."""
         with self._lock:
             if not self._enabled:
@@ -164,8 +165,10 @@ class Listener:
             return Verdict((), "tidak_tersedia", "")
         pcm = np.asarray(utterance, dtype=np.int16)
         try:
-            verdict = judge(recognizer.transcribe(pcm.astype(np.float32) / 32768.0, self.prompt), self.words, self.cfg,
-                            seconds=len(pcm) / RATE)
+            audio = pcm.astype(np.float32) / 32768.0
+            # Indonesia: pemanggilan seperti dulu (pengenal tiruan di tes tidak mengenal parameter bahasa); bahasa lain memberi tahu pengenal
+            heard = recognizer.transcribe(audio, self.prompt) if self.language == "id" else recognizer.transcribe(audio, self.prompt, language=self.language)
+            verdict = judge(heard, self.words, self.cfg, seconds=len(pcm) / RATE, lang=self.language)
         except Exception:                                  # satu ucapan gagal: lewati, tetap mendengarkan
             self._report("pengenal ucapan")
             verdict = Verdict((), "galat", "")
@@ -194,8 +197,8 @@ class Listener:
         if self._pendengar is not None and verdict.reason != "galat":
             try:
                 self._pendengar(pcm, verdict)
-            except Exception:                              # AI pendengar tidak boleh mengganggu peringatan kata kasar
-                self._report("pendengar AI")
+            except Exception:                              # pemeriksa pendengar tidak boleh mengganggu peringatan kata kasar
+                self._report("pendengar pemeriksa")
         return verdict
 
     def _ensure_recognizer(self) -> Recognizer | None:

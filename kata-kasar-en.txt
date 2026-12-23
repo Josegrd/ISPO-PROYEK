@@ -1,0 +1,128 @@
+# Bad-word list for Sahabat Sekolah, English (schools in the UK, US, Australia, Singapore, and other English-speaking countries).
+# One word per line, letters a-z only. Lines starting with # are notes and are ignored.
+# Only the first 40 words are given to the speech recogniser as spelling hints, so the "Core" block below deliberately holds the 40
+# most common words. Do not insert lines into it. Other spellings and forms are separate lines. Duplicates are taken once.
+# Matching is strict: the exact word, or the word with a stretched letter (fuuuck, assss). No suffix or "similar word" matching, so
+# list the forms you want (fucking, fucked). The checker (second opinion) filters jokes and quotations before an alert is shown.
+# Changes to this file are read after the service restarts.
+
+# --- Core (first 40 words = hints for the speech recogniser) ---
+fuck
+fucking
+fucked
+fucker
+fuckers
+motherfucker
+shit
+shitty
+bullshit
+bitch
+bitches
+bastard
+asshole
+assholes
+arsehole
+dumbass
+jackass
+dick
+dickhead
+cock
+pussy
+cunt
+slut
+whore
+douchebag
+prick
+twat
+wanker
+bollocks
+idiot
+moron
+retard
+retarded
+loser
+freak
+weirdo
+ass
+goddamn
+wtf
+stfu
+
+# --- Insults and put-downs ---
+idiots
+imbecile
+retards
+losers
+dumbasses
+fatso
+shithead
+shitface
+dipshit
+bellend
+tosser
+knobhead
+scumbag
+slag
+skank
+hoe
+thot
+creep
+dork
+numbnuts
+jerkoff
+jackoff
+
+# --- Profanity, other forms ---
+fuckin
+fuckup
+fuckoff
+fuckface
+fuckhead
+motherfucking
+motherfuckers
+mofo
+shitting
+shits
+pissoff
+bitchy
+bitching
+sonofabitch
+asshat
+asswipe
+butthole
+dickwad
+cocksucker
+cocksuckers
+blowjob
+handjob
+jerk
+wankers
+tits
+dildo
+
+# --- Slurs (listed so that targeted abuse is noticed) ---
+nigger
+niggers
+nigga
+niggas
+faggot
+faggots
+fag
+fags
+dyke
+tranny
+chink
+spic
+kike
+gook
+paki
+wetback
+beaner
+raghead
+cripple
+spaz
+spastic
+
+# --- Threats and self-harm taunts (single words) ---
+kys
+killyourself
