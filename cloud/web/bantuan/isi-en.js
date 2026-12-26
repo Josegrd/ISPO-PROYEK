@@ -75,7 +75,7 @@
       ["Save and use", "Press **Simpan** (Save), then **Pakai** (Use). The camera password is saved encrypted on the laptop and is never shown.", "One brand failing? Try another channel, turn off Substream, or use **Alamat lengkap** from the camera's own app."],
     ] },
     "penyambung": { j: "Installing the CCTV Connector", r: "A small bridge from school CCTV to the website.", s: [
-      ["Download the package", "On the website, open **Menu**, then press **Unduh program Penyambung** (Download the Connector). You get one ZIP made just for your school's account.", "The ZIP works for 24 hours and for one computer only. If it expires, download again.", "Don't share the ZIP with anyone."],
+      ["Download the package", "On the website, press **Kamera** (Camera), then press **Unduh untuk Windows** (Download for Windows, or Mac, or Linux) to match the school computer. You get one ZIP made just for your school's account.", "The ZIP works for 24 hours and for one computer only. If it expires, download again.", "Don't share the ZIP with anyone."],
       ["Extract and click Mulai Penyambung", "Extract the ZIP, then double-click **Mulai Penyambung**. On Mac: right-click, then **Open** (first time only). The first time it sets itself up, about 5–15 minutes.", "The computer must be on the same network as the CCTV and stay on during school hours."],
       ["Connect the camera", "The Connector window opens in the browser and is already linked to your school's account. Click **Cari kamera** (Find cameras), press **Sambungkan** (Connect) on yours, enter the camera's username and password, then **Coba sambungkan dan simpan** (Try to connect and save)."],
       ["Back to the website", "On the website, press **Kamera**. The camera from the Connector shows up in the **Penyambung** list. Pick it, then press **Pakai kamera ini** (Use this camera)."],
@@ -88,7 +88,7 @@
       ["Crowded places", "In a crowded place, draw a **Zona** (Zone) so people walking by don't set off the alarm.", "Two busy cameras at the same time overload a laptop without a graphics card. See the topic **CCTV Mode**."],
     ] },
     "buka-di-hp": { j: "Opening it on a phone", r: "See the screen and hear alarms on a phone, over the same WiFi.", s: [
-      ["Turn on Local network", "On the SAHABAT laptop, press **HP / laptop lain** (Phone / other laptop), then turn on **Jaringan lokal** (Local network). A QR code and an access code appear.", "Settings can still only be changed from the SAHABAT laptop."],
+      ["Turn on Local network", "On the SAHABAT laptop, open **Menu**, press **HP / laptop lain** (Phone / other laptop), then turn on **Jaringan lokal** (Local network). A QR code and an access code appear.", "Settings can still only be changed from the SAHABAT laptop."],
       ["Scan the QR code", "Open the phone's camera and point it at the QR code. Tap the link that appears."],
       ["Or type the address", "Can't scan? Type the address shown on the laptop screen into the phone's browser, then enter the **access code**."],
       ["If it just keeps loading", "Three things are usually the cause:\n1. A red box **Windows Firewall is still blocking access**: press **Izinkan akses dari HP** (Allow access from phone), choose **Yes**. Once per laptop is enough. On Mac, if a question about “incoming connections” appears, choose **Allow**.\n2. The phone must use the **same** WiFi, not mobile data.\n3. Public WiFi (cafés, school guest WiFi) often blocks devices from talking to each other."],
@@ -107,7 +107,7 @@
     ] },
     "layar-utama": { j: "Getting to know the main screen", r: "The colored banner and the buttons on screen.", s: [
       ["The colored banner at the bottom", "The big banner at the bottom shows what's going on. Click the colors above to see what they mean.", "The banner also names the camera and the time, like `JATUH TERDETEKSI — Kelas 7B — 10.42.13`."],
-      ["Buttons in the top bar", "- **Perangkat** (Devices): choose camera, microphone, volume.\n- **Kamera** (Camera): add CCTV and CCTV Mode.\n- **Riwayat** (History): events and clips.\n- **Zona** (Zone): draw the guarded area.\n- **HP / laptop lain** (Phone / other laptop): open from another device.\n- **Senyap** (Silent): turn off the alarm sound."],
+      ["Buttons in the top bar and in the Menu", "The top bar is kept short on purpose:\n- **Perangkat** (Devices): choose camera, microphone, volume.\n- **Kamera** (Camera): add CCTV and CCTV Mode.\n- **Riwayat** (History): events and clips.\n- **Kata kasar** (Rude words): turn rude-word warnings on or off.\n- **Menu**: everything else is here: **Zona** (Zone), **Balik kiri-kanan** (Flip), **AI**, **Model**, **HP / laptop lain** (Phone / other laptop), and **Bantuan** (Help).\nWhen an alarm rings, **Sudah diperiksa** (Checked) and **Senyap** (Silent) also appear on the bottom banner."],
       ["Keyboard shortcuts", "**Space** = Sudah diperiksa (Checked). **M** = turn rude-word warnings on or off. **C** = flip the camera picture left-right."],
     ] },
     "alarm": { j: "When the alarm rings", r: "Stay calm, check first, then press Sudah diperiksa.", s: [
@@ -117,8 +117,8 @@
     ] },
     "zona": { j: "Drawing a watch zone", r: "So people walking by aren't judged.", s: [
       ["Why a zone?", "In a crowded place, people just passing can set off the alarm. With a zone, only people inside the area are judged."],
-      ["Draw the corners", "Press **Zona** (Zone), then click the corners of the area you guard, **at least 3 points**. Misclick? Press **Hapus titik terakhir** (Remove last point).", "People whose body center is outside the zone are not judged.", "Mark the zone's edge on the floor with tape so visitors don't step in by accident."],
-      ["On the website", "On the website, draw the zone with **Menu → Zona dan posisi** (Zone and position), on the camera that is currently open."],
+      ["Draw the corners", "Open **Menu**, press **Zona** (Zone), then click the corners of the area you guard, **at least 3 points**. Misclick? Press **Hapus titik terakhir** (Remove last point).", "People whose body center is outside the zone are not judged.", "Mark the zone's edge on the floor with tape so visitors don't step in by accident."],
+      ["On the website", "On the website, open **Menu**, press **Zona dan posisi** (Zone and position), then draw the zone on the camera that is currently open."],
     ] },
     "riwayat": { j: "History and evidence clips", r: "Look back at events calmly.", s: [
       ["Open History", "Press **Riwayat** (History). A red number means new events you haven't seen. When empty, it says “Belum ada kejadian tercatat” (No events recorded yet)."],

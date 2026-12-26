@@ -76,7 +76,7 @@
       ["Simpan dan pakai", "Tekan **Simpan**, lalu **Pakai**. Sandi kamera disimpan terenkripsi di laptop dan tidak pernah ditampilkan.", "Satu merek gagal? Coba channel lain, matikan Substream, atau pakai **Alamat lengkap** dari aplikasi kameranya."],
     ] },
     "penyambung": { j: "Memasang Penyambung CCTV", r: "Jembatan kecil dari CCTV sekolah ke situs.", s: [
-      ["Unduh paketnya", "Di situs, buka **Menu**, lalu tekan **Unduh program Penyambung**. Kamu mendapat satu berkas ZIP khusus untuk akun sekolahmu.", "ZIP berlaku 24 jam dan hanya untuk satu komputer. Kalau kedaluwarsa, unduh lagi.", "Jangan bagikan ZIP-nya ke orang lain."],
+      ["Unduh paketnya", "Di situs, tekan **Kamera**, lalu tekan **Unduh untuk Windows** (atau Mac, atau Linux) sesuai komputer sekolahnya. Kamu mendapat satu berkas ZIP khusus untuk akun sekolahmu.", "ZIP berlaku 24 jam dan hanya untuk satu komputer. Kalau kedaluwarsa, unduh lagi.", "Jangan bagikan ZIP-nya ke orang lain."],
       ["Ekstrak dan klik Mulai Penyambung", "Ekstrak ZIP, lalu klik dua kali **Mulai Penyambung**. Di Mac: klik kanan lalu **Open** (hanya pertama kali). Pertama kali, ia menyiapkan dirinya sendiri, sekitar 5–15 menit.", "Komputernya harus satu jaringan dengan CCTV dan menyala selama jam sekolah."],
       ["Sambungkan kameranya", "Jendela Penyambung terbuka di browser dan sudah tersambung ke akun sekolahmu. Klik **Cari kamera**, tekan **Sambungkan** di kameranya, isi nama pengguna dan sandi, lalu **Coba sambungkan dan simpan**."],
       ["Kembali ke situs", "Di situs, tekan **Kamera**. Kamera dari Penyambung muncul di daftar **Penyambung**. Pilih kameranya lalu tekan **Pakai kamera ini**."],
@@ -89,7 +89,7 @@
       ["Tempat ramai", "Di tempat ramai, gambar **Zona** supaya orang yang lewat tidak memicu alarm.", "Dua kamera yang ramai bersamaan membuat laptop tanpa kartu grafis kewalahan. Lihat topik **Mode CCTV**."],
     ] },
     "buka-di-hp": { j: "Membuka dari HP", r: "Lihat layar dan dengar alarm dari HP, lewat WiFi yang sama.", s: [
-      ["Nyalakan Jaringan lokal", "Di laptop SAHABAT, tekan **HP / laptop lain**, lalu nyalakan **Jaringan lokal**. Muncul kode QR dan kode akses.", "Pengaturan tetap hanya bisa diubah dari laptop SAHABAT."],
+      ["Nyalakan Jaringan lokal", "Di laptop SAHABAT, buka **Menu**, tekan **HP / laptop lain**, lalu nyalakan **Jaringan lokal**. Muncul kode QR dan kode akses.", "Pengaturan tetap hanya bisa diubah dari laptop SAHABAT."],
       ["Pindai kode QR", "Buka kamera HP dan arahkan ke kode QR. Ketuk tautan yang muncul."],
       ["Atau ketik alamatnya", "Tidak bisa memindai? Ketik alamat yang tertulis di layar laptop ke browser HP, lalu isi **kode akses**."],
       ["Kalau cuma memuat terus", "Ada tiga hal yang biasanya jadi penyebab:\n1. Kotak merah **Windows Firewall masih menutup akses**: tekan **Izinkan akses dari HP**, pilih **Ya**. Cukup sekali per laptop. Di Mac, kalau muncul pertanyaan soal “incoming connections”, pilih **Allow**.\n2. HP harus memakai WiFi yang **sama**, bukan data seluler.\n3. WiFi umum (kafe, tamu sekolah) sering memblokir sesama perangkat."],
@@ -108,7 +108,7 @@
     ] },
     "layar-utama": { j: "Mengenal layar utama", r: "Pita warna dan tombol-tombol di layar.", s: [
       ["Pita warna di bawah", "Pita besar di bawah layar memberi tahu keadaan. Klik warna-warna di atas untuk melihat artinya.", "Pita juga menyebut nama kamera dan jamnya, misalnya `JATUH TERDETEKSI — Kelas 7B — 10.42.13`."],
-      ["Tombol di bar atas", "- **Perangkat**: pilih kamera, mikrofon, volume.\n- **Kamera**: tambah CCTV dan Mode CCTV.\n- **Riwayat**: daftar kejadian dan klip.\n- **Zona**: gambar area yang dijaga.\n- **HP / laptop lain**: buka dari perangkat lain.\n- **Senyap**: matikan bunyi alarm."],
+      ["Tombol di bar atas dan di Menu", "Bar atas sengaja ringkas:\n- **Perangkat**: pilih kamera, mikrofon, volume.\n- **Kamera**: tambah CCTV dan Mode CCTV.\n- **Riwayat**: daftar kejadian dan klip.\n- **Kata kasar**: hidupkan atau matikan peringatan kata kasar.\n- **Menu**: sisanya ada di sini: **Zona**, **Balik kiri-kanan**, **AI**, **Model**, **HP / laptop lain**, dan **Bantuan**.\nSaat alarm, ada juga **Sudah diperiksa** dan **Senyap** di pita bawah."],
       ["Jalan pintas keyboard", "**Spasi** = Sudah diperiksa. **M** = hidup atau matikan peringatan kata kasar. **C** = balik kiri-kanan gambar kamera."],
     ] },
     "alarm": { j: "Kalau alarm berbunyi", r: "Tenang, periksa dulu, lalu tekan Sudah diperiksa.", s: [
@@ -118,8 +118,8 @@
     ] },
     "zona": { j: "Menggambar zona pantau", r: "Supaya orang yang lewat tidak ikut dinilai.", s: [
       ["Kenapa zona?", "Di tempat ramai, orang yang cuma lewat bisa memicu alarm. Dengan zona, hanya orang di dalam area yang dinilai."],
-      ["Gambar sudut-sudutnya", "Tekan **Zona**, lalu klik sudut-sudut area yang kamu jaga, **minimal 3 titik**. Salah klik? Tekan **Hapus titik terakhir**.", "Orang yang titik tengah badannya ada di luar zona tidak dinilai.", "Tandai batas zona di lantai dengan lakban supaya pengunjung tidak masuk tanpa sengaja."],
-      ["Di situs", "Di situs, zona digambar lewat **Menu → Zona dan posisi**, pada kamera yang sedang dibuka."],
+      ["Gambar sudut-sudutnya", "Buka **Menu**, tekan **Zona**, lalu klik sudut-sudut area yang kamu jaga, **minimal 3 titik**. Salah klik? Tekan **Hapus titik terakhir**.", "Orang yang titik tengah badannya ada di luar zona tidak dinilai.", "Tandai batas zona di lantai dengan lakban supaya pengunjung tidak masuk tanpa sengaja."],
+      ["Di situs", "Di situs, buka **Menu**, tekan **Zona dan posisi**, lalu gambar zonanya pada kamera yang sedang dibuka."],
     ] },
     "riwayat": { j: "Riwayat dan klip bukti", r: "Melihat ulang kejadian dengan tenang.", s: [
       ["Buka Riwayat", "Tekan **Riwayat**. Angka merah artinya ada kejadian baru yang belum kamu lihat. Kalau kosong, tulisannya “Belum ada kejadian tercatat”."],
