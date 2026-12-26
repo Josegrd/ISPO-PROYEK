@@ -41,7 +41,7 @@ from .hub import Hub
 from .lingkup import awali, urai
 from .pemicu_sensor import PemicuSensor, StatusSensor, kunci_sah
 from .rekam_suara import CincinSuara
-from .sesi_kamera import SesiKamera, buat_riwayat, catat_kata_kasar
+from .sesi_kamera import FPS_CLOUD, SesiKamera, buat_riwayat, catat_kata_kasar
 from .store import Toko
 
 IDLE_S = 60.0
@@ -209,8 +209,9 @@ def engine_nyata(riwayat, kamera: tuple[str, str] = ("", "")):
     """Mesin sungguhan. Model pose diambil dari cadangan yang sudah dipanaskan (lihat CadanganPose)."""
     from sahabat.config import Config
     from sahabat.engine import Engine
+    from .sesi_kamera import config_laju
     models = model_kamera("dada")
-    return Engine(Config(), None, CADANGAN_POSE.ambil(), riwayat=riwayat, violence_model=models.violence, fall_model=models.fall,
+    return Engine(config_laju(Config(), FPS_CLOUD), None, CADANGAN_POSE.ambil(), riwayat=riwayat, violence_model=models.violence, fall_model=models.fall,
                   kamera=kamera)
 
 
@@ -492,7 +493,7 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
             hub.daftar_terlewat(sekolah_id, kunci, lambda sesi=sesi: run_in_threadpool(sesi.simpan_terlewat))
             await ws.send_json({"ok": True, "sekolah": pengaturan["nama"], "klip": pengaturan["unggah_klip"],
                                 "samarkan": pengaturan["samarkan_klip"], "tulang": [list(e) for e in SKELETON_EDGES],
-                                "kunci": kunci})
+                                "kunci": kunci, "fps": FPS_CLOUD})        # browser mengirim frame dengan laju ini
             print(f"[kamera] sesi browser dimulai: sekolah {sekolah_id}, aktif {kapasitas.aktif()}", flush=True)
             while True:
                 pesan = await asyncio.wait_for(ws.receive(), IDLE_S)

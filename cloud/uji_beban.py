@@ -17,6 +17,7 @@ import argparse
 import json
 import multiprocessing as mp
 import os
+import threading
 import time
 
 from sahabat.autotune import pipeline_fps
@@ -88,18 +89,58 @@ def jalankan(n: int, inti: list[int], imgsz: int, detik: float) -> list[float]:
     return hasil
 
 
+def _kerja_thread(inti, imgsz: int, detik: float, siap: threading.Barrier, mulai: threading.Barrier, hasil: list, idx: int) -> None:
+    """Satu kamera sebagai THREAD dalam satu proses, seperti server sungguhan (tiap sesi punya YoloPose sendiri). Di Linux afinitas thread
+    dipasang SEBELUM model dibuat, sehingga OpenVINO menghitung dan menyematkan thread kerjanya hanya pada kelompok inti ini."""
+    import numpy as np
+    if inti and hasattr(os, "sched_setaffinity"):
+        os.sched_setaffinity(0, set(inti))
+    from sahabat.pose import YoloPose
+    pose = YoloPose(imgsz)
+    frame = (np.random.default_rng(idx).random((480, 640, 3)) * 255).astype(np.uint8)
+    for _ in range(3):
+        pose.detect(frame)
+    siap.wait(300)
+    mulai.wait(300)
+    n, t0 = 0, time.perf_counter()
+    while time.perf_counter() - t0 < detik:
+        pose.detect(frame)
+        n += 1
+    hasil[idx] = n / (time.perf_counter() - t0)
+
+
+def jalankan_satu_proses(n: int, inti: list[int], imgsz: int, detik: float, kelompok: bool) -> list[float]:
+    """Meniru produksi: n kamera dalam SATU proses. kelompok=False: semua thread bebas memakai semua inti (perilaku sekarang);
+    kelompok=True: tiap kamera dibatasi ke kelompok inti miliknya sendiri."""
+    grup = bagi_inti(inti, n) if kelompok else [None] * n
+    hasil = [0.0] * n
+    siap, mulai = threading.Barrier(n), threading.Barrier(n)
+    ts = [threading.Thread(target=_kerja_thread, args=(grup[i], imgsz, detik, siap, mulai, hasil, i)) for i in range(n)]
+    for th in ts:
+        th.start()
+    for th in ts:
+        th.join()
+    return hasil
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--maks", type=int, default=4)
     parser.add_argument("--detik", type=float, default=20.0)
     parser.add_argument("--imgsz", type=int, default=416)
     parser.add_argument("--target", type=float, default=5.0, help="penilaian per detik minimal tiap kamera")
+    parser.add_argument("--mode", choices=("proses", "satu-proses", "satu-proses-kelompok"), default="proses",
+                        help="proses: satu proses per kamera dipasangkan ke inti (bawaan lama); satu-proses: semua kamera di satu proses seperti "
+                             "server sungguhan; satu-proses-kelompok: sama, tetapi tiap kamera dibatasi ke kelompok intinya sendiri")
     args = parser.parse_args(argv)
     inti = sorted(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else list(range(os.cpu_count() or 1))
-    print(f"Inti tersedia: {len(inti)}; resolusi {args.imgsz}; target {args.target:g} penilaian/detik/kamera", flush=True)
+    print(f"Inti tersedia: {len(inti)}; resolusi {args.imgsz}; target {args.target:g} penilaian/detik/kamera; mode {args.mode}", flush=True)
     hasil = []
     for n in range(1, args.maks + 1):
-        laju = jalankan(n, inti, args.imgsz, args.detik)
+        if args.mode == "proses":
+            laju = jalankan(n, inti, args.imgsz, args.detik)
+        else:
+            laju = jalankan_satu_proses(n, inti, args.imgsz, args.detik, kelompok=args.mode.endswith("kelompok"))
         r = ringkas(laju, args.target)
         hasil.append(r)
         print(json.dumps(r), flush=True)

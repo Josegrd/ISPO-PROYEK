@@ -55,8 +55,8 @@ cadang: ## salin cadangan basis data ke cadangan/cloud-TANGGAL.db
 	$(COMPOSE) cp cloud:/data/cadangan.db cadangan/cloud-$$(date +%F).db
 	@chmod 600 cadangan/*.db && ls -l cadangan
 
-uji-beban: ## ukur berapa kamera muat di server ini (batas CPU sama dengan layanan; MAKS=8 bawaan)
-	$(COMPOSE) run --rm --no-deps -e SAHABAT_CLOUD_PEMROSES=0 cloud python -m cloud.uji_beban --maks $(or $(MAKS),8) --detik 20
+uji-beban: ## ukur berapa kamera muat di server ini (batas CPU sama dengan layanan; MAKS=8 bawaan; MODE=satu-proses atau satu-proses-kelompok meniru server)
+	$(COMPOSE) run --rm --no-deps -e SAHABAT_CLOUD_PEMROSES=0 cloud python -m cloud.uji_beban --maks $(or $(MAKS),8) --detik 20 --mode $(or $(MODE),proses)
 
 superadmin: ## jadikan akun yang sudah ada superadmin: make superadmin EMAIL=nama@sekolah.id
 	@test -n "$(EMAIL)" || { echo 'Pakai: make superadmin EMAIL=nama@sekolah.id'; exit 1; }

@@ -211,6 +211,14 @@ dan diunduh CSV), Akun sekolah (ubah nama, nonaktifkan, hapus dengan mengetik na
   (bawaan 6, per akun) di `.env`. Setelah VPS dipasang, ukur dengan `make uji-beban`: alat itu menunjukkan berapa kamera yang masih
   mencapai target (bawaan 5 penilaian per detik tiap kamera); isi batas sesuai hasilnya, atau tambah CPU. `make uji-beban MAKS=12`
   mencoba sampai 12 kamera.
+- **Laju penilaian per kamera (FPS):** `SAHABAT_CLOUD_FPS` (bawaan 15, boleh 5-30). Browser mengikuti angka yang diumumkan server saat sambung, dan
+  konfirmasi alarm (jatuh 3 dari 5, kekerasan 6 dari 10, dilatih pada 10 Hz) ikut diskalakan supaya lamanya tetap sama. Angka ini hanya BATAS ATAS:
+  kapasitas server dibagi semua kamera yang menyala, jadi kalau FPS di layar (chip FPS) lebih rendah dari ini, servernya sudah penuh. Cek dulu angka
+  "proses server / jeda jaringan" di chip: proses besar (mis. di atas 80 ms) = CPU server kewalahan. Cara menambah laju, berurutan dari yang termurah:
+  (1) `make uji-beban` untuk tahu kapasitas sebenarnya; (2) kurangi kamera yang menyala serentak (`SAHABAT_CLOUD_MAKS_KAMERA`); (3)
+  tambah `SAHABAT_CPUS`. Ukuran masukan model (`SAHABAT_CLOUD_IMGSZ`) sengaja dibiarkan 416: menurunkannya membuat orang yang jauh kurang terdeteksi.
+- **Thread inferensi:** kuota `cpus` Docker tidak membatasi jumlah inti yang dilihat OpenVINO, sehingga thread saling menunggu dan laju anjlok.
+  Saat menyala, server membaca kuota cgroup dan membatasi thread sebanyak itu (log: `[cpu] thread inferensi: N`). `SAHABAT_CLOUD_CPU=<n>` memaksa angkanya.
 
 ## 8. Mengaktifkan kamera lewat browser (opsional, butuh paket penuh)
 Fitur ini menjalankan YOLO di server, jadi butuh lingkungan Python penuh (torch CPU, OpenVINO, ultralytics), bukan yang ringan.

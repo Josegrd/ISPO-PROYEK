@@ -5,7 +5,9 @@
   "use strict";
   const $ = (id) => document.getElementById(id);
   const TOKEN_KEY = "sahabat-token", KAMERA_KEY = "sahabat-kamera-id";
-  const FRAME_MS = 100;                                   // sasaran 10 frame per detik
+  let FRAME_MS = 100;                                     // jarak antar frame; diganti dari laju yang diumumkan server saat sambung (SAHABAT_CLOUD_FPS)
+  // laju dari server: 5 sampai 30 per detik; angka lain diabaikan (tetap 10)
+  const aturLaju = (fps) => { if (typeof fps === "number" && fps >= 5 && fps <= 30) FRAME_MS = Math.round(1000 / fps); };
   const TERTUNDA_MAKS = 3;                                // frame yang boleh terkirim tanpa jawaban: jarak jauh ke server tidak lagi membatasi laju (sama dengan Penyambung CCTV)
   const WARNA = { green: "#34c759", red: "#ff3b30", gray: "#a0a0a0", out: "#7d7d7d" };     // sama dengan warna di mesin
   const TINGKAT = { kamera_terputus: 0, aman: 1, tidak_dinilai: 2, jatuh: 3, kekerasan: 4 };
@@ -507,7 +509,7 @@
       return;
     }
     if (!siap) {
-      siap = true; kunciSendiri = d.kunci || ""; tulang = d.tulang || [];
+      siap = true; kunciSendiri = d.kunci || ""; tulang = d.tulang || []; aturLaju(d.fps);
       galatServer = d.klip ? "Terhubung. Klip kejadian disimpan" + " (apa adanya, sebagai barang bukti)." : "Terhubung. Klip tidak disimpan.";
       perbaruiTampilan(); tertunda = 0; kirimFrame();
       setTimeout(() => { if (jalan) { galatServer = ""; perbaruiTampilan(); } }, 4000);
@@ -645,7 +647,7 @@
       if (d.ack !== undefined) return;
       if (d.ok === false && d.error && !t.kunci) { kabari(`${nama}: ${d.error}`); lepasKamera(deviceId); return; }
       if (!t.kunci) {
-        t.kunci = d.kunci || ""; if (d.tulang) tulang = d.tulang;
+        t.kunci = d.kunci || ""; if (d.tulang) tulang = d.tulang; aturLaju(d.fps);
         sumber.set(t.kunci, { nama, jenis: "browser", status: null });
         perbaruiTampilan(); renderTambahan(); kirimTambahan(t); return;
       }

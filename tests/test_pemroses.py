@@ -97,6 +97,7 @@ def test_frames_become_status_and_ack_is_answered(lingkungan):
         assert hello.pop("kunci").startswith("browser:")                    # supaya halaman tidak memproses statusnya dua kali
         tulang = hello.pop("tulang")                                       # sambungan titik tubuh untuk digambar di layar
         assert len(tulang) == 12 and all(len(e) == 2 for e in tulang)
+        assert 5 <= hello.pop("fps") <= 30                                  # laju penilaian yang diumumkan ke browser (SAHABAT_CLOUD_FPS)
         assert hello == {"ok": True, "sekolah": "SMP 29", "klip": False, "samarkan": False}      # klip mati bawaan; bila hidup: barang bukti apa adanya
         ws.send_bytes(jpeg())
         status = ws.receive_json()

@@ -10,6 +10,9 @@ RiwayatSamar tetap ada untuk dipakai bila kebijakan berubah, tetapi tidak dipaka
 """
 from __future__ import annotations
 
+import dataclasses
+import math
+import os
 import queue
 import time
 from pathlib import Path
@@ -27,7 +30,33 @@ from .store import CloudError, Toko
 MAKS_JPEG_BYTE = 300 * 1024
 MAKS_SISI_MASUK = 1920          # gambar lebih besar ditolak
 LEBAR_KERJA = 960               # gambar lebih lebar diperkecil sebelum dinilai
-MIN_ANTAR_S = 0.08              # frame yang datang lebih rapat dari ini dilewati (klien tidak boleh membanjiri server)
+
+
+def fps_cloud(env=None) -> float:
+    """Laju penilaian per kamera di cloud (SAHABAT_CLOUD_FPS): 15 bawaan, dibatasi 5 sampai 30. Browser mengikuti angka ini (dikirim saat sambung);
+    bila server tidak sanggup, laju turun sendiri karena frame berikutnya baru dikirim setelah jawaban datang."""
+    try:
+        n = float((os.environ if env is None else env).get("SAHABAT_CLOUD_FPS", "15"))
+    except ValueError:
+        return 15.0
+    return min(30.0, max(5.0, n))
+
+
+FPS_CLOUD = fps_cloud()
+MIN_ANTAR_S = 0.8 / FPS_CLOUD   # frame yang datang lebih rapat dari ini dilewati (klien tidak boleh membanjiri server)
+
+
+def config_laju(cfg, fps: float):
+    """Config untuk laju `fps`. Konfirmasi alarm dihitung dalam JUMLAH penilaian (jatuh 3 dari 5, kekerasan 6 dari 10, dilatih pada 10 Hz), jadi
+    jumlahnya ikut diskalakan supaya lamanya tetap sama; kalau tidak, alarm cukup menyala dalam waktu lebih pendek dan alarm keliru bertambah.
+    k dibulatkan ke atas (tidak lebih longgar), n ke terdekat. Parameter berbasis detik tidak disentuh."""
+    if abs(fps - 10.0) < 1e-9:
+        return cfg
+    f = fps / 10.0
+    return dataclasses.replace(cfg, rate_hz=fps, confirm_k=math.ceil(cfg.confirm_k * f), confirm_n=round(cfg.confirm_n * f),
+                               fall_confirm_k=math.ceil(cfg.fall_confirm_k * f), fall_confirm_n=round(cfg.fall_confirm_n * f))
+
+
 TINGKAT = "kepala"
 SEBELUM_TERLEWAT_S, SESUDAH_TERLEWAT_S, JEDA_TERLEWAT_S = 30.0, 3.0, 10.0
 ALARM_OTOMATIS_S = 5.0          # bila sekolah memilih: alarm kembali normal sendiri sesudah sekian detik

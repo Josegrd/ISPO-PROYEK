@@ -62,6 +62,8 @@ def bangun(env=None):
     from .ruview import RelayRuView                           # relay paket papan ESP32 ke server RuView; mati bila env tidak diisi
     app.state.ruview = RelayRuView.dari_env(env)
     if env.get("SAHABAT_CLOUD_PEMROSES") == "1":           # kamera lewat browser: butuh paket penuh (requirements.lock)
+        from . import cpu
+        print(f"[cpu] thread inferensi: {cpu.batasi()} (kuota kontainer; SAHABAT_CLOUD_CPU memaksa)", flush=True)   # sebelum OpenVINO/PyTorch dimuat
         from .pemroses import Kapasitas, pasang_kamera
         from . import pemroses
         from .belajar import PenjadwalBelajar, siapkan_folder_model     # belajar di latar: model di volume data, latih tiap malam
