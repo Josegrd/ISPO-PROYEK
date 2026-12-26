@@ -369,3 +369,9 @@ class SesiKamera:
                 fn()
             except Exception:
                 pass
+        pose = getattr(self.engine, "pose", None)
+        if callable(getattr(pose, "tutup", None)):
+            try:
+                pose.tutup()                               # proses pekerja pose (SAHABAT_CLOUD_POSE_PROSES=1) berhenti bersama sesinya
+            except Exception:
+                pass

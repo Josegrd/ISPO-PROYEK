@@ -219,6 +219,12 @@ dan diunduh CSV), Akun sekolah (ubah nama, nonaktifkan, hapus dengan mengetik na
   tambah `SAHABAT_CPUS`. Ukuran masukan model (`SAHABAT_CLOUD_IMGSZ`) sengaja dibiarkan 416: menurunkannya membuat orang yang jauh kurang terdeteksi.
 - **Thread inferensi:** kuota `cpus` Docker tidak membatasi jumlah inti yang dilihat OpenVINO, sehingga thread saling menunggu dan laju anjlok.
   Saat menyala, server membaca kuota cgroup dan membatasi thread sebanyak itu (log: `[cpu] thread inferensi: N`). `SAHABAT_CLOUD_CPU=<n>` memaksa angkanya.
+- **Pose per kamera di proses sendiri (`SAHABAT_CLOUD_POSE_PROSES=1`, bawaan mati):** uji beban VPS 8 vCPU menunjukkan semua model dalam SATU proses hanya
+  15-21 penilaian/detik total, sedangkan satu proses per kamera 43-63 (OpenVINO berbagi satu kolam thread dalam proses). Dengan saklar ini tiap sesi kamera
+  memakai proses pekerja sendiri yang dipasangkan ke kelompok inti miliknya (`cloud/pose_proses.py`); memori naik sekitar 0,5-1 GB per kamera dan kamera baru
+  butuh waktu memuat model (model cadangan disiapkan lebih dulu). Cara memakainya: ubah `.env`, `docker compose up -d cloud`, lalu bandingkan angka chip FPS
+  sebelum dan sesudah. Kembali ke perilaku lama cukup dengan menghapus baris itu. Ukur bersih dengan `docker compose stop cloud` lalu `make uji-beban`
+  (mode `proses` = gambaran target saklar ini; mode `satu-proses` = perilaku bawaan).
 
 ## 8. Mengaktifkan kamera lewat browser (opsional, butuh paket penuh)
 Fitur ini menjalankan YOLO di server, jadi butuh lingkungan Python penuh (torch CPU, OpenVINO, ultralytics), bukan yang ringan.

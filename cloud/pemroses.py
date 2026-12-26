@@ -192,11 +192,36 @@ def ukuran_pose(env=None) -> int:
     return n if n in (320, 416, 480) else 416
 
 
+_PENGATUR_INTI: list = []                       # satu PengaturInti untuk seluruh server (dibuat saat pertama dipakai)
+
+
+def pose_proses_aktif(env=None) -> bool:
+    """SAHABAT_CLOUD_POSE_PROSES=1: tiap kamera memakai proses pekerja sendiri (lihat pose_proses.py). Bawaan mati sampai terukur di server."""
+    return (os.environ if env is None else env).get("SAHABAT_CLOUD_POSE_PROSES", "") == "1"
+
+
+def _pengatur_inti():
+    """Pembagi inti untuk pekerja pose: sebanyak batas kamera + 1 (satu untuk model cadangan). Tanpa afinitas CPU (macOS) tidak ada pembagian."""
+    if not _PENGATUR_INTI:
+        from .pose_proses import PengaturInti
+        try:
+            inti = sorted(os.sched_getaffinity(0))
+            maks = int(os.environ.get("SAHABAT_CLOUD_MAKS_KAMERA", "3"))
+            _PENGATUR_INTI.append(PengaturInti(inti, maks + 1))
+        except (AttributeError, ValueError):
+            _PENGATUR_INTI.append(None)
+    return _PENGATUR_INTI[0]
+
+
 def pose_hangat():
     """YOLO pose yang sudah menilai satu gambar kosong (OpenVINO siap), dengan pelacak dikosongkan lagi."""
     import numpy as np
     from sahabat.pose import YoloPose
-    pose = YoloPose(ukuran_pose())
+    if pose_proses_aktif():
+        from .pose_proses import PoseProses
+        pose = PoseProses(ukuran_pose(), _pengatur_inti())
+    else:
+        pose = YoloPose(ukuran_pose())
     pose.detect(np.zeros((360, 640, 3), dtype=np.uint8))
     pose.reset()
     return pose

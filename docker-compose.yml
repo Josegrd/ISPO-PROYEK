@@ -38,6 +38,7 @@ services:
       SAHABAT_AI_BATAS_TOTAL: ${SAHABAT_AI_BATAS_TOTAL:-}      # panggilan gambar seluruh server per hari; kosong/0 = tanpa batas
       SAHABAT_AI_BATAS_KATA_SEKOLAH: ${SAHABAT_AI_BATAS_KATA_SEKOLAH:-}  # penilaian teks kata kasar per sekolah per hari; kosong/0 = tanpa batas
       SAHABAT_CLOUD_FPS: ${SAHABAT_CLOUD_FPS:-15}                       # laju penilaian per kamera (5-30); turun sendiri bila server tidak sanggup. Konfirmasi alarm ikut diskalakan
+      SAHABAT_CLOUD_POSE_PROSES: ${SAHABAT_CLOUD_POSE_PROSES:-0}     # 1 = model pose tiap kamera di proses sendiri (jauh lebih cepat di VPS multi-inti; lihat cloud/pose_proses.py)
       SAHABAT_CLOUD_CPU: ${SAHABAT_CLOUD_CPU:-}                         # jumlah thread inferensi; kosong = otomatis dari kuota cpus kontainer
       SAHABAT_CLOUD_IMGSZ: ${SAHABAT_CLOUD_IMGSZ:-416}                 # ukuran masukan model pose: 320 lebih cepat (kurang teliti pada orang jauh), 416 bawaan, 480 lebih teliti
       SAHABAT_CLOUD_MAKS_KAMERA: ${SAHABAT_CLOUD_MAKS_KAMERA:-16}          # kamera yang dinilai serentak, seluruh server (ukur dengan make uji-beban)
