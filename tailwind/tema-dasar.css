@@ -113,8 +113,8 @@ body[data-bar="jatuh"] #bar-text::before, body[data-bar="kekerasan"] #bar-text::
 #start-layer p, #sambutan p { color: var(--ink-2); font-size: 2.4vh; line-height: 1.55; font-weight: 500; }
 #start-layer .hint { color: var(--ink-2); font-size: 2vh; }
 button#start, button#sambutan-mulai { font-size: 3.6vh; padding: 2vh 5vw; border-radius: 999px; margin: 1.4vh 0; }
-#start-devices, #sambutan-keluar { background: var(--putih); color: var(--ink); border: 2px solid var(--ink); box-shadow: 0 3px 0 var(--ink); border-radius: 999px; padding: 1.2vh 2.2vw; font-size: 2.2vh; }
-#start-devices:hover, #sambutan-keluar:hover { background: var(--kuning-muda); }
+#start-devices, #start-bantuan, #sambutan-keluar { background: var(--putih); color: var(--ink); border: 2px solid var(--ink); box-shadow: 0 3px 0 var(--ink); border-radius: 999px; padding: 1.2vh 2.2vw; font-size: 2.2vh; }
+#start-devices:hover, #start-bantuan:hover, #sambutan-keluar:hover { background: var(--kuning-muda); }
 #form-masuk, #mulai-kartu {
   background: var(--kertas); color: var(--ink); border: 3px solid var(--ink); border-radius: 24px; box-shadow: 0 6px 0 var(--ink);
 }
@@ -324,7 +324,7 @@ body:not([data-layar]) #mark { top: calc(2vh + 146px); }
   #start-layer h1, #sambutan h1 { font-size: clamp(22px, 7vh, 40px); }
   #start-layer p, #sambutan p { font-size: clamp(13px, 4vh, 18px); }
   button#start, button#sambutan-mulai { font-size: clamp(16px, 6vh, 26px); padding: 1.4vh 6vw; }
-  #start-devices, #sambutan-keluar { font-size: clamp(12px, 4vh, 16px); }
+  #start-devices, #start-bantuan, #sambutan-keluar { font-size: clamp(12px, 4vh, 16px); }
 }
 @media (min-width: 1800px) {
   :is(#kamera-dialog, #device-dialog, #lan-dialog, #sensor-dialog) { font-size: 19px; }

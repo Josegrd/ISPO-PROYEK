@@ -288,4 +288,5 @@ body[data-layar] #top-row > * { scroll-snap-align: none; }
 .menu-baris .bhs-daftar { left: 0; right: 0; }
 #menu-samping #ai-chip { display: inline-block; margin: 14px 0 0; padding: 6px 14px; border: 2px solid var(--k-ink); border-radius: 999px; background: var(--k-putih); font-size: 13px; font-weight: 700; cursor: pointer; }
 #menu-samping #ai-chip[hidden] { display: none; }
+#form-masuk .tautan-bantuan { display: block; margin-top: 16px; text-align: center; font-weight: 700; color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 480px) { #btn-menu .teks-menu { font-size: 14px; } #menu-samping { width: 100vw; border-left: 0; box-shadow: none; } }

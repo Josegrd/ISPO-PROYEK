@@ -36,6 +36,7 @@
 
   tombol.addEventListener("click", () => atur(!buka));
   $("menu-tutup").addEventListener("click", () => atur(false));
+  $("btn-bantuan").addEventListener("click", () => window.open("/bantuan/", "_blank", "noopener"));   // Pusat Bantuan; bahasanya ikut pilihan di aplikasi
   scrim.addEventListener("click", () => atur(false));
   $("petunjuk-tutup").addEventListener("click", () => tutupPetunjuk(true));
   petunjuk.addEventListener("click", (e) => { if (e.target === petunjuk || e.target.tagName === "B" || e.target.tagName === "SPAN") atur(true); });

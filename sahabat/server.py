@@ -26,6 +26,7 @@ from .onvif import stream_uri as onvif_stream_uri
 from .listener import STATUS_LABEL, Listener
 
 WEB_DIR = Path(__file__).resolve().parent / "web"
+BANTUAN_DIR = Path(__file__).resolve().parent.parent / "cloud" / "web" / "bantuan"   # Pusat Bantuan; sumbernya satu, dipakai cloud dan lokal
 VIDEO_GAP_S = 0.05        # paling cepat 20 frame per detik
 REMOTE_VIDEO_GAP_S = 0.1  # layar jarak jauh: paling cepat 10 frame per detik, hemat WiFi
 TILE_VIDEO_GAP_S = 0.2    # ubin grid Mode CCTV: 5 frame per detik, gambar kecil
@@ -308,6 +309,8 @@ def create_app(engine, listener=None, inputs=None, lan=None, kamera=None, mode=N
         inputs = InputDevices(engine, listener, kamera=kamera)
     app = FastAPI(title="SAHABAT Sekolah", docs_url=None, redoc_url=None, openapi_url=None)
     app.mount("/static", _FreshStaticFiles(directory=WEB_DIR), name="static")
+    if BANTUAN_DIR.is_dir():                                # ada di checkout dan di paket portabel (buat_paket.ps1 menyalinnya)
+        app.mount("/bantuan", _FreshStaticFiles(directory=BANTUAN_DIR, html=True), name="bantuan")     # tanpa cache: gambar panduan bisa diganti
 
     def remote_allowed(cookie: str | None) -> bool:
         return lan is not None and lan.enabled and lan.check(cookie)

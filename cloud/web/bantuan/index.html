@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pusat Bantuan SAHABAT</title>
+  <meta name="description" content="Panduan SAHABAT Sekolah: pasang, sambungkan kamera dan WiFi, lalu pakai. Dengan gambar dan bahasa yang mudah.">
+  <meta name="theme-color" content="#d6ecff">
+  <link rel="icon" href="/static/favicon.png">
+  <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
+  <link rel="stylesheet" href="bantuan.css">
+</head>
+<body>
+  <a class="lompat" href="#isi" id="lompat">Lompat ke isi</a>
+
+  <header class="kepala" id="kepala">
+    <div class="kepala-baris">
+      <a class="merek" href="#/" id="merek">
+        <img src="/static/logo.png" alt="" width="40" height="40">
+        <span class="merek-teks"><b>SAHABAT</b><small id="merek-sub">Pusat Bantuan</small></span>
+      </a>
+      <nav class="nav-utama" id="nav-utama" aria-label="Menu utama"></nav>
+      <div class="cari cari-kepala" id="cari-kepala">
+        <span class="cari-ikon" aria-hidden="true" data-ikon="search"></span>
+        <input type="search" id="cari-input-kepala" name="q" autocomplete="off" enterkeyhint="search">
+        <div class="cari-hasil" id="cari-hasil-kepala" role="listbox" hidden></div>
+      </div>
+      <div class="bahasa" id="bahasa" role="group"></div>
+      <a class="tombol tombol-kuning tombol-app" href="/" id="buka-app">Buka aplikasi</a>
+      <button class="burger" id="burger" type="button" aria-expanded="false" aria-controls="laci"><span></span><span></span><span></span></button>
+    </div>
+  </header>
+
+  <div class="laci" id="laci" hidden>
+    <div class="laci-isi">
+      <div class="cari cari-laci" id="cari-laci">
+        <span class="cari-ikon" aria-hidden="true" data-ikon="search"></span>
+        <input type="search" id="cari-input-laci" name="q" autocomplete="off" enterkeyhint="search">
+      </div>
+      <nav class="nav-laci" id="nav-laci" aria-label="Menu"></nav>
+      <div class="bahasa bahasa-laci" id="bahasa-laci" role="group"></div>
+      <a class="tombol tombol-kuning" href="/" id="buka-app-laci">Buka aplikasi</a>
+    </div>
+  </div>
+
+  <div class="rangka" id="rangka">
+    <aside class="samping" id="samping" aria-label="Daftar artikel"></aside>
+    <main class="isi" id="isi" tabindex="-1"></main>
+    <aside class="daftar-isi" id="daftar-isi"></aside>
+  </div>
+
+  <footer class="kaki" id="kaki"></footer>
+
+  <canvas class="konfeti" id="konfeti" aria-hidden="true"></canvas>
+  <div class="kotak-gambar" id="kotak-gambar" hidden role="dialog" aria-modal="true">
+    <button class="kotak-tutup" id="kotak-tutup" type="button" data-ikon="x"></button>
+    <img id="kotak-img" alt="">
+    <p id="kotak-cap"></p>
+  </div>
+  <div class="roti" id="roti" role="status" aria-live="polite"></div>
+
+  <script src="ikon.js"></script>
+  <script src="struktur.js"></script>
+  <script src="bantuan.js"></script>
+</body>
+</html>

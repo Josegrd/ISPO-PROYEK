@@ -696,7 +696,10 @@
 "Beberapa orang bergerak": "หลายคนกำลังเคลื่อนไหว",
 "Kamera Anda": "กล้องของคุณ",
 "Belum ada Penyambung di akun ini (atau aksesnya sudah dicabut). Unduh program Penyambung lewat tombol Menu, pasang di komputer sekolah, lalu kembali ke sini.": "ไม่มีตัวเชื่อมต่อในบัญชีนี้ (หรือสิทธิ์ถูกเพิกถอนแล้ว) ดาวน์โหลดตัวเชื่อมต่อจากปุ่มเมนู ติดตั้งบนคอมพิวเตอร์ของโรงเรียน แล้วกลับมาที่นี่",
-"Dua tombol di atas aktif setelah Penyambung di komputer sekolah tersambung ke situs. Buka jendela Penyambung di komputer itu dan lihat apakah statusnya sudah hijau.": "ปุ่มสองปุ่มด้านบนจะใช้งานได้เมื่อตัวเชื่อมต่อบนคอมพิวเตอร์ของโรงเรียนเชื่อมต่อกับเว็บไซต์แล้ว เปิดหน้าต่างตัวเชื่อมต่อบนเครื่องนั้นและดูว่าสถานะเป็นสีเขียวหรือยัง"
+"Dua tombol di atas aktif setelah Penyambung di komputer sekolah tersambung ke situs. Buka jendela Penyambung di komputer itu dan lihat apakah statusnya sudah hijau.": "ปุ่มสองปุ่มด้านบนจะใช้งานได้เมื่อตัวเชื่อมต่อบนคอมพิวเตอร์ของโรงเรียนเชื่อมต่อกับเว็บไซต์แล้ว เปิดหน้าต่างตัวเชื่อมต่อบนเครื่องนั้นและดูว่าสถานะเป็นสีเขียวหรือยัง",
+"Bantuan": "ความช่วยเหลือ",
+"Butuh bantuan?": "ต้องการความช่วยเหลือ?",
+"Panduan bergambar: pasang, kamera, WiFi, dan cara pakai.": "คู่มือภาพประกอบ: ติดตั้ง กล้อง WiFi และวิธีใช้"
 },
 "pola": [
 [

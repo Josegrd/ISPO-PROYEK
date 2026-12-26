@@ -362,6 +362,8 @@ def pasang_kamera(app: FastAPI, toko: Toko, data_dir: Path, buat_engine: Callabl
 
     if WEB_DIR.is_dir():
         app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
+    if (WEB_DIR / "bantuan").is_dir():                      # Pusat Bantuan: halaman publik tanpa login (html=True: /bantuan/ memuat index.html)
+        app.mount("/bantuan", StaticFiles(directory=WEB_DIR / "bantuan", html=True), name="bantuan")
 
     async def terima_hello(ws: WebSocket) -> dict | None:
         try:

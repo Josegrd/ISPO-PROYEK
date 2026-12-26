@@ -25,6 +25,8 @@ New-Item -ItemType Directory -Force $Tujuan | Out-Null
 Write-Host "Menyalin runtime (paling lama) ..."
 Salin (Join-Path $root "runtime") (Join-Path $Tujuan "runtime") $null
 Salin (Join-Path $root "sahabat") (Join-Path $Tujuan "sahabat") @("__pycache__")
+# Pusat Bantuan (halaman /bantuan di aplikasi): hanya folder web-nya, bukan kode cloud
+Salin (Join-Path $root "cloud\web\bantuan") (Join-Path $Tujuan "cloud\web\bantuan") $null
 
 # models: bobot YOLO, ekspor OpenVINO, dan model kekerasan bila sudah dilatih
 Salin (Join-Path $root "models") (Join-Path $Tujuan "models") $null

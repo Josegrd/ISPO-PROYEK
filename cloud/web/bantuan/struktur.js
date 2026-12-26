@@ -1,0 +1,62 @@
+// Struktur Pusat Bantuan yang sama untuk semua bahasa: urutan kategori dan artikel, gambar tiap langkah, potongan perintah, dan kuis.
+// Teks ada di isi-<bahasa>.js (id, en, zh, th) dengan kunci yang sama. Langkah ke-n di isi-<bahasa>.js memakai gambar[n] dan kode[n] di sini.
+window.BANTUAN_STRUKTUR = {
+  bahasa: [["id", "ID", "Bahasa Indonesia", "id-ID"], ["en", "EN", "English", "en-US"], ["zh", "中", "中文", "zh-CN"], ["th", "ไทย", "ไทย", "th-TH"]],
+  kategori: [
+    { id: "mulai", ikon: "rocket", warna: "kuning", artikel: ["apa-itu", "dua-cara"] },
+    { id: "pasang", ikon: "laptop", warna: "biru", artikel: ["pasang-windows", "pasang-mac", "masuk-situs"] },
+    { id: "kamera", ikon: "camera", warna: "mint", artikel: ["pilih-kamera", "kamera-cctv", "penyambung", "posisi-kamera"] },
+    { id: "wifi", ikon: "wifi", warna: "langit", artikel: ["buka-di-hp", "jaringan-cctv", "sensor-wifi"] },
+    { id: "pakai", ikon: "gamepad-2", warna: "koral", artikel: ["layar-utama", "alarm", "zona", "riwayat", "mode-cctv", "pengaturan"] },
+    { id: "aman", ikon: "lock", warna: "krem", artikel: ["privasi"] },
+  ],
+  artikel: {
+    "apa-itu": { menit: 2, gambar: { 0: "lokal-utama" } },
+    "dua-cara": { menit: 2, widget: "peta" },
+    "pasang-windows": { menit: 4, gambar: { 3: "lokal-mulai" } },
+    "pasang-mac": { menit: 6, kode: { 1: ["brew install python@3.12"], 2: ["cd ISPO-PROYEK", "python3.12 -m venv .venv", "source .venv/bin/activate", "pip install -r requirements.txt"], 3: ["python -m sahabat.speech --unduh", "python -m sahabat"] }, gambar: { 4: "lokal-mulai" } },
+    "masuk-situs": { menit: 3, gambar: { 0: "cloud-masuk", 2: "cloud-sambutan" } },
+    "pilih-kamera": { menit: 3, gambar: { 1: "lokal-perangkat" }, kuis: { benar: 1 } },
+    "kamera-cctv": { menit: 5, gambar: { 1: "lokal-kamera" } },
+    "penyambung": { menit: 5, gambar: { 0: "cloud-menu", 3: "cloud-penyambung" } },
+    "posisi-kamera": { menit: 2 },
+    "buka-di-hp": { menit: 4, gambar: { 0: "lokal-hp", 4: "cloud-masuk-hp" }, kuis: { benar: 0 } },
+    "jaringan-cctv": { menit: 3 },
+    "sensor-wifi": { menit: 2 },
+    "layar-utama": { menit: 3, gambar: { 0: "lokal-utama" }, widget: "pita" },
+    "alarm": { menit: 2, kuis: { benar: 2 } },
+    "zona": { menit: 2, gambar: { 1: "lokal-zona" } },
+    "riwayat": { menit: 2, gambar: { 0: "lokal-riwayat" } },
+    "mode-cctv": { menit: 3, gambar: { 0: "lokal-kamera" } },
+    "pengaturan": { menit: 4, gambar: { 0: "cloud-menu", 1: "cloud-pengaturan", 2: "cloud-pengguna", 3: "cloud-super" } },
+    "privasi": { menit: 2 },
+  },
+  lanjut: {
+    "apa-itu": ["dua-cara"], "dua-cara": ["pasang-windows", "masuk-situs"],
+    "pasang-windows": ["pilih-kamera"], "pasang-mac": ["pilih-kamera"], "masuk-situs": ["pilih-kamera", "penyambung"],
+    "pilih-kamera": ["posisi-kamera", "layar-utama"], "kamera-cctv": ["mode-cctv"], "penyambung": ["posisi-kamera"], "posisi-kamera": ["zona"],
+    "buka-di-hp": ["alarm"], "jaringan-cctv": ["kamera-cctv", "penyambung"], "sensor-wifi": ["privasi"],
+    "layar-utama": ["alarm"], "alarm": ["riwayat"], "zona": ["riwayat"], "riwayat": ["pengaturan"], "mode-cctv": ["riwayat"], "pengaturan": ["privasi"], "privasi": [],
+  },
+
+  // ukuran asli tiap gambar [lebar, tinggi] supaya halaman tidak bergeser saat gambar dimuat (dibuat dari berkas di gambar/)
+  ukuran: {
+    "cloud-masuk-hp": [560, 1212],
+    "cloud-masuk": [1200, 750],
+    "cloud-menu": [1200, 750],
+    "cloud-pengaturan": [1200, 1128],
+    "cloud-pengguna": [1200, 1128],
+    "cloud-penyambung": [1200, 1128],
+    "cloud-sambutan": [1200, 1128],
+    "cloud-super": [1200, 1128],
+    "lokal-hp": [1200, 750],
+    "lokal-kamera": [1200, 750],
+    "lokal-mulai": [1200, 750],
+    "lokal-perangkat": [1200, 750],
+    "lokal-riwayat": [1200, 750],
+    "lokal-utama": [1200, 750],
+    "lokal-zona": [1200, 750],
+  },
+  // jalur "Aku mau..." di beranda: [ikon, artikel tujuan atau rute]
+  jalur: [["laptop", "pasang-windows"], ["camera", "pilih-kamera"], ["smartphone", "buka-di-hp"], ["wrench", "#/masalah"]],
+};

@@ -804,3 +804,8 @@ Kamera Anda ||| Your camera ||| 您的摄像头 ||| กล้องของค�
 #P ^(\d+ jam \d+ menit|\d+ menit|\d+ detik) \((\d+)%\)$ ||| $1 ($2%) ||| $1（$2%） ||| $1 ($2%)
 Belum ada Penyambung di akun ini (atau aksesnya sudah dicabut). Unduh program Penyambung lewat tombol Menu, pasang di komputer sekolah, lalu kembali ke sini. ||| There is no Connector on this account (or its access was revoked). Download the Connector from the Menu button, install it on the school computer, then come back here. ||| 此账户下没有连接器（或其访问权限已被撤销）。请通过“菜单”按钮下载连接器，安装到学校电脑上，然后回到这里。 ||| ไม่มีตัวเชื่อมต่อในบัญชีนี้ (หรือสิทธิ์ถูกเพิกถอนแล้ว) ดาวน์โหลดตัวเชื่อมต่อจากปุ่มเมนู ติดตั้งบนคอมพิวเตอร์ของโรงเรียน แล้วกลับมาที่นี่
 Dua tombol di atas aktif setelah Penyambung di komputer sekolah tersambung ke situs. Buka jendela Penyambung di komputer itu dan lihat apakah statusnya sudah hijau. ||| The two buttons above turn on once the Connector on the school computer is connected to the site. Open the Connector window on that computer and check that its status is green. ||| 学校电脑上的连接器连上网站后，上面两个按钮才会启用。请打开那台电脑上的连接器窗口，查看状态是否为绿色。 ||| ปุ่มสองปุ่มด้านบนจะใช้งานได้เมื่อตัวเชื่อมต่อบนคอมพิวเตอร์ของโรงเรียนเชื่อมต่อกับเว็บไซต์แล้ว เปิดหน้าต่างตัวเชื่อมต่อบนเครื่องนั้นและดูว่าสถานะเป็นสีเขียวหรือยัง
+
+# ---- Pusat Bantuan (tautan di aplikasi) ----
+Bantuan ||| Help ||| 帮助 ||| ความช่วยเหลือ
+Butuh bantuan? ||| Need help? ||| 需要帮助？ ||| ต้องการความช่วยเหลือ?
+Panduan bergambar: pasang, kamera, WiFi, dan cara pakai. ||| Illustrated guide: install, camera, WiFi, and how to use it. ||| 图文指南：安装、摄像头、WiFi 和使用方法。 ||| คู่มือภาพประกอบ: ติดตั้ง กล้อง WiFi และวิธีใช้

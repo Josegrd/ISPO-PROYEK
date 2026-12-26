@@ -151,7 +151,7 @@ button:focus-visible { outline: 0.5vh solid #ffd43b; outline-offset: 0.3vh; }
 [hidden] { display: none !important; }
 
 #flip { font-size: 2.2vh; padding: 0.6vh 1.4vw; border-radius: 999px; background: rgba(20, 20, 22, 0.78); color: #fff; }
-#devices, #start-devices, #kamera { font-size: 2.2vh; padding: 0.8vh 1.4vw; background: #303944; color: #fff; }
+#devices, #start-devices, #start-bantuan, #bantuan, #kamera { font-size: 2.2vh; padding: 0.8vh 1.4vw; background: #303944; color: #fff; }
 
 /* ---- Panel Kamera CCTV ---- */
 #kamera-dialog {

@@ -420,5 +420,7 @@
     acknowledge();
   });
 
+  for (const id of ["bantuan", "start-bantuan"]) $(id).addEventListener("click", () => window.open("/bantuan/", "_blank", "noopener"));   // toolbar dan layar awal    // Pusat Bantuan, halaman yang sama dengan di situs
+
   connect();
 })();

@@ -696,7 +696,10 @@
 "Beberapa orang bergerak": "Several people moving",
 "Kamera Anda": "Your camera",
 "Belum ada Penyambung di akun ini (atau aksesnya sudah dicabut). Unduh program Penyambung lewat tombol Menu, pasang di komputer sekolah, lalu kembali ke sini.": "There is no Connector on this account (or its access was revoked). Download the Connector from the Menu button, install it on the school computer, then come back here.",
-"Dua tombol di atas aktif setelah Penyambung di komputer sekolah tersambung ke situs. Buka jendela Penyambung di komputer itu dan lihat apakah statusnya sudah hijau.": "The two buttons above turn on once the Connector on the school computer is connected to the site. Open the Connector window on that computer and check that its status is green."
+"Dua tombol di atas aktif setelah Penyambung di komputer sekolah tersambung ke situs. Buka jendela Penyambung di komputer itu dan lihat apakah statusnya sudah hijau.": "The two buttons above turn on once the Connector on the school computer is connected to the site. Open the Connector window on that computer and check that its status is green.",
+"Bantuan": "Help",
+"Butuh bantuan?": "Need help?",
+"Panduan bergambar: pasang, kamera, WiFi, dan cara pakai.": "Illustrated guide: install, camera, WiFi, and how to use it."
 },
 "pola": [
 [
