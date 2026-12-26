@@ -127,7 +127,7 @@
     ] },
     "mode-cctv": { j: "CCTV Mode: many cameras", r: "One screen for many cameras at once.", s: [
       ["Turn on CCTV Mode", "In the **Kamera** panel, tick the cameras to include with **Aktif di Mode CCTV** (Active in CCTV Mode), then press **Mode CCTV: hidup** (on). The screen becomes a grid. Tap a camera to enlarge it.", "Mark **Prioritas** (Priority) for cameras in risky spots, like stairs. They go first if the computer is overloaded."],
-      ["What the tile statuses mean", "- **dinilai penuh** (fully judged): someone is there, judged 10 times per second.\n- **siaga** (standby): nobody there, only movement is checked.\n- **lambat** (slow): the computer can't keep up, the alarm still sounds.\n- **terputus** (disconnected): the camera isn't sending pictures, SAHABAT tries to reconnect by itself."],
+      ["What the tile statuses mean", "- **dinilai penuh** (fully judged): someone is there, judged 10 to 15 times per second.\n- **siaga** (standby): nobody there, only movement is checked.\n- **lambat** (slow): the computer can't keep up, the alarm still sounds.\n- **terputus** (disconnected): the camera isn't sending pictures, SAHABAT tries to reconnect by itself."],
       ["Computer power", "When turned on, SAHABAT measures the computer. A laptop without a graphics card can usually judge **one** camera fully at a time.", "For more than 2 cameras, use a computer with a graphics card (choose **Perangkat hitung** in the Camera panel)."],
     ] },
     "pengaturan": { j: "Menu and school settings", r: "Users, WhatsApp, language, and more on the website.", s: [
@@ -212,7 +212,7 @@
     ["Same WiFi", "wifi", "The phone and the laptop must be on the same WiFi network."],
     ["Hotspot", "radio", "WiFi made by a phone. Useful if school WiFi blocks devices from each other."],
     ["Firewall", "brick-wall", "A doorkeeper for the computer. Sometimes it must be allowed so the phone can come in."],
-    ["FPS", "gauge", "How many times a second the picture is judged. SAHABAT uses about 10."],
+    ["FPS", "gauge", "How many times a second the picture is judged. The computer app uses 10; the website uses 10 to 15 depending on the server settings, and slows down by itself when the server is busy."],
     ["CCTV Mode", "layout-grid", "A grid screen that watches many cameras at once."],
     ["Superadmin", "crown", "The top account that sees every school."],
     ["CSI", "wifi", "Small data in every WiFi packet that shows the signal's strength on hundreds of “tones” (subcarriers)."],

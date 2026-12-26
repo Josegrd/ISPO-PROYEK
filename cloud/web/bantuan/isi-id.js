@@ -128,7 +128,7 @@
     ] },
     "mode-cctv": { j: "Mode CCTV: banyak kamera", r: "Satu layar untuk banyak kamera sekaligus.", s: [
       ["Nyalakan Mode CCTV", "Di panel **Kamera**, tandai kamera yang ikut dengan **Aktif di Mode CCTV**, lalu tekan **Mode CCTV: hidup**. Layar berubah menjadi grid. Ketuk satu kamera untuk memperbesarnya.", "**Prioritas** untuk kamera di tempat rawan, misalnya tangga. Kamera itu didahulukan kalau komputer kewalahan."],
-      ["Arti status di ubin", "- **dinilai penuh**: ada orang, dinilai 10 kali per detik.\n- **siaga**: tidak ada orang, hanya gerakan yang dicek.\n- **lambat**: komputer tidak sanggup menilai cepat, alarm tetap berbunyi.\n- **terputus**: kamera tidak mengirim gambar, SAHABAT mencoba menyambung lagi sendiri."],
+      ["Arti status di ubin", "- **dinilai penuh**: ada orang, dinilai 10 sampai 15 kali per detik.\n- **siaga**: tidak ada orang, hanya gerakan yang dicek.\n- **lambat**: komputer tidak sanggup menilai cepat, alarm tetap berbunyi.\n- **terputus**: kamera tidak mengirim gambar, SAHABAT mencoba menyambung lagi sendiri."],
       ["Tenaga komputer", "Saat dinyalakan, SAHABAT mengukur komputernya. Laptop tanpa kartu grafis biasanya hanya sanggup menilai **satu** kamera penuh sekaligus.", "Untuk lebih dari 2 kamera, pakai komputer dengan kartu grafis (pilih **Perangkat hitung** di panel Kamera)."],
     ] },
     "pengaturan": { j: "Menu dan pengaturan sekolah", r: "Pengguna, WhatsApp, bahasa, dan lainnya di situs.", s: [
@@ -213,7 +213,7 @@
     ["WiFi yang sama", "wifi", "HP dan laptop harus tersambung ke jaringan WiFi yang sama."],
     ["Hotspot", "radio", "WiFi buatan dari HP. Berguna kalau WiFi sekolah memblokir sesama perangkat."],
     ["Firewall", "brick-wall", "Penjaga pintu komputer. Kadang perlu diizinkan supaya HP bisa masuk."],
-    ["FPS", "gauge", "Berapa kali gambar dinilai tiap detik. SAHABAT memakai sekitar 10."],
+    ["FPS", "gauge", "Berapa kali gambar dinilai tiap detik. Aplikasi di komputer memakai 10; situs memakai 10 sampai 15 sesuai pengaturan server, dan turun sendiri bila server sedang sibuk."],
     ["Mode CCTV", "layout-grid", "Layar grid yang memantau banyak kamera sekaligus."],
     ["Superadmin", "crown", "Akun tertinggi yang melihat semua sekolah."],
     ["CSI", "wifi", "Data kecil di tiap paket WiFi yang menunjukkan kekuatan sinyal pada ratusan “nada” (subcarrier)."],
