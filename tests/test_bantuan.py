@@ -93,6 +93,6 @@ def test_empat_bahasa_selaras_dengan_struktur():
 def test_kedua_aplikasi_menautkan_bantuan():
     cloud_html = (ROOT / "cloud" / "web" / "index.html").read_text(encoding="utf-8")
     assert 'id="btn-bantuan"' in cloud_html and 'href="/bantuan/"' in cloud_html          # menu samping dan layar masuk
-    assert '/bantuan/' in (ROOT / "cloud" / "web" / "menu.js").read_text(encoding="utf-8")
+    assert '/bantuan/' in (ROOT / "sahabat" / "web" / "menu.js").read_text(encoding="utf-8")                  # menu bersama lokal dan cloud
     lokal_html = (ROOT / "sahabat" / "web" / "index.html").read_text(encoding="utf-8")
     assert 'id="bantuan"' in lokal_html and "/bantuan/" in (ROOT / "sahabat" / "web" / "app.js").read_text(encoding="utf-8")

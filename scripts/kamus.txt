@@ -802,10 +802,19 @@ Kamera Anda ||| Your camera ||| 您的摄像头 ||| กล้องของค�
 #P ^(\d+) menit$ ||| $1 min ||| $1 分钟 ||| $1 นาที
 #P ^(\d+) detik$ ||| $1 sec ||| $1 秒 ||| $1 วินาที
 #P ^(\d+ jam \d+ menit|\d+ menit|\d+ detik) \((\d+)%\)$ ||| $1 ($2%) ||| $1（$2%） ||| $1 ($2%)
-Belum ada Penyambung di akun ini (atau aksesnya sudah dicabut). Unduh program Penyambung lewat tombol Menu, pasang di komputer sekolah, lalu kembali ke sini. ||| There is no Connector on this account (or its access was revoked). Download the Connector from the Menu button, install it on the school computer, then come back here. ||| 此账户下没有连接器（或其访问权限已被撤销）。请通过“菜单”按钮下载连接器，安装到学校电脑上，然后回到这里。 ||| ไม่มีตัวเชื่อมต่อในบัญชีนี้ (หรือสิทธิ์ถูกเพิกถอนแล้ว) ดาวน์โหลดตัวเชื่อมต่อจากปุ่มเมนู ติดตั้งบนคอมพิวเตอร์ของโรงเรียน แล้วกลับมาที่นี่
+Belum ada Penyambung di akun ini (atau aksesnya sudah dicabut). Unduh program Penyambung lewat tombol Unduh di atas, pasang di komputer sekolah, lalu kembali ke sini. ||| There is no Connector on this account (or its access was revoked). Download the Connector with the Download buttons above, install it on the school computer, then come back here. ||| 此账户下没有连接器（或其访问权限已被撤销）。请通过上方的下载按钮下载连接器，安装到学校电脑上，然后回到这里。 ||| ไม่มีตัวเชื่อมต่อในบัญชีนี้ (หรือสิทธิ์ถูกเพิกถอนแล้ว) ดาวน์โหลดตัวเชื่อมต่อจากปุ่มดาวน์โหลดด้านบน ติดตั้งบนคอมพิวเตอร์ของโรงเรียน แล้วกลับมาที่นี่
 Dua tombol di atas aktif setelah Penyambung di komputer sekolah tersambung ke situs. Buka jendela Penyambung di komputer itu dan lihat apakah statusnya sudah hijau. ||| The two buttons above turn on once the Connector on the school computer is connected to the site. Open the Connector window on that computer and check that its status is green. ||| 学校电脑上的连接器连上网站后，上面两个按钮才会启用。请打开那台电脑上的连接器窗口，查看状态是否为绿色。 ||| ปุ่มสองปุ่มด้านบนจะใช้งานได้เมื่อตัวเชื่อมต่อบนคอมพิวเตอร์ของโรงเรียนเชื่อมต่อกับเว็บไซต์แล้ว เปิดหน้าต่างตัวเชื่อมต่อบนเครื่องนั้นและดูว่าสถานะเป็นสีเขียวหรือยัง
 
 # ---- Pusat Bantuan (tautan di aplikasi) ----
 Bantuan ||| Help ||| 帮助 ||| ความช่วยเหลือ
 Butuh bantuan? ||| Need help? ||| 需要帮助？ ||| ต้องการความช่วยเหลือ?
 Panduan bergambar: pasang, kamera, WiFi, dan cara pakai. ||| Illustrated guide: install, camera, WiFi, and how to use it. ||| 图文指南：安装、摄像头、WiFi 和使用方法。 ||| คู่มือภาพประกอบ: ติดตั้ง กล้อง WiFi และวิธีใช้
+
+# ---- Perangkat dan Kamera dipisah seperti di aplikasi lokal ----
+Zona ||| Zone ||| 区域 ||| โซน
+Balik kiri-kanan: mati ||| Flip left-right: off ||| 左右翻转：关 ||| พลิกซ้าย-ขวา: ปิด
+Balik kiri-kanan: hidup ||| Flip left-right: on ||| 左右翻转：开 ||| พลิกซ้าย-ขวา: เปิด
+Balik gambar kamera kiri-kanan ||| Flip the camera picture left-right ||| 左右翻转摄像头画面 ||| พลิกภาพกล้องซ้าย-ขวา
+Kamera, mikrofon & suara ||| Camera, microphone & sound ||| 摄像头、麦克风和声音 ||| กล้อง ไมโครโฟน และเสียง
+Pilih kamera / mikrofon ||| Choose camera / microphone ||| 选择摄像头 / 麦克风 ||| เลือกกล้อง / ไมโครโฟน
+Pilih kamera dan mikrofon bawaan atau USB sesuai namanya. Setelah memasang perangkat baru, tekan Cari ulang. ||| Choose the built-in or USB camera and microphone by name. After plugging in a new device, press Search again. ||| 按名称选择内置或 USB 摄像头和麦克风。接入新设备后，请按“重新搜索”。 ||| เลือกกล้องและไมโครโฟนในตัวหรือ USB ตามชื่อ หลังเสียบอุปกรณ์ใหม่ ให้กด “ค้นหาอีกครั้ง”

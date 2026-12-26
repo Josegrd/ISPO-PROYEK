@@ -309,6 +309,7 @@ a.tombol-ruview { display: inline-block; margin: 8px 0; padding: 10px 16px; bord
 #remote-chip { font-size: 2.2vh; padding: 0.6vh 1.4vw; border-radius: 999px; background: #1d4ed8; color: #fff; }
 body.remote #devices, body.remote #kamera, body.remote #zone, body.remote #flip, body.remote #lan, body.remote #start-devices,
 body.remote #clips-toggle { display: none !important; }
+body.remote #menu-samping .menu-baris:has(> #zone, > #flip, > #lan, > #ai, > #model) { display: none; }
 body.remote #words { cursor: default; }
 #lan-dialog {
   width: min(760px, 95vw); max-height: 90vh; overflow-y: auto;

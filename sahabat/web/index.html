@@ -7,6 +7,7 @@
   <link rel="icon" type="image/png" href="/static/favicon.png">
   <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
   <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/menu.css">
   <link rel="stylesheet" href="/static/tema.css">
 </head>
 <body data-bar="kamera_terputus">
@@ -19,17 +20,18 @@
     <img id="logo-kecil" src="/static/logo.png" alt="Logo SAHABAT Sekolah">
     <div id="chip"><span id="dot">●</span> <span id="fps">0</span> FPS · <span id="people">0</span> orang</div>
   <div id="validator-line" hidden></div>
-    <button id="words" type="button" data-status="memuat" title="Tombol M">Kata kasar: memuat…</button>
-    <button id="flip" type="button" title="Tombol C">Balik kiri-kanan: mati</button>
-    <button id="bantuan" type="button" title="Panduan bergambar">Bantuan</button>
     <button id="devices" type="button">Perangkat</button>
     <button id="kamera" type="button">Kamera</button>
     <button id="history" type="button" hidden>Riwayat <span id="history-count" hidden>0</span></button>
-    <button id="ai" type="button" title="Pendapat kedua AI">AI</button>
-    <button id="model" type="button" title="Versi model dan usulan ambang">Model</button>
-    <button id="zone" type="button" hidden>Zona</button>
-    <button id="lan" type="button" hidden>HP / laptop lain</button>
+    <button id="words" type="button" data-status="memuat" title="Tombol M">Kata kasar: memuat…</button>
+    <button id="btn-menu" type="button" aria-expanded="false" aria-controls="menu-samping" title="Buka menu: zona, balik gambar, AI, HP / laptop lain, dan bantuan">
+      <span class="garis" aria-hidden="true"><i></i><i></i><i></i></span><span class="teks-menu">Menu</span></button>
     <span id="remote-chip" hidden>Layar jarak jauh</span>
+  </div>
+  <div id="petunjuk-menu" role="status" hidden>
+    <b>Menu lainnya ada di sini</b>
+    <span>Zona, balik gambar, AI, HP / laptop lain, dan bantuan sekarang tersimpan rapi di menu ini. Ketuk untuk membuka.</span>
+    <button id="petunjuk-tutup" type="button">Mengerti</button>
   </div>
   <div id="sensor-strip" hidden></div>
   <div id="slow" hidden></div>
@@ -56,6 +58,25 @@
     <button id="start-bantuan" type="button">Bantuan: cara pakai dan perbaikan masalah</button>
     <p class="hint">Tombol spasi = Sudah diperiksa</p>
   </div>
+
+  <div id="menu-scrim" class="menu-scrim" hidden></div>
+  <aside id="menu-samping" data-buka="0" aria-label="Menu lainnya" inert>
+    <div class="menu-kepala"><h2>Menu</h2><button id="menu-tutup" type="button" aria-label="Tutup menu">✕</button></div>
+    <div class="menu-isi">
+      <section class="menu-bagian"><h3>Kamera</h3>
+        <div class="menu-baris"><button id="zone" type="button" hidden>Zona</button><small>Gambar area yang dipantau.</small></div>
+        <div class="menu-baris"><button id="flip" type="button" title="Tombol C">Balik kiri-kanan: mati</button><small>Balik gambar kamera kiri-kanan kalau terlihat seperti cermin (tombol C).</small></div>
+      </section>
+      <section class="menu-bagian"><h3>Aplikasi</h3>
+        <div class="menu-baris"><button id="ai" type="button" title="Pendapat kedua AI">AI</button><small>Pendapat kedua AI untuk kekerasan (opsional).</small></div>
+        <div class="menu-baris"><button id="model" type="button" title="Versi model dan usulan ambang">Model</button><small>Versi model dan usulan ambang.</small></div>
+        <div class="menu-baris"><button id="lan" type="button" hidden>HP / laptop lain</button><small>Buka layar ini dari HP atau laptop lain di WiFi yang sama.</small></div>
+      </section>
+      <section class="menu-bagian"><h3>Bantuan</h3>
+        <div class="menu-baris"><button id="bantuan" type="button" title="Panduan bergambar">Bantuan</button><small>Panduan bergambar: pasang, kamera, WiFi, dan cara pakai.</small></div>
+      </section>
+    </div>
+  </aside>
 
   <dialog id="device-dialog" aria-labelledby="device-title">
     <h2 id="device-title">Kamera, mikrofon &amp; suara</h2>
@@ -369,6 +390,7 @@
     </div>
   </dialog>
 
+  <script src="/static/menu.js"></script>
   <script src="/static/sensor.js"></script>
   <script src="/static/app.js"></script>
   <script src="/static/devices.js"></script>

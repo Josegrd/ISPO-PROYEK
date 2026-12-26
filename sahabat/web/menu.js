@@ -1,4 +1,4 @@
-// Menu samping layar kamera: tombol-tombol yang jarang dipakai (zona, pengaturan, pengguna, akun, keluar) disimpan di sini supaya baris atas
+// Menu samping layar kamera (bersama aplikasi lokal dan situs cloud): tombol-tombol yang jarang dipakai (zona, pengaturan, pengguna, akun, keluar) disimpan di sini supaya baris atas
 // tidak penuh dan tidak perlu digeser. Dibuka dengan tombol Menu (hamburger). Petunjuk berdenyut + gelembung penjelasan muncul beberapa kali
 // pertama supaya pengguna baru tahu menunya ada. Semua tombol di dalam menu tetap tombol yang sama (id yang sama), jadi fungsinya tidak berubah.
 (() => {
@@ -36,7 +36,8 @@
 
   tombol.addEventListener("click", () => atur(!buka));
   $("menu-tutup").addEventListener("click", () => atur(false));
-  $("btn-bantuan").addEventListener("click", () => window.open("/bantuan/", "_blank", "noopener"));   // Pusat Bantuan; bahasanya ikut pilihan di aplikasi
+  const bantuanCloud = $("btn-bantuan");                                                              // di cloud; di aplikasi lokal tombolnya #bantuan (app.js)
+  if (bantuanCloud) bantuanCloud.addEventListener("click", () => window.open("/bantuan/", "_blank", "noopener"));
   scrim.addEventListener("click", () => atur(false));
   $("petunjuk-tutup").addEventListener("click", () => tutupPetunjuk(true));
   petunjuk.addEventListener("click", (e) => { if (e.target === petunjuk || e.target.tagName === "B" || e.target.tagName === "SPAN") atur(true); });
@@ -52,6 +53,8 @@
   menu.addEventListener("touchend", (e) => { if (awalX !== null && e.changedTouches[0].clientX - awalX > 70) atur(false); awalX = null; }, { passive: true });
 
   atur(false, false);
+  // aplikasi lokal tidak punya layar masuk: petunjuk muncul sesaat setelah tombol Mulai ditekan
+  if (!document.body.hasAttribute("data-layar") && $("start")) $("start").addEventListener("click", () => setTimeout(tampilkanPetunjuk, 900));
   // petunjuk muncul sesaat setelah layar kamera tampil (bukan di layar masuk atau sambutan)
   new MutationObserver(() => {
     if (document.body.dataset.layar === "utama") setTimeout(tampilkanPetunjuk, 900);

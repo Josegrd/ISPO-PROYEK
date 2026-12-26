@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="/static/style.css">
   <link rel="stylesheet" href="/lokal/riwayat.css">
   <link rel="stylesheet" href="/static/kelola.css">
+  <link rel="stylesheet" href="/lokal/menu.css">
   <link rel="stylesheet" href="/static/tema.css">
 </head>
 <body data-bar="kamera_terputus" data-layar="masuk">
@@ -53,7 +54,8 @@
       <label class="setuju"><input type="checkbox" id="setuju-rekam"> Semua orang yang terlihat kamera (dan terdengar suaranya, kalau fitur Kata kasar menyala) sudah tahu dan setuju.</label>
       <div class="baris">
         <button id="mulai" type="button" disabled>Mulai kamera</button>
-        <button id="pilih-sumber" type="button">Pilih kamera atau CCTV…</button>
+        <button id="pilih-sumber" type="button">Pilih kamera / mikrofon</button>
+        <button id="pilih-cctv" type="button">Kamera CCTV sekolah</button>
       </div>
       <p class="catatan">Gambar dikirim lewat internet untuk diperiksa. Suara hanya didengarkan kalau fitur Kata kasar menyala. Kalau pemeriksa menyala, potongan suara pendek bisa dikirim ke pemeriksa saat terdengar kata kasar, minta tolong, atau bunyi keras. Rekaman kejadian hanya disimpan kalau sekolah mengizinkan, dan wajahnya tidak ditutup karena dipakai sebagai bukti. Matikan kamera kalau tidak dipakai.</p>
     </div>
@@ -62,6 +64,7 @@
     <div id="top-row">
       <img id="logo-kecil" src="/static/logo.png" alt="Logo Sahabat Sekolah">
       <div id="chip"><span id="dot">●</span> <span id="fps">0</span> FPS · <span id="people">0</span> orang <span id="lat" class="lat" title="Waktu proses di server / waktu bolak-balik jaringan per frame"></span></div>
+      <button id="btn-perangkat" type="button">Perangkat</button>
       <button id="btn-kamera" type="button">Kamera</button>
       <button id="history" type="button" hidden>Riwayat <span id="history-count" hidden>0</span></button>
       <button id="btn-kata" type="button" data-status="mati" title="Peringatan kata kasar dari mikrofon perangkat ini">Kata kasar: MATI</button>
@@ -87,6 +90,7 @@
         <span id="ai-chip" hidden title="Status pemeriksa">Pemeriksa</span>
         <section class="menu-bagian"><h3>Kamera</h3>
           <div class="menu-baris"><button id="btn-zona" type="button" hidden>Zona dan posisi</button><small>Gambar area yang dipantau dan atur posisi kamera.</small></div>
+          <div class="menu-baris"><button id="btn-balik" type="button">Balik kiri-kanan: mati</button><small>Balik gambar kamera kiri-kanan kalau terlihat seperti cermin.</small></div>
           <div class="menu-baris"><button id="btn-henti" type="button" hidden>Hentikan kamera</button><small>Matikan kamera di perangkat ini.</small></div>
         </section>
         <section class="menu-bagian"><h3>Sekolah</h3>
@@ -111,10 +115,11 @@
     </div>
   </div>
 
-  <!-- Kamera dan CCTV -->
-  <dialog id="dlg-kamera" aria-labelledby="dlg-kamera-judul">
-    <div class="dlg-kepala"><h2 id="dlg-kamera-judul">Sumber kamera</h2><button type="button" class="tutup" data-tutup="dlg-kamera">Tutup</button></div>
+  <!-- Perangkat: kamera, mikrofon, dan suara di perangkat ini (sama seperti panel Perangkat di aplikasi lokal) -->
+  <dialog id="dlg-perangkat" aria-labelledby="dlg-perangkat-judul">
+    <div class="dlg-kepala"><h2 id="dlg-perangkat-judul">Kamera, mikrofon &amp; suara</h2><button type="button" class="tutup" data-tutup="dlg-perangkat">Tutup</button></div>
     <div class="dlg-isi">
+      <p class="catatan">Pilih kamera dan mikrofon bawaan atau USB sesuai namanya. Setelah memasang perangkat baru, tekan Cari ulang.</p>
       <h3>Kamera perangkat ini</h3>
       <label>Pilih kamera <select id="pilih-webcam"></select></label>
       <label class="setuju"><input type="checkbox" id="setuju-rekam-2"> Semua orang yang terlihat kamera (dan terdengar suaranya, kalau fitur Kata kasar menyala) sudah tahu dan setuju.</label>
@@ -131,7 +136,14 @@
         <input id="opsi-volume" type="range" min="0" max="100" step="5" value="100"></label>
       <div class="baris"><button id="tes-bunyi" type="button">Coba bunyi</button></div>
       <p class="catatan">Pilihan ini diingat di perangkat ini.</p>
+      <div class="baris"><button id="perangkat-cari-ulang" type="button">Cari ulang</button></div>
+    </div>
+  </dialog>
 
+  <!-- Kamera CCTV sekolah (Penyambung): sama seperti panel Kamera di aplikasi lokal -->
+  <dialog id="dlg-kamera" aria-labelledby="dlg-kamera-judul">
+    <div class="dlg-kepala"><h2 id="dlg-kamera-judul">Kamera CCTV</h2><button type="button" class="tutup" data-tutup="dlg-kamera">Tutup</button></div>
+    <div class="dlg-isi">
       <h3>Kamera CCTV sekolah</h3>
       <div id="daftar-cctv"></div>
       <div id="paket-penyambung" class="kotak-langkah">
@@ -495,7 +507,7 @@
   <script src="/static/pengguna.js"></script>
   <script src="/static/analitik.js"></script>
   <script src="/static/super.js"></script>
-  <script src="/static/menu.js"></script>
+  <script src="/lokal/menu.js"></script>
   <script src="/static/i18n.js"></script>
 </body>
 </html>

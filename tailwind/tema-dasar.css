@@ -180,7 +180,7 @@ input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color:
 
 /* tombol biasa di dalam dialog */
 :is(#kamera-dialog, #device-dialog, #history-dialog, #sensor-dialog, #lan-dialog, #ai-dialog, #model-dialog, dialog, #zone-panel) button,
-.video-tools button, #volume-test, .zone-actions button, #history-dialog .insp-row button, #history-dialog .button-link, a.tombol-tautan, #pilih-sumber {
+.video-tools button, #volume-test, .zone-actions button, #history-dialog .insp-row button, #history-dialog .button-link, a.tombol-tautan, #pilih-sumber, #pilih-cctv {
   background: var(--putih); color: var(--ink); border: 2px solid var(--ink); border-radius: 14px; font-weight: 700; box-shadow: 0 3px 0 var(--ink); text-decoration: none;
 }
 :is(#kamera-dialog, #device-dialog, #history-dialog, #sensor-dialog, #lan-dialog, #ai-dialog, #model-dialog, dialog, #zone-panel) button:hover:not(:disabled),

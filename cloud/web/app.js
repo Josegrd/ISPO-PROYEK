@@ -846,9 +846,14 @@
   // ------------------------------------------------------------------ dialog
   function buka(id) { const d = $(id); if (!d.open) d.showModal(); }
 
+  // Perangkat: kamera, mikrofon, volume di perangkat ini. Kamera: CCTV sekolah lewat Penyambung. Dua panel terpisah seperti di aplikasi lokal.
+  async function bukaPerangkat() {
+    await daftarWebcam(); await daftarMikrofon(); buka("dlg-perangkat"); renderTambahan();
+  }
+
   async function bukaKamera() {
     $("pesan-pairing").textContent = "";
-    await daftarWebcam(); await daftarMikrofon(); buka("dlg-kamera"); muatPerangkat(); renderTambahan();
+    buka("dlg-kamera"); muatPerangkat();
     document.dispatchEvent(new CustomEvent("sahabat-kamera-dibuka", { detail: { admin, token } }));     // kamera-cctv.js mengisi bagian Atur kamera CCTV
   }
 
@@ -982,8 +987,14 @@
   }
 
   function pasangOpsiPerangkat() {
+    const aturBalik = (nilai) => {
+      balik = !!nilai; lokal.simpan("sahabat-balik", balik ? "1" : "0"); $("video").dataset.balik = balik ? "1" : "0";
+      $("opsi-balik").checked = balik; $("btn-balik").textContent = "Balik kiri-kanan: " + (balik ? "hidup" : "mati");
+    };
+    aturBalik(balik);
+    $("btn-balik").addEventListener("click", () => aturBalik(!balik));
     $("opsi-balik").checked = balik; $("opsi-volume").value = String(volume); $("volume-nilai").textContent = volume + "%";
-    $("opsi-balik").addEventListener("change", (e) => { balik = e.currentTarget.checked; lokal.simpan("sahabat-balik", balik ? "1" : "0"); $("video").dataset.balik = balik ? "1" : "0"; });
+    $("opsi-balik").addEventListener("change", (e) => aturBalik(e.currentTarget.checked));
     $("opsi-volume").addEventListener("input", (e) => { volume = parseInt(e.currentTarget.value, 10) || 0; $("volume-nilai").textContent = volume + "%"; lokal.simpan("sahabat-volume", String(volume)); });
     $("tes-bunyi").addEventListener("click", () => { const s = senyap; senyap = false; bunyi(); senyap = s; });
     $("pilih-mik").addEventListener("change", (e) => lokal.simpan("sahabat-mik", e.currentTarget.value));
@@ -1002,8 +1013,11 @@
   $("sambutan-mulai").addEventListener("click", () => layar("utama"));
   $("sambutan-keluar").addEventListener("click", () => keluar());
   $("mulai").addEventListener("click", () => mulai($("pilih-webcam").value || undefined));
-  $("pakai-webcam").addEventListener("click", () => { $("dlg-kamera").close(); mulai($("pilih-webcam").value || undefined); });
-  $("pilih-sumber").addEventListener("click", bukaKamera);
+  $("pakai-webcam").addEventListener("click", () => { $("dlg-perangkat").close(); mulai($("pilih-webcam").value || undefined); });
+  $("pilih-sumber").addEventListener("click", bukaPerangkat);
+  $("btn-perangkat").addEventListener("click", bukaPerangkat);
+  $("pilih-cctv").addEventListener("click", bukaKamera);
+  $("perangkat-cari-ulang").addEventListener("click", async () => { await daftarWebcam(); await daftarMikrofon(); renderTambahan(); });
   $("btn-kamera").addEventListener("click", bukaKamera);
   $("btn-henti").addEventListener("click", hentikan);
   $("btn-atur").addEventListener("click", bukaAtur);
@@ -1051,6 +1065,12 @@
   }, { passive: true });
   document.addEventListener("keydown", (ev) => {
     if (ev.key === "Escape") document.querySelectorAll("dialog[open]").forEach((d) => d.close());
+    // M = Kata kasar hidup/mati dan C = balik kiri-kanan, sama seperti aplikasi lokal (tidak saat mengetik atau ada dialog terbuka)
+    if ((ev.code === "KeyM" || ev.code === "KeyC") && !ev.repeat && !ev.metaKey && !ev.ctrlKey && !ev.altKey && !document.querySelector("dialog[open]") && document.body.dataset.layar === "utama") {
+      const tag = ev.target && ev.target.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      $(ev.code === "KeyM" ? "btn-kata" : "btn-balik").click();
+    }
     // Spasi = "Sudah diperiksa" saat ada alarm (tidak saat mengetik, memilih, atau ada dialog terbuka)
     if (ev.code === "Space" && !ev.repeat && !$("ack").hidden && !document.querySelector("dialog[open]")) {
       const tag = ev.target && ev.target.tagName;

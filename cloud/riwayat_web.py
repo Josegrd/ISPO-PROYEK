@@ -33,7 +33,7 @@ from .rekam_suara import SUARA_DIR, baca_info
 from .store import Toko
 
 WEB_LOKAL = Path(sahabat.__file__).resolve().parent / "web"
-SKRIP_LOKAL = ("history.js", "inspeksi.js", "inspeksi-hitung.js", "ai.js", "sensor.js")
+SKRIP_LOKAL = ("history.js", "inspeksi.js", "inspeksi-hitung.js", "ai.js", "sensor.js", "menu.js")
 BLOK_CSS = (("/* ---- Riwayat kejadian dan klip bukti ---- */", "/* ---- Zona pantau ---- */"),
             ("/* ---- Pemutar inspeksi klip (Riwayat) ---- */", "/* ---- Panel pendapat kedua AI ---- */"),
             ("/* ---- Panel pendapat kedua AI ---- */", None))          # None = sampai akhir berkas
@@ -109,6 +109,8 @@ def pasang_riwayat(app: FastAPI, toko: Toko, registri: RegistriRiwayat) -> None:
     async def lokal(nama: str):
         if nama == "riwayat.css":
             return Response(await run_in_threadpool(css_riwayat), media_type="text/css")
+        if nama == "menu.css":
+            return FileResponse(WEB_LOKAL / "menu.css", media_type="text/css")
         if nama in SKRIP_LOKAL:
             return FileResponse(WEB_LOKAL / nama, media_type="text/javascript")
         return _err("Tidak ada.", 404)
