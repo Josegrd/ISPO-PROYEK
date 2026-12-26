@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 
@@ -26,6 +27,15 @@ def camera_backends() -> tuple[int, ...]:
     if sys.platform == "darwin":
         return (cv2.CAP_AVFOUNDATION,)
     return (cv2.CAP_V4L2,)
+
+
+VIRTUAL_CAMERAS = ("iriun", "obs", "droidcam", "epoccam", "camo", "virtual", "snap camera", "manycam", "xsplit", "ndi")
+
+
+def _is_virtual(name: str) -> bool:
+    """Kamera perangkat lunak (HP sebagai webcam, OBS, ...). Selalu terdaftar dan sering memberi gambar kosong walau tidak dipakai."""
+    nama = (name or "").lower()
+    return any(re.search(rf"(?<![a-z]){re.escape(k)}(?![a-z])", nama) for k in VIRTUAL_CAMERAS)
 
 
 def list_cameras() -> list[dict]:
@@ -55,6 +65,8 @@ def camera_routes(spec: int | str | None) -> list[tuple[int, int]]:
             return [(spec % 100, (spec // 100) * 100)]
         return [(spec, backend) for backend in camera_backends()]
     cameras = list_cameras()
+    if spec is None:               # otomatis: kamera fisik dulu, kamera virtual (Iriun, OBS, ...) hanya cadangan
+        cameras = sorted(cameras, key=lambda camera: _is_virtual(camera["name"]))
     return [route for camera in cameras if spec is None or camera["id"] == spec for route in camera["routes"]]
 
 

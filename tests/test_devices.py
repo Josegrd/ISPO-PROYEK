@@ -26,6 +26,19 @@ def test_camera_catalog_merges_backends_and_keeps_external_beyond_index_three(mo
     assert devices.camera_routes("camera:usb#missing") == []
 
 
+def test_automatic_choice_tries_physical_cameras_before_virtual_ones(monkeypatch):
+    avf = cv2.CAP_AVFOUNDATION
+    rows = {avf: [cam(0, "Iriun Camera", "id-iriun", avf), cam(1, "FaceTime HD Camera", "id-facetime", avf), cam(2, "OBS Virtual Camera", "id-obs", avf),
+                  cam(3, "USB Webcam", "id-usb", avf)]}
+    monkeypatch.setattr(devices, "_enumerate_cameras", lambda backend: rows[backend])
+    monkeypatch.setattr(devices, "camera_backends", lambda: (avf,))
+    assert [i for i, _ in devices.camera_routes(None)] == [1, 3, 0, 2]          # fisik dulu (urutan asli), virtual sebagai cadangan
+    assert devices.camera_routes("camera:id-iriun") == [(0, avf)]                # pilihan eksplisit tetap dihormati
+    assert [c["name"] for c in devices.list_cameras()][0] == "Iriun Camera"      # daftar di panel Perangkat tidak berubah urutan
+    rows[avf] = [cam(0, "Iriun Camera", "id-iriun", avf)]
+    assert devices.camera_routes(None) == [(0, avf)]                              # hanya kamera virtual: tetap dipakai, bukan tidak ada kamera
+
+
 @pytest.mark.parametrize("platform, backends", [("win32", (cv2.CAP_DSHOW, cv2.CAP_MSMF)),
                                                   ("darwin", (cv2.CAP_AVFOUNDATION,)),
                                                   ("linux", (cv2.CAP_V4L2,))])
